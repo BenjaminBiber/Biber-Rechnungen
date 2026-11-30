@@ -173,6 +173,7 @@ public sealed class ERechnungParser : IERechnungParser
             Empfaenger = empfaenger,
             Volltext = string.Join('\n', volltext),
             Skonto = Skonto(r),
+            Lastschrift = IstLastschrift(r),
             BezugRechnungsnummer = Leer(r.GetInvoiceReferencedDocuments().FirstOrDefault()?.ID),
             Konfidenz = null,
             Seiten = 1,
@@ -219,6 +220,9 @@ public sealed class ERechnungParser : IERechnungParser
     /// Skonto aus den strukturierten Zahlungsbedingungen (CII <c>ApplicableTradePaymentDiscountTerms</c>). Die
     /// XRechnung-Syntax <c>#SKONTO#…#</c> im Beschreibungstext liest später der <see cref="SkontoErkenner"/>.
     /// </summary>
+    private static bool IstLastschrift(InvoiceDescriptor r) =>
+        r.PaymentMeans?.TypeCode is PaymentMeansTypeCodes.SEPADirectDebit or PaymentMeansTypeCodes.DirectDebit;
+
     private static SkontoAngabe? Skonto(InvoiceDescriptor r)
     {
         var bedingung = r.PaymentTerms.FirstOrDefault(z => z.PaymentTermsType == PaymentTermsType.Skonto && z.Percentage > 0);
