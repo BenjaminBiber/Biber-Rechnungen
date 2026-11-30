@@ -21,6 +21,7 @@ import java.util.logging.Logger;
  * <ul>
  *   <li>{@code POST /validate} – 200 (akzeptiert) bzw. 406 (abgelehnt) mit KoSIT-Prüfbericht, 400 bei leerem Body</li>
  *   <li>{@code POST /visualize} – 200 mit HTML, 422 wenn nicht darstellbar, 400 bei leerem Body</li>
+ *   <li>{@code POST /begriffe} – 200 mit den Begriffen (BT/BG) und ihren Quellpfaden, 422 wenn nicht darstellbar, 400 bei leerem Body</li>
  *   <li>{@code GET /health} – 200 mit {@code ok}</li>
  * </ul>
  *
@@ -88,6 +89,16 @@ public final class KositDienst {
                     if (body == null) return;
                     try {
                         sende(exchange, 200, "text/html; charset=utf-8", visualisierung.erzeugeHtml(body));
+                    } catch (Visualisierung.NichtDarstellbarException e) {
+                        sendeText(exchange, 422, "Nicht darstellbar: " + e.getMessage());
+                    }
+                }
+                case "/begriffe" -> {
+                    if (!erlaube(exchange, methode, "POST")) return;
+                    byte[] body = leseBody(exchange);
+                    if (body == null) return;
+                    try {
+                        sende(exchange, 200, "application/xml; charset=utf-8", visualisierung.erzeugeBegriffe(body));
                     } catch (Visualisierung.NichtDarstellbarException e) {
                         sendeText(exchange, 422, "Nicht darstellbar: " + e.getMessage());
                     }

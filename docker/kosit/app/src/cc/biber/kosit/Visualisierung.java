@@ -18,6 +18,7 @@ import org.xml.sax.XMLReader;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParserFactory;
+import javax.xml.stream.XMLStreamException;
 import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamSource;
 import java.io.ByteArrayInputStream;
@@ -31,6 +32,7 @@ import java.nio.file.Path;
  * oder {@code ubl-creditnote-xr.xsl} (je nach Wurzelelement) ins semantische Modell, dann
  * {@code xrechnung-html.xsl}. Die Stylesheets werden einmal beim Start kompiliert; ein
  * {@link XsltExecutable} ist threadsicher, je Anfrage entsteht ein eigener Transformer.
+ * {@link #erzeugeBegriffe} liefert statt HTML die Begriffe des Modells mit Quellpfad.
  */
 final class Visualisierung {
 
@@ -50,6 +52,7 @@ final class Visualisierung {
     private final XsltExecutable ublInvoice;
     private final XsltExecutable ublCreditNote;
     private final XsltExecutable html;
+    private final Begriffe begriffe;
 
     Visualisierung(Path xslOrdner) throws SaxonApiException, ParserConfigurationException, SAXException {
         processor = new Processor(false);
@@ -59,6 +62,20 @@ final class Visualisierung {
         ublInvoice = kompiliere(compiler, xslOrdner, "ubl-invoice-xr.xsl");
         ublCreditNote = kompiliere(compiler, xslOrdner, "ubl-creditnote-xr.xsl");
         html = kompiliere(compiler, xslOrdner, "xrechnung-html.xsl");
+        begriffe = new Begriffe(processor.newDocumentBuilder().build(xslOrdner.resolve("l10n").resolve("de.xml").toFile()));
+    }
+
+    /** Begriffe (BT/BG) des semantischen Modells mit Quellpfad, siehe {@link Begriffe}. */
+    byte[] erzeugeBegriffe(byte[] xml) throws NichtDarstellbarException {
+        XdmNode dokument = parse(xml);
+        XsltExecutable zuModell = waehleStylesheet(dokument);
+        try {
+            XdmDestination modell = new XdmDestination();
+            transformiere(zuModell, dokument, modell);
+            return begriffe.schreibe(modell.getXdmNode());
+        } catch (SaxonApiException | XMLStreamException e) {
+            throw new NichtDarstellbarException(e.getMessage());
+        }
     }
 
     byte[] erzeugeHtml(byte[] xml) throws NichtDarstellbarException {
