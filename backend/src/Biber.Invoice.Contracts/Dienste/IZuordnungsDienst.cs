@@ -9,6 +9,9 @@ public interface IZuordnungsDienst
     /// <summary>Setzt Kategorie (falls nicht manuell) und passende Tags; entfernt nie Tags.</summary>
     Task ZuordnenAsync(Beleg beleg, CancellationToken ct);
 
+    /// <summary>Setzt den Lastschrift-Tag, falls es einen gibt und der Beleg ihn noch nicht hat; speichert nicht.</summary>
+    Task LastschriftTagSetzenAsync(Beleg beleg, CancellationToken ct);
+
     /// <summary>Wertet eine noch nicht gespeicherte Regel gegen den Bestand aus.</summary>
     /// <exception cref="ArgumentException">Unbekanntes Ziel.</exception>
     Task<MatchingTestErgebnisDto> TestenAsync(MatchingTestDto anfrage, CancellationToken ct);

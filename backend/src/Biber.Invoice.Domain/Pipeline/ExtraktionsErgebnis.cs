@@ -26,6 +26,9 @@ public sealed record ExtraktionsErgebnis
     /// <summary>Strukturiert angegebenes Skonto (E-Rechnung); sonst wird es später aus dem Volltext gelesen.</summary>
     public SkontoAngabe? Skonto { get; init; }
 
+    /// <summary>E-Rechnung mit Zahlungsart Lastschrift (UNTDID 4461: 49, 59).</summary>
+    public bool Lastschrift { get; init; }
+
     /// <summary>Bei einer Gutschrift: Nummer der Rechnung, auf die sie sich bezieht (BT-25).</summary>
     public string? BezugRechnungsnummer { get; init; }
 

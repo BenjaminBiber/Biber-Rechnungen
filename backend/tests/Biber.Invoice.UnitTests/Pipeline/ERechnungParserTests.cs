@@ -16,6 +16,19 @@ public sealed class ERechnungParserTests
         _parser.Parsen(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Testdateien", "erechnung", datei)));
 
     [Fact]
+    public void Zahlungsart_Lastschrift_wird_erkannt()
+    {
+        var pfad = Path.Combine(AppContext.BaseDirectory, "Testdateien", "erechnung", "xrechnung-cii.xml");
+        var xml = File.ReadAllText(pfad).Replace("<ram:TypeCode>58</ram:TypeCode>", "<ram:TypeCode>59</ram:TypeCode>");
+
+        var lastschrift = _parser.Parsen(Encoding.UTF8.GetBytes(xml));
+        var ueberweisung = Lesen("xrechnung-cii.xml");
+
+        lastschrift.Lastschrift.ShouldBeTrue();
+        ueberweisung.Lastschrift.ShouldBeFalse();
+    }
+
+    [Fact]
     public void XRechnung_CII_liefert_alle_Felder()
     {
         var e = Lesen("xrechnung-cii.xml");

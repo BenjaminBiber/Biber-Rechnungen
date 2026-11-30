@@ -46,6 +46,19 @@ public sealed class ZuordnungsDienst(BiberDbContext db, TimeProvider zeit) : IZu
         }
     }
 
+    public async Task LastschriftTagSetzenAsync(Beleg beleg, CancellationToken ct)
+    {
+        var tag = await db.Tags.FirstOrDefaultAsync(t => t.IstLastschriftTag, ct);
+        if (tag is null
+            || beleg.Tags.Any(t => t.TagId == tag.Id)
+            || await db.BelegTags.AnyAsync(t => t.BelegId == beleg.Id && t.TagId == tag.Id, ct))
+        {
+            return;
+        }
+
+        beleg.Tags.Add(new BelegTag { BelegId = beleg.Id, TagId = tag.Id, GesetztAm = zeit.GetUtcNow(), GesetztVonId = null });
+    }
+
     public async Task<MatchingTestErgebnisDto> TestenAsync(MatchingTestDto anfrage, CancellationToken ct)
     {
         var ziel = Normalisieren(anfrage.Ziel);
