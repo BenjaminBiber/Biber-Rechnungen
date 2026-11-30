@@ -74,6 +74,16 @@ describe('Viewer', () => {
     expect(seite()).toBeInTheDocument()
   })
 
+  it('zeigt bei E-Rechnungen unter „Erkannte Felder“ den Inhalt der XML', async () => {
+    const { nutzer } = renderBelegDetail(`/belege/${belegIds.b1}`)
+    await kopfGeladen('Hostwerk Süd GmbH')
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder' }))
+
+    const baum = await within(viewer()).findByRole('region', { name: 'Inhalt der E-Rechnung' })
+    expect(within(baum).getByRole('button', { name: /^Rechnungsnummer/ })).toHaveTextContent('→ Rechnungsnummer')
+    expect(within(viewer()).queryByRole('table', { name: 'Erkannte Felder' })).not.toBeInTheDocument()
+  })
+
   it('zeigt bei DI-Belegen ohne gespeicherte Analyse den Hinweis mit „Erneut auslesen“', async () => {
     const { anfragen } = anfragenMitschneiden()
     const { nutzer } = renderBelegDetail(`/belege/${belegIds.b6}`)
