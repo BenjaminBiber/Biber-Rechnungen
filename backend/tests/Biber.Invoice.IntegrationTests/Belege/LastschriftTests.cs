@@ -1,5 +1,6 @@
 using Biber.Invoice.Contracts;
 using Biber.Invoice.Contracts.Dienste;
+using Biber.Invoice.Contracts.Dto.Auswertung;
 using Biber.Invoice.Contracts.Dto.Belege;
 using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Contracts.Dto.Korrespondenten;
@@ -118,6 +119,51 @@ public sealed class LastschriftTests(ApiFabrik fabrik) : IAsyncLifetime
         suche.Belege.ShouldHaveSingleItem().Zahlstatus.ShouldBe(Zahlstatus.WirdEingezogen);
         korrespondent.LetzteBelege[0].Id.ShouldBe(_kuenftig);
         korrespondent.LetzteBelege[0].Zahlstatus.ShouldBe(Zahlstatus.WirdEingezogen);
+    }
+
+    [Fact]
+    public async Task Dashboard_ohne_Einzug_bei_sofort_bezahlt()
+    {
+        var dashboard = await DashboardAsync();
+
+        dashboard.WirdEingezogen.Anzahl.ShouldBe(0);
+        dashboard.WirdEingezogen.Betrag.ShouldBe(0m);
+        dashboard.Offen.Anzahl.ShouldBe(2);
+        dashboard.Ueberfaellig.Anzahl.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Dashboard_zeigt_Einzug_bei_wird_eingezogen()
+    {
+        await ModusAsync(LastschriftModus.WirdEingezogen);
+
+        var dashboard = await DashboardAsync();
+
+        dashboard.WirdEingezogen.Anzahl.ShouldBe(1);
+        dashboard.WirdEingezogen.Betrag.ShouldBe(50m);
+        dashboard.Offen.Anzahl.ShouldBe(2);
+        dashboard.Ueberfaellig.Anzahl.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(LastschriftModus.SofortBezahlt)]
+    [InlineData(LastschriftModus.WirdEingezogen)]
+    public async Task Korrespondent_zaehlt_Lastschrift_nicht_als_offen(LastschriftModus modus)
+    {
+        await ModusAsync(modus);
+
+        var korrespondent = (await fabrik.ErzeugeClient().GetJsonAsync<KorrespondentDetailDto>(
+            ApiRouten.Korrespondenten.Einzeln.Replace("{id}", _korrespondent.ToString()))).ShouldNotBeNull();
+
+        korrespondent.Kennzahlen.OffenAnzahl.ShouldBe(2);
+        korrespondent.Kennzahlen.OffenSumme.ShouldBe(238m);
+    }
+
+    private async Task<DashboardDto> DashboardAsync()
+    {
+        var antwort = await fabrik.ErzeugeClient().GetAsync($"{ApiRouten.Auswertung.Dashboard}?zeitraum=Monat");
+        antwort.EnsureSuccessStatusCode();
+        return (await antwort.Content.LesenAsync<DashboardDto>()).ShouldNotBeNull();
     }
 
     private async Task<Guid> BelegAsync(string nummer, DateOnly datum, DateOnly? faellig, Guid? tag = null, decimal brutto = 119m)

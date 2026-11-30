@@ -5,6 +5,7 @@ using Biber.Invoice.Contracts.Dto.Auswertung;
 using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Persistenz;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,7 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
     public async Task<DashboardDto> DashboardAsync(string zeitraum, int jahr, CancellationToken ct)
     {
         var heute = await HeuteAsync(ct);
+        var modus = (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
         if (jahr <= 0)
         {
             jahr = heute.Year;
@@ -60,6 +62,7 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
             KostenJahr: KostenJahrKennzahl(tage, stichtag),
             Offen: await OffenAsync(heute, nurUeberfaellige: false, ct),
             Ueberfaellig: await OffenAsync(heute, nurUeberfaellige: true, ct),
+            WirdEingezogen: await WirdEingezogenAsync(heute, modus, ct),
             Inbox: Anzahl(await FertigeBelege().CountAsync(b => b.Tags.Any(t => t.Tag!.IstInbox), ct)),
             ZuPruefen: Anzahl(await FertigeBelege().CountAsync(b => b.Tags.Any(t => t.TagId == SystemIds.TagZuPruefen), ct)),
             KostenProMonat: KostenProMonat(tage, jahr, kategorien),
@@ -217,7 +220,10 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
 
     private static DashboardKennzahlDto Anzahl(int anzahl) => new(anzahl, null, null, null, null);
 
-    /// <summary>Offen = Rechnung ohne Zahlungs-Tag; überfällig = zusätzlich Fälligkeit vor heute. Über alle Jahre.</summary>
+    /// <summary>
+    /// Offen = Rechnung ohne Zahlungs- und Lastschrift-Tag, keine Dublette; überfällig = zusätzlich Fälligkeit vor heute.
+    /// Über alle Jahre.
+    /// </summary>
     private async Task<DashboardKennzahlDto> OffenAsync(DateOnly heute, bool nurUeberfaellige, CancellationToken ct)
     {
         var offen = OffeneRechnungen();
@@ -240,7 +246,17 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
     }
 
     private IQueryable<Beleg> OffeneRechnungen() =>
-        KostenBelege().Where(b => b.Belegart == Belegart.Rechnung && !b.Tags.Any(t => t.Tag!.IstZahlungsTag));
+        KostenBelege().Where(b => b.Belegart == Belegart.Rechnung).Where(ZahlstatusRegel.Offen());
+
+    /// <summary>Rechnungen mit Lastschrift-Tag, deren Einzug noch bevorsteht (nur im Modus „wird eingezogen“).</summary>
+    private async Task<DashboardKennzahlDto> WirdEingezogenAsync(DateOnly heute, LastschriftModus modus, CancellationToken ct)
+    {
+        var belege = KostenBelege()
+            .Where(b => b.Belegart == Belegart.Rechnung)
+            .Where(ZahlstatusRegel.WirdEingezogen(modus, heute));
+        return new DashboardKennzahlDto(
+            await belege.CountAsync(ct), await belege.SumAsync(b => b.Brutto!.Value, ct), null, null, null);
+    }
 
     private static MonatsKostenDto[] KostenProMonat(List<TagesSumme> tage, int jahr, Dictionary<Guid, Kategorie> kategorien) =>
         Enumerable.Range(1, 12).Select(monat =>
