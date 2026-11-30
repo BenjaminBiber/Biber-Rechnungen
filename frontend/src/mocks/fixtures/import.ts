@@ -1,9 +1,41 @@
-import type { ImportVorgang } from '@/api/typen'
+import type { ImportSchritt, ImportVorgang } from '@/api/typen'
 import { belegIds, importVorgangId } from './ids'
+
+/** Schritte der Pipeline wie im Backend (`IPipelineSchritt.Name` in der Reihenfolge von `SchrittReihenfolge`). */
+export const pipelineSchritte = [
+  'Dubletten-Check',
+  'Format',
+  'E-Rechnung lesen',
+  'KoSIT-Validierung',
+  'Belegprüfung',
+  'Document Intelligence',
+  'Inhalt prüfen',
+  'Daten übernehmen',
+  'Vorschau',
+  'Korrespondent',
+  'Positionen',
+  'Fachliche Dublette',
+  'Gutschrift zuordnen',
+  'Zuordnung',
+  'Auto-Zuordnung',
+  'Prüfungen',
+  'Ablage',
+] as const
+
+/** Alle Schritte offen – so meldet das Backend einen Vorgang, der noch nicht läuft. */
+export const pipelineOffen = (): ImportSchritt[] => pipelineSchritte.map((name) => ({ name, status: 'offen' }))
+
+export const pipelineFertig = (): ImportSchritt[] => pipelineSchritte.map((name) => ({ name, status: 'ok' }))
+
+/** Schritte vor `schritt` erledigt, `schritt` mit `status`, danach offen. */
+export function pipelineBis(schritt: (typeof pipelineSchritte)[number], status: string): ImportSchritt[] {
+  const bis = pipelineSchritte.indexOf(schritt)
+  return pipelineSchritte.map((name, i) => ({ name, status: i < bis ? 'ok' : i === bis ? status : 'offen' }))
+}
 
 /**
  * Die sieben Import-Vorgänge aus `Upload.dc.html` (`renderVals().runs`), ergänzt um Dateigröße, Pipeline-Schritte und
- * Meldungen aus den Upload-Karten (`renderVals().items`). Zeitpunkte MEZ → UTC; `herkunft` = Benutzer, Ordner, Token
+ * Meldungen aus den Upload-Karten (`renderVals().items`) und Ständen der Verarbeitung (`renderVals().procs`). Zeitpunkte MEZ → UTC; `herkunft` = Benutzer, Ordner, Token
  * bzw. bei Mails der Betreff in „…“ wie vom Backend, `herkunftDetail` = Zusatz bzw. „von Absender“.
  */
 export const importVorgaenge: ImportVorgang[] = [
@@ -23,16 +55,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'offen' },
-      { name: 'Format', status: 'offen' },
-      { name: 'Document Intelligence', status: 'offen' },
-      { name: 'Korrespondent', status: 'offen' },
-      { name: 'Positionen', status: 'offen' },
-      { name: 'Zuordnung', status: 'offen' },
-      { name: 'Prüfungen', status: 'offen' },
-      { name: 'Ablage', status: 'offen' },
-    ],
+    schritte: pipelineOffen(),
   },
   {
     id: importVorgangId(2),
@@ -50,16 +73,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format: XRechnung', status: 'ok' },
-      { name: 'KoSIT-Validierung', status: 'laeuft' },
-      { name: 'Korrespondent', status: 'offen' },
-      { name: 'Positionen', status: 'offen' },
-      { name: 'Zuordnung', status: 'offen' },
-      { name: 'Prüfungen', status: 'offen' },
-      { name: 'Ablage', status: 'offen' },
-    ],
+    schritte: pipelineBis('Korrespondent', 'laeuft'),
   },
   {
     id: importVorgangId(3),
@@ -77,16 +91,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format: PDF', status: 'ok' },
-      { name: 'Document Intelligence', status: 'ok' },
-      { name: 'Korrespondent', status: 'ok' },
-      { name: 'Positionen', status: 'ok' },
-      { name: 'Zuordnung', status: 'ok' },
-      { name: 'Prüfungen', status: 'ok' },
-      { name: 'Ablage', status: 'ok' },
-    ],
+    schritte: pipelineFertig(),
   },
   {
     id: importVorgangId(4),
@@ -122,16 +127,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: '2026-11-23T09:12:00Z',
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format: PDF', status: 'ok' },
-      { name: 'Document Intelligence', status: 'fehler' },
-      { name: 'Korrespondent', status: 'offen' },
-      { name: 'Positionen', status: 'offen' },
-      { name: 'Zuordnung', status: 'offen' },
-      { name: 'Prüfungen', status: 'offen' },
-      { name: 'Ablage', status: 'offen' },
-    ],
+    schritte: pipelineBis('Document Intelligence', 'fehler'),
   },
   {
     id: importVorgangId(6),
@@ -149,10 +145,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format', status: 'fehler' },
-    ],
+    schritte: pipelineBis('Format', 'fehler'),
   },
   {
     id: importVorgangId(7),
@@ -170,16 +163,7 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: belegIds.b10,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format: PDF', status: 'ok' },
-      { name: 'Document Intelligence', status: 'ok' },
-      { name: 'Korrespondent', status: 'ok' },
-      { name: 'Positionen', status: 'ok' },
-      { name: 'Zuordnung', status: 'ok' },
-      { name: 'Prüfungen', status: 'ok' },
-      { name: 'Ablage', status: 'ok' },
-    ],
+    schritte: pipelineFertig(),
   },
   {
     id: importVorgangId(8),
@@ -197,13 +181,6 @@ export const importVorgaenge: ImportVorgang[] = [
     belegId: null,
     duplikatVonBelegId: null,
     naechsterVersuchAm: null,
-    schritte: [
-      { name: 'Dubletten-Check', status: 'ok' },
-      { name: 'Format', status: 'ok' },
-      { name: 'Belegprüfung', status: 'ok' },
-      { name: 'Document Intelligence', status: 'offen' },
-      { name: 'Inhalt prüfen', status: 'offen' },
-      { name: 'Ablage', status: 'offen' },
-    ],
+    schritte: pipelineBis('Belegprüfung', 'ok'),
   },
 ]

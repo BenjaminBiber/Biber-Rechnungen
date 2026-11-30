@@ -2,13 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ToastBereich } from '@/components/toast'
-import { importVorgaenge } from '@/mocks/fixtures/import'
+import { db } from '@/mocks/db'
+import { belegIds } from '@/mocks/fixtures/ids'
+import { importVorgaenge, pipelineFertig } from '@/mocks/fixtures/import'
 import { server } from '@/mocks/server'
 import { szenario } from '@/mocks/szenarien'
 import * as ablage from '@/pwa/warteschlange'
 import { renderMitApp } from '@/test/render'
+import { AktuelleVerarbeitung } from './AktuelleVerarbeitung'
 import { HochladenSeite } from './HochladenSeite'
-import { UploadListe } from './UploadListe'
 import { warteschlange, type UploadEintrag } from './uploadWarteschlange'
 
 afterEach(() => warteschlange.zuruecksetzen())
@@ -55,7 +57,7 @@ describe('Hochladen', () => {
     Object.defineProperty(gross, 'size', { value: 60 * 1024 * 1024 })
     await userEvent.upload(eingabe, [new File(['x'], 'foto_beleg.heic'), gross], { applyAccept: false })
 
-    const liste = within(await screen.findByRole('region', { name: 'Hochgeladene Dateien' }))
+    const liste = within(await screen.findByRole('region', { name: 'Aktuelle Verarbeitung' }))
     expect(liste.getByText('Format nicht unterstützt. Erlaubt sind PDF, XML, PNG, JPG und TIFF.')).toBeInTheDocument()
     expect(liste.getByText('Datei ist größer als 50 MB.')).toBeInTheDocument()
     expect(liste.getAllByText('Abgelehnt')).toHaveLength(2)
@@ -77,10 +79,10 @@ describe('Hochladen', () => {
     await warteschlange.nachsenden()
     renderMitApp(<HochladenSeite />)
 
-    const liste = within(await screen.findByRole('region', { name: 'Hochgeladene Dateien' }))
-    expect(await liste.findByText('Import-Vorgang nicht mehr vorhanden.')).toBeInTheDocument()
-    expect(liste.getByText('Fehler')).toBeInTheDocument()
-    await userEvent.click(liste.getByRole('button', { name: 'Rechnung 2162.pdf entfernen' }))
+    const karte = within(await screen.findByRole('article', { name: 'Rechnung 2162.pdf' }))
+    expect(await karte.findByText('Import-Vorgang nicht mehr vorhanden.')).toBeInTheDocument()
+    expect(karte.getByText('Fehlgeschlagen')).toBeInTheDocument()
+    await userEvent.click(karte.getByRole('button', { name: 'Rechnung 2162.pdf entfernen' }))
     expect(screen.queryByTestId('upload-eintrag')).not.toBeInTheDocument()
   })
 
@@ -93,65 +95,115 @@ describe('Hochladen', () => {
   })
 })
 
-describe('Upload-Liste', () => {
+describe('Aktuelle Verarbeitung', () => {
   const basis = { groesse: 371 * 1024, prozent: 100 }
-  const renderListe = (eintraege: UploadEintrag[]) =>
-    renderMitApp(<UploadListe eintraege={eintraege} onEntfernen={() => {}} onErneut={() => {}} />)
+  const renderListe = (eintraege: UploadEintrag[], onErneut: (id: string) => void = () => {}) =>
+    renderMitApp(<AktuelleVerarbeitung eintraege={eintraege} onEntfernen={() => {}} onErneut={onErneut} />)
+  const karte = async (name: string) => within(await screen.findByRole('article', { name }))
 
-  it('zeigt Fortschritt, Schritt-Chips, XML-Hinweis, Dublette mit Link und „Erneut“', async () => {
-    renderListe([
-      { ...basis, id: '1', name: 'Rechnung_Okt_Hosting.pdf', status: 'laedt', prozent: 64 },
-      { ...basis, id: '2', name: 'xrechnung_2026_1194.xml', status: 'verarbeitung', vorgang: importVorgaenge[1] },
-      {
-        ...basis,
-        id: '3',
-        name: 'rechnung_weller_kopie.pdf',
-        status: 'dublette',
-        vorgang: {
-          ...importVorgaenge[0],
-          status: 'Dublette',
-          ergebnis: 'Identische Datei (SHA-256) wie Beleg 26-0912',
-          duplikatVonBelegId: 'b0000000-0000-4000-8000-000000000001',
+  it('zeigt Hochladen, laufende Phasen, Dublette mit Link und „Erneut versuchen“', async () => {
+    const erneut: string[] = []
+    renderListe(
+      [
+        { ...basis, id: '1', name: 'Rechnung_Okt_Hosting.pdf', status: 'laedt', prozent: 64 },
+        { ...basis, id: '2', name: 'xrechnung_2026_1194.xml', status: 'verarbeitung', vorgang: importVorgaenge[1] },
+        {
+          ...basis,
+          id: '3',
+          name: 'rechnung_weller_kopie.pdf',
+          status: 'dublette',
+          vorgang: {
+            ...importVorgaenge[0],
+            status: 'Dublette',
+            ergebnis: 'Identische Datei (SHA-256) wie Beleg 26-0912',
+            duplikatVonBelegId: 'b0000000-0000-4000-8000-000000000001',
+          },
         },
-      },
-      {
-        ...basis,
-        id: '4',
-        name: 'netz.pdf',
-        status: 'fehler',
-        meldung: 'Netzwerkfehler beim Hochladen.',
-        wiederholbar: true,
-      },
-    ])
-    expect(await screen.findByText('Hochladen 64 %')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64')
+        {
+          ...basis,
+          id: '4',
+          name: 'netz.pdf',
+          status: 'fehler',
+          meldung: 'Netzwerkfehler beim Hochladen.',
+          wiederholbar: true,
+        },
+      ],
+      (id) => erneut.push(id),
+    )
 
-    const schritte = within(screen.getByRole('list', { name: 'Verarbeitungsschritte' })).getAllByRole('listitem')
-    expect(schritte.map((s) => s.dataset.status)).toEqual([
-      'ok',
-      'ok',
-      'laeuft',
-      'offen',
-      'offen',
-      'offen',
-      'offen',
-      'offen',
-    ])
-    expect(screen.getByText(/E-Rechnung erkannt: XML ist maßgeblich/)).toBeInTheDocument()
+    const laedt = await karte('Rechnung_Okt_Hosting.pdf')
+    expect(laedt.getByText('Wird hochgeladen')).toBeInTheDocument()
+    expect(laedt.getByText('Wird in den Staging-Bereich übertragen … 64 %')).toBeInTheDocument()
+    expect(laedt.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
 
-    expect(screen.getByText(/Identische Datei \(SHA-256\)/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Original ansehen' })).toHaveAttribute(
+    // XRechnung beim Korrespondenten: Hochladen + 9 Schritte erledigt, Schritt 11 von 18 läuft.
+    const xml = await karte('xrechnung_2026_1194.xml')
+    expect(xml.getByText('In Verarbeitung')).toBeInTheDocument()
+    expect(xml.getByText('Ordnet den Korrespondenten zu …')).toBeInTheDocument()
+    expect(xml.getByText('371 KB · XML · per E-Mail')).toBeInTheDocument()
+    expect(xml.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '55')
+    const phasen = xml.getByRole('progressbar').querySelectorAll<HTMLElement>('[data-phase]')
+    expect([...phasen].map((p) => p.dataset.phase)).toEqual(['Eingang', 'Auslesen', 'Daten', 'Zuordnen', 'Ablage'])
+    const umschalten = xml.getByRole('button', { name: 'Schritt 11 von 18' })
+    expect(umschalten).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(umschalten)
+    expect(umschalten).toHaveAttribute('aria-expanded', 'true')
+    const zuordnen = within(xml.getByRole('list', { name: 'Schritte Zuordnen' })).getAllByRole('listitem')
+    expect(zuordnen.map((s) => s.dataset.status)).toEqual(['laeuft', 'offen', 'offen', 'offen', 'offen', 'offen'])
+
+    const dublette = await karte('rechnung_weller_kopie.pdf')
+    expect(dublette.getByText('Dublette')).toBeInTheDocument()
+    expect(dublette.getByText(/Identische Datei \(SHA-256\)/)).toBeInTheDocument()
+    expect(dublette.getByRole('link', { name: 'Original ansehen' })).toHaveAttribute(
       'href',
       '/belege/b0000000-0000-4000-8000-000000000001',
     )
-    expect(screen.getByRole('button', { name: 'Erneut' })).toBeInTheDocument()
+
+    const netz = await karte('netz.pdf')
+    expect(netz.getByText('Fehlgeschlagen')).toBeInTheDocument()
+    await userEvent.click(netz.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(erneut).toEqual(['4'])
   })
 
-  it('zeigt wartende Einträge mit dem Chip „wartet (offline)“', async () => {
+  it('zeigt wartende Einträge mit „Wartet (offline)“', async () => {
     renderListe([{ ...basis, id: '5', name: 'offline.pdf', status: 'wartet', prozent: 0 }])
-    expect(await screen.findByText('wartet (offline)')).toBeInTheDocument()
-    expect(screen.getByText('Wird gesendet, sobald die Verbindung wieder da ist.')).toBeInTheDocument()
+    const offline = await karte('offline.pdf')
+    expect(offline.getByText('Wartet (offline)')).toBeInTheDocument()
+    expect(offline.getByText('Wird gesendet, sobald die Verbindung wieder da ist.')).toBeInTheDocument()
   })
+
+  it('zeigt laufende Vorgänge anderer Quellen; einen Fehlschlag mit Versuch, ausblendbar', async () => {
+    renderListe([])
+    const region = within(await screen.findByRole('region', { name: 'Aktuelle Verarbeitung' }))
+    expect(await region.findByText('2 laufen · 1 Fehler')).toBeInTheDocument()
+
+    const scan = await karte('Scan_20261122_1629.pdf')
+    expect(scan.getByText('Fehlgeschlagen')).toBeInTheDocument()
+    expect(
+      scan.getByText(/^Document Intelligence nicht erreichbar · Versuch 3 von 5, nächster um \d\d:\d\d$/),
+    ).toBeInTheDocument()
+    expect(scan.getByRole('button', { name: 'Schritt 6 von 17' })).toBeInTheDocument()
+    await userEvent.click(scan.getByRole('button', { name: 'Scan_20261122_1629.pdf ausblenden' }))
+    expect(screen.queryByRole('article', { name: 'Scan_20261122_1629.pdf' })).not.toBeInTheDocument()
+
+    // Laufende Vorgänge lassen sich nicht ausblenden.
+    const mail = await karte('xrechnung_2026_1194.xml')
+    expect(mail.queryByRole('button', { name: /ausblenden/ })).not.toBeInTheDocument()
+  })
+
+  it('lässt einen fertig gewordenen Vorgang mit Link zum Beleg stehen', async () => {
+    renderListe([])
+    const mail = await karte('xrechnung_2026_1194.xml')
+    expect(mail.getByText('In Verarbeitung')).toBeInTheDocument()
+    db.importVorgaenge = db.importVorgaenge.map((v) =>
+      v.id === importVorgaenge[1].id
+        ? { ...v, status: 'Fertig', ergebnis: '1 Beleg angelegt', belegId: belegIds.b1, schritte: pipelineFertig() }
+        : v,
+    )
+    expect(await mail.findByText('Fertig', {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(mail.getByRole('link', { name: 'Beleg öffnen' })).toHaveAttribute('href', `/belege/${belegIds.b1}`)
+    expect(mail.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+  }, 15000)
 })
 
 describe('Import-Vorgänge', () => {

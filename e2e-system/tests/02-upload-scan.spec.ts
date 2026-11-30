@@ -11,7 +11,7 @@ test('Scan hochladen → „Fertig“ → Beleg mit Kopfdaten und Positionen →
 
   await page.goto('/hochladen')
   await page.getByLabel('Dateien auswählen').setInputFiles({ name: 'scan-stimmig.pdf', mimeType: 'application/pdf', buffer: inhalt })
-  const liste = page.getByRole('region', { name: 'Hochgeladene Dateien' })
+  const liste = page.getByRole('region', { name: 'Aktuelle Verarbeitung' })
   await expect(liste.getByText('scan-stimmig.pdf')).toBeVisible()
   await expect(liste.getByText('Fertig', { exact: true })).toBeVisible({ timeout: 90_000 })
   await liste.getByRole('link', { name: 'Beleg öffnen' }).click()
