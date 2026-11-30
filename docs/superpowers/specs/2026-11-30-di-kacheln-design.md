@@ -159,7 +159,7 @@ Ein Vollbild-Dialog (Radix Dialog) und keine eigene Route. Das Formular im Tab �
   - Seite und Ebene stecken im selben Container. Gedreht wird per CSS-`transform` an diesem Container und nicht
     über die `rotate`-Eigenschaft von react-pdf. So bleiben die Kacheln deckungsgleich.
 - **Rechts:**
-  - ein Filterfeld, das in Name, Pfad, Text und Wert sucht
+  - ein Filterfeld, das in Name, Pfad, Text, Wert und „verwendet für“ sucht
   - die Reiter **Felder | Tabellen | Text**
   - die Liste des aktiven Reiters und darunter die Details des gewählten Elements
 
@@ -168,13 +168,13 @@ Ein Vollbild-Dialog (Radix Dialog) und keine eigene Route. Das Formular im Tab �
 - Gezeichnet wird nur die Ebene des aktiven Reiters, auf der angezeigten Seite.
 - **Felder:**
   - Je Feld der obersten Ebene ein halbtransparentes Polygon mit farbigem Rand.
-  - Die Farbe kommt aus einer festen Palette mit zehn Tönen aus den Design-Tokens. Sie wird stabil über den
+  - Die Farbe kommt aus einer festen Palette mit sechs Tönen aus den Design-Tokens. Sie wird stabil über den
     DI-Namen gewählt, so hat `InvoiceTotal` immer dieselbe Farbe. In der Liste steht derselbe Farbpunkt.
   - Listen wie `Items` zeigen je Eintrag eine Kachel. Ist ein Eintrag gewählt, erscheinen zusätzlich seine
     Unterfelder als Kacheln.
 - **Tabellen:** Umriss jeder Tabelle in einer Farbe, Zellen als feines Raster. Kopfzellen sind kräftiger.
 - **Text:** Jede Zeile ist eine dezente, graue Kachel.
-- Die gewählte Kachel ist kräftiger gefüllt, beim Überfahren mit der Maus etwas heller.
+- Die gewählte Kachel ist kräftiger gefüllt, beim Überfahren mit der Maus etwas kräftiger.
 - Kacheln sind nur für die Maus gedacht (`aria-hidden`). Für Tastatur und Screenreader führt der Weg über die
   Liste, deren Einträge Knöpfe sind.
 
@@ -230,7 +230,7 @@ Ein Vollbild-Dialog (Radix Dialog) und keine eigene Route. Das Formular im Tab �
 
 ### Backend
 
-- **Unit-Tests `DiAnalyseProjektion`** gegen die vorhandene Antwort `Testdateien/di/rechnung.json`:
+- **Unit-Tests `DiAnalyseProjektion`** gegen kleine, handgemachte Antworten (`Testdateien/di/analyse-pdf.json`, `analyse-bild.json`):
   - Normierung der Polygone (alle Werte in 0..1, Stichprobe gegen handgerechneten Wert)
   - Feldbaum mit Pfaden (`Items[0].Amount`)
   - lesbarer Wert und `wertDetails` für Währung, Datum und Adresse
@@ -238,7 +238,7 @@ Ein Vollbild-Dialog (Radix Dialog) und keine eigene Route. Das Formular im Tab �
   - Tabellenzellen mit Spans
   - Textzeilen
   - Bild-Antwort mit Einheit `pixel`
-- **Integrationstest `DocumentIntelligenceSchritt`** (WireMock wie bisher):
+- **Integrationstest `DiAnalyseAblageTests`** (Pipeline mit `FakeDiClient` und seiner `Rohantwort`):
   - Nach dem Lauf existieren die `BelegDatei` mit Rolle `DiAnalyse` und die `.json.gz`.
   - Ein zweiter Lauf überschreibt sie, statt eine zweite anzulegen.
   - Ein Ablagefehler lässt die Extraktion durchlaufen.
