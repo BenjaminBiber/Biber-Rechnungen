@@ -114,6 +114,7 @@ internal static class ApiEndpunkte
         Get(Belege.Vorschau, R.Lesen, "Vorschaubild einer Seite") with { Query = [new("seite", typeof(int), 1), new("breite", typeof(int), 600, Minimum: 200, Maximum: 1600)], Datei = "image/png" },
         Get(Belege.Visualisierung, R.Lesen, "XRechnung-Visualisierung") with { Datei = "text/html" },
         Get(Belege.DiAnalyse, R.Lesen, "Von Document Intelligence erkannte Felder, Tabellen und Zeilen mit Koordinaten") with { Antwort = typeof(DiAnalyseDto) },
+        Get(Belege.ERechnungInhalt, R.Lesen, "Inhalt der gespeicherten E-Rechnungs-XML als Baum, beschriftet mit den Begriffen aus EN 16931") with { Antwort = typeof(ERechnungInhaltDto), Fehler = [new(422, "Die XML-Datei ist nicht lesbar")] },
         Get(Ansichten.Liste, R.Lesen, "Gespeicherte Ansichten") with { Antwort = typeof(GespeicherteAnsichtDto[]) },
         Post(Ansichten.Liste, R.Lesen, "Ansicht speichern") with { Body = typeof(GespeicherteAnsichtAnlegenDto), Antwort = typeof(GespeicherteAnsichtDto), Status = 201 },
         Delete(Ansichten.Einzeln, R.Lesen, "Ansicht löschen"),

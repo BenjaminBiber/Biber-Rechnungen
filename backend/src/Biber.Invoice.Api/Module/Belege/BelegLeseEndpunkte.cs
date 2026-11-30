@@ -4,13 +4,14 @@ using Biber.Invoice.Contracts.Dto.Belege;
 using Biber.Invoice.Domain.Module;
 using Biber.Invoice.Infrastructure.Module.Belege.Lesen;
 using Biber.Invoice.Infrastructure.Module.DocumentIntelligence;
+using Biber.Invoice.Infrastructure.Module.ERechnung.Inhalt;
 using Microsoft.Net.Http.Headers;
 
 namespace Biber.Invoice.Api.Module.Belege;
 
 /// <summary>
-/// Belege lesen: Liste, Zähler, Detail, Nachbarn, ähnliche Belege, Dateien, Visualisierung und DI-Analyse, dazu die
-/// gespeicherten Ansichten. <c>vorschau</c> und <c>historie</c> liegen in eigenen Modulen.
+/// Belege lesen: Liste, Zähler, Detail, Nachbarn, ähnliche Belege, Dateien, Visualisierung, DI-Analyse und Inhalt der
+/// E-Rechnung, dazu die gespeicherten Ansichten. <c>vorschau</c> und <c>historie</c> liegen in eigenen Modulen.
 /// </summary>
 public sealed class BelegLeseEndpunkte : IEndpunktModul
 {
@@ -29,6 +30,7 @@ public sealed class BelegLeseEndpunkte : IEndpunktModul
         app.MapGet(ApiRouten.Belege.Datei, DateiAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapGet(ApiRouten.Belege.Visualisierung, VisualisierungAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapGet(ApiRouten.Belege.DiAnalyse, DiAnalyseAsync).RequireAuthorization(Richtlinien.Lesen);
+        app.MapGet(ApiRouten.Belege.ERechnungInhalt, ERechnungInhaltAsync).RequireAuthorization(Richtlinien.Lesen);
 
         app.MapGet(ApiRouten.Ansichten.Liste, AnsichtenAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapPost(ApiRouten.Ansichten.Liste, AnsichtSpeichernAsync).RequireAuthorization(Richtlinien.Lesen);
@@ -133,6 +135,20 @@ public sealed class BelegLeseEndpunkte : IEndpunktModul
             return TypedResults.Problem(
                 statusCode: StatusCodes.Status500InternalServerError,
                 title: "Die Analyse konnte nicht gelesen werden.");
+        }
+    }
+
+    private static async Task<IResult> ERechnungInhaltAsync(Guid id, ERechnungInhaltLeser leser, CancellationToken ct)
+    {
+        try
+        {
+            return await leser.LesenAsync(id, ct) is { } inhalt ? TypedResults.Ok(inhalt) : NichtGefunden();
+        }
+        catch (ERechnungUnlesbarAusnahme)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: "Die XML-Datei ist nicht lesbar.");
         }
     }
 
