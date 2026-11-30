@@ -1,12 +1,15 @@
 import { useBlocker } from '@tanstack/react-router'
 import { Seitenkopf } from '@/components/Seitenkopf'
 import { useRolle } from '@/components/shell/useRolle'
+import { AktuelleVerarbeitung } from './AktuelleVerarbeitung'
 import { Dropzone } from './Dropzone'
 import { ImportVorgaenge } from './ImportVorgaenge'
-import { UploadListe } from './UploadListe'
 import { useUploadWarteschlange } from './uploadWarteschlange'
 
-/** Seite „Hochladen & Import“: Dropzone, Liste der Uploads dieser Sitzung und Import-Vorgänge aller Quellen. */
+/**
+ * Seite „Hochladen & Import“: Dropzone, Fortschritt der Uploads dieser Sitzung und laufender Vorgänge
+ * („Aktuelle Verarbeitung“) und Import-Vorgänge aller Quellen.
+ */
 export function HochladenSeite() {
   const { darfBearbeiten } = useRolle()
   const { eintraege, hinzufuegen, entfernen, erneut, anmeldungNoetig } = useUploadWarteschlange()
@@ -34,7 +37,7 @@ export function HochladenSeite() {
       ) : (
         <p className="hinweis m-0">Mit deiner Rolle kannst du keine Belege hochladen.</p>
       )}
-      <UploadListe eintraege={eintraege} onEntfernen={entfernen} onErneut={erneut} />
+      <AktuelleVerarbeitung eintraege={eintraege} onEntfernen={entfernen} onErneut={erneut} />
       <ImportVorgaenge />
     </main>
   )

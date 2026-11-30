@@ -26,6 +26,25 @@ a{color:#2F2D86}a:hover{color:#24226B}
 .mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
 .muted{color:#5E6676}
 .h2{margin:0;font:600 16px 'IBM Plex Sans',sans-serif;color:#151922}
+.pc{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.pc-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pc-file{flex:none;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.pc-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-status{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500}
+.pc-pct{min-width:48px;text-align:right;font:600 18px 'IBM Plex Sans',sans-serif;font-variant-numeric:tabular-nums}
+.pc-bar{display:flex;gap:4px}
+.pc-ph{min-width:0;display:flex;flex-direction:column;gap:6px}
+.pc-track{display:block;height:6px;border-radius:3px;background:#E9ECF1;overflow:hidden}
+.pc-fill{display:block;height:100%;border-radius:3px;transition:width 500ms cubic-bezier(0.32,0.72,0,1),background-color 300ms ease}
+.pc-lbl{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px}
+.pc-more{display:inline-flex;align-items:center;gap:2px;height:30px;padding:0 4px 0 8px;border:0;border-radius:7px;background:transparent;color:#4A5262;font:500 12px 'IBM Plex Sans',sans-serif;cursor:pointer;margin-left:auto}
+.pc-more:hover{background:#F0F2F5;color:#151922}
+.pc-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;padding:12px 14px;border-radius:10px;background:#FAFBFC;border:1px solid #EEF0F3}
+.pc-step{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.3}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;animation:spin 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}.pc-fill{transition:none}}
 </style>
 </helmet>
 <div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'IBM Plex Sans', sans-serif; color: #151922; background: #F4F5F7">
@@ -49,7 +68,56 @@ a{color:#2F2D86}a:hover{color:#24226B}
         
       </div>
 
-      
+      <section style="display: flex; flex-direction: column; gap: 12px" aria-label="Aktuelle Verarbeitung">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+          <h2 class="h2">Aktuelle Verarbeitung</h2>
+          <span class="muted" style="font-size: 13px">{{ procSummary }}</span>
+        </div>
+        <sc-for list="{{ procs }}" as="p" hint-placeholder-count="4">
+          <article class="card pc" style="border-color: {{ p.cardBd }}">
+            <div class="pc-top">
+              <span class="pc-file" style="background: {{ p.fileBg }}; color: {{ p.fileFg }}"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 22px; vertical-align: 0">{{ p.fileIcon }}</span></span>
+              <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span class="pc-name" title="{{ p.name }}">{{ p.name }}</span>
+                <span class="muted" style="font-size: 12px">{{ p.meta }}</span>
+              </div>
+              <div style="flex: none; display: flex; align-items: center; gap: 10px">
+                <span class="pc-status" style="color: {{ p.stFg }}"><span class="material-symbols-outlined {{ p.stSpin }}" aria-hidden="true" style="font-size: 18px; vertical-align: 0">{{ p.stIcon }}</span>{{ p.stLabel }}</span>
+                <span class="pc-pct" style="color: {{ p.pctFg }}">{{ p.pct }} %</span>
+              </div>
+            </div>
+
+            <div class="pc-bar" role="progressbar" aria-label="Fortschritt {{ p.name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ p.pct }}">
+              <sc-for list="{{ p.phases }}" as="ph" hint-placeholder-count="5">
+                <div class="pc-ph" style="flex: {{ ph.flex }} 1 0">
+                  <span class="pc-track"><span class="pc-fill" style="width: {{ ph.fill }}%; background: {{ ph.color }}"></span></span>
+                  <span class="pc-lbl" style="color: {{ ph.lblFg }}; font-weight: {{ ph.lblW }}"><span class="material-symbols-outlined {{ ph.spin }}" aria-hidden="true" style="font-size: 15px; vertical-align: 0">{{ ph.icon }}</span>{{ ph.name }}</span>
+                </div>
+              </sc-for>
+            </div>
+
+            <div class="pc-foot">
+              <span style="flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-width: 0; color: {{ p.msgFg }}">{{ p.msg }}</span>
+              <sc-if value="{{ p.hasAction }}" hint-placeholder-val="{{ false }}"><a href="{{ p.actHref }}" class="btn btn-s">{{ p.actLabel }}</a></sc-if>
+              <button type="button" class="pc-more" onClick="{{ p.toggle }}" aria-expanded="{{ p.expanded }}">{{ p.stepInfo }}<span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px; vertical-align: 0; transition: transform 200ms ease; transform: rotate({{ p.rot }}deg)">expand_more</span></button>
+            </div>
+
+            <sc-if value="{{ p.open }}" hint-placeholder-val="{{ false }}">
+              <div class="pc-steps">
+                <sc-for list="{{ p.phases }}" as="ph" hint-placeholder-count="5">
+                  <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+                    <span style="font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #5E6676">{{ ph.name }}</span>
+                    <sc-for list="{{ ph.steps }}" as="s" hint-placeholder-count="3">
+                      <span class="pc-step" style="color: {{ s.fg }}; text-decoration: {{ s.deco }}" title="{{ s.tip }}"><span class="material-symbols-outlined {{ s.spin }}" aria-hidden="true" style="font-size: 16px; vertical-align: 0; color: {{ s.icFg }}">{{ s.icon }}</span>{{ s.label }}</span>
+                    </sc-for>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </article>
+        </sc-for>
+      </section>
+
 
       <section class="card" style="overflow-x: auto">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 20px"><h2 class="h2">Import-Vorgänge</h2>
@@ -76,10 +144,101 @@ a{color:#2F2D86}a:hover{color:#24226B}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1200}}'>
 class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tick: 5, open: { a: true } }; }
+  componentDidMount() {
+    this.timer = setInterval(() => { const t = this.state.tick; this.setState({ tick: t >= 21 ? 0 : t + 1 }); }, 900);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
   renderVals() {
+    // ---- Verarbeitungsfortschritt ----
+    const PH = [
+      { name: 'Eingang', steps: ['Dubletten-Check', 'Format'] },
+      { name: 'Auslesen', steps: ['E-Rechnung lesen', 'KoSIT-Validierung', 'Belegprüfung', 'Document Intelligence'] },
+      { name: 'Daten', steps: ['Inhalt prüfen', 'Daten übernehmen', 'Vorschau'] },
+      { name: 'Zuordnen', steps: ['Korrespondent', 'Positionen', 'Fachliche Dublette', 'Gutschrift zuordnen', 'Zuordnung', 'Auto-Zuordnung'] },
+      { name: 'Ablage', steps: ['Prüfungen', 'Ablage'] }
+    ];
+    const MSG = {
+      'Dubletten-Check': 'Prüft, ob die Datei schon vorhanden ist', 'Format': 'Erkennt das Dateiformat',
+      'E-Rechnung lesen': 'Liest die strukturierten E-Rechnungsdaten', 'KoSIT-Validierung': 'Validiert gegen die KoSIT-Regeln',
+      'Belegprüfung': 'Prüft den Beleg auf Vollständigkeit', 'Document Intelligence': 'Document Intelligence liest den Beleg aus',
+      'Inhalt prüfen': 'Prüft die ausgelesenen Inhalte', 'Daten übernehmen': 'Übernimmt die Daten in den Beleg', 'Vorschau': 'Erzeugt die Vorschau',
+      'Korrespondent': 'Ordnet den Korrespondenten zu', 'Positionen': 'Liest die Positionen', 'Fachliche Dublette': 'Sucht nach fachlichen Dubletten',
+      'Gutschrift zuordnen': 'Sucht die zugehörige Rechnung zur Gutschrift', 'Zuordnung': 'Ordnet Kategorie und Tags zu',
+      'Auto-Zuordnung': 'Wendet deine Zuordnungsregeln an', 'Prüfungen': 'Führt die Plausibilitätsprüfungen aus', 'Ablage': 'Legt die Datei revisionssicher ab'
+    };
+    const ALL = PH.reduce((a, ph) => a.concat(ph.steps), []);
+    const FT = { pdf: ['picture_as_pdf', '#FDECEA', '#B42318'], xml: ['code', '#E1F3F4', '#0E6168'], scan: ['document_scanner', '#EEF0F3', '#4A5262'] };
+    const mk = (cfg) => {
+      // cfg: id, name, meta, type, pos (index of active step), state run|done|error, skip [], errText, doneText, actLabel, actHref
+      const skip = cfg.skip || [], st = cfg.state, pos = st === 'done' ? ALL.length : cfg.pos;
+      const counted = ALL.filter((s) => !skip.includes(s));
+      const doneN = ALL.slice(0, pos).filter((s) => !skip.includes(s)).length;
+      const pct = st === 'done' ? 100 : Math.round(doneN / counted.length * 100);
+      const cur = ALL[pos];
+      const stepState = (s) => {
+        const i = ALL.indexOf(s);
+        if (skip.includes(s)) return 'skip';
+        if (i < pos) return 'ok';
+        if (i === pos) return st === 'error' ? 'err' : 'run';
+        return 'todo';
+      };
+      const SI = {
+        ok: ['check_circle', '#17703F', '#151922', '', 'erledigt'], run: ['progress_activity', '#2F2D86', '#2F2D86', 'spin', 'läuft'],
+        err: ['error', '#B42318', '#B42318', '', 'fehlgeschlagen'], todo: ['radio_button_unchecked', '#C9CED6', '#5E6676', '', 'ausstehend'],
+        skip: ['do_not_disturb_on', '#C9CED6', '#8A92A1', '', 'übersprungen']
+      };
+      const phases = PH.map((ph) => {
+        const states = ph.steps.map(stepState);
+        const rel = states.filter((x) => x !== 'skip');
+        const okN = rel.filter((x) => x === 'ok').length;
+        const has = (x) => states.includes(x);
+        const phState = has('err') ? 'err' : has('run') ? 'run' : (rel.length === okN ? 'ok' : 'todo');
+        const fill = rel.length ? Math.round((okN + (phState === 'run' ? 0.5 : 0) + (phState === 'err' ? 0.5 : 0)) / rel.length * 100) : 100;
+        const color = phState === 'err' ? '#B42318' : (st === 'done' ? '#17703F' : '#2F2D86');
+        return {
+          name: ph.name, flex: ph.steps.length, fill, color,
+          icon: { ok: 'check', run: 'progress_activity', err: 'error', todo: 'radio_button_unchecked' }[phState],
+          spin: phState === 'run' ? 'spin' : '',
+          lblFg: { ok: '#17703F', run: '#2F2D86', err: '#B42318', todo: '#8A92A1' }[phState], lblW: phState === 'run' || phState === 'err' ? 600 : 500,
+          steps: ph.steps.map((s, k) => { const x = states[k], d = SI[x]; return { label: s, icon: d[0], icFg: d[1], fg: d[2], spin: d[3], tip: s + ': ' + d[4], deco: x === 'skip' ? 'line-through' : 'none' }; })
+        };
+      });
+      const open = !!this.state.open[cfg.id];
+      const idx = counted.indexOf(cur) + 1;
+      const ft = FT[cfg.type];
+      return {
+        name: cfg.name, meta: cfg.meta, fileIcon: ft[0], fileBg: ft[1], fileFg: ft[2], pct, phases,
+        cardBd: st === 'error' ? '#F5C2BD' : '#E3E6EB',
+        stLabel: { run: 'In Verarbeitung', done: 'Fertig', error: 'Fehlgeschlagen' }[st],
+        stIcon: { run: 'progress_activity', done: 'check_circle', error: 'error' }[st], stSpin: st === 'run' ? 'spin' : '',
+        stFg: { run: '#2F2D86', done: '#17703F', error: '#B42318' }[st], pctFg: st === 'error' ? '#B42318' : '#151922',
+        msg: st === 'run' ? MSG[cur] + ' …' : (st === 'done' ? cfg.doneText : cfg.errText),
+        msgFg: st === 'error' ? '#B42318' : (st === 'done' ? '#151922' : '#4A5262'),
+        stepInfo: st === 'done' ? 'Alle Schritte' : 'Schritt ' + idx + ' von ' + counted.length,
+        hasAction: !!cfg.actLabel, actLabel: cfg.actLabel || '', actHref: cfg.actHref || '#',
+        open, expanded: open ? 'true' : 'false', rot: open ? 180 : 0,
+        toggle: () => this.setState({ open: Object.assign({}, this.state.open, { [cfg.id]: !open }) })
+      };
+    };
+    const live = Math.min(this.state.tick, ALL.length);
+    const procs = [
+      mk({ id: 'a', name: '01_PDF_Papierwerk-Schneider_Rechnung_Skonto.pdf', meta: '79 KB · PDF · hochgeladen von M. Keller', type: 'pdf',
+        pos: live, state: live >= ALL.length ? 'done' : 'run', skip: ['E-Rechnung lesen', 'KoSIT-Validierung'],
+        doneText: 'Papierwerk Schneider · 2 % Skonto bis 08.12.2026 erkannt · in der Inbox', actLabel: live >= ALL.length ? 'Beleg öffnen' : '', actHref: 'BelegDetail.dc.html' }),
+      mk({ id: 'b', name: 'xrechnung_2026_1194.xml', meta: '41 KB · XRechnung · per E-Mail', type: 'xml', pos: 9, state: 'run', skip: ['Belegprüfung', 'Document Intelligence'] }),
+      mk({ id: 'c', name: 'Scan_20261122_1629.pdf', meta: '3 Seiten · Scan · Eingangsordner', type: 'scan', pos: 5, state: 'error', skip: ['E-Rechnung lesen', 'KoSIT-Validierung'],
+        errText: 'Document Intelligence nicht erreichbar · Versuch 3 von 5, nächster um 10:12', actLabel: 'Jetzt erneut versuchen', actHref: '#' }),
+      mk({ id: 'd', name: 'Scan_20261123_0915.pdf', meta: '388 KB · Scan · Eingangsordner', type: 'scan', state: 'done', skip: ['E-Rechnung lesen', 'KoSIT-Validierung'],
+        doneText: 'Druckerei Weller · 26-0931 · 96,40 € · in der Inbox', actLabel: 'Beleg öffnen', actHref: 'BelegDetail.dc.html' })
+    ];
+
     const S = (label, st) => ({ label, icon: st === 'ok' ? 'check' : st === 'run' ? 'progress_activity' : 'radio_button_unchecked', bg: st === 'ok' ? '#E5F4EC' : st === 'run' ? '#E7E7F4' : '#F4F5F7', fg: st === 'ok' ? '#17703F' : st === 'run' ? '#2F2D86' : '#5E6676' });
     const base = { hasBar: false, hasSteps: false, steps: [], hasLink: false, link: '', href: '', pct: 0, noteFg: '#5E6676' };
+    const cnt = (l) => procs.filter((p) => p.stLabel === l).length;
+    const nRun = cnt('In Verarbeitung'), nErr = cnt('Fehlgeschlagen'), nDone = cnt('Fertig');
     return {
+      procs, procSummary: [nRun ? nRun + (nRun === 1 ? ' läuft' : ' laufen') : '', nErr ? nErr + ' Fehler' : '', nDone ? nDone + ' fertig' : ''].filter(Boolean).join(' · '),
       items: [
         Object.assign({}, base, { icon: 'upload', bg: '#E7E7F4', fg: '#2F2D86', name: 'Rechnung_Okt_Hosting.pdf', size: '284 KB', status: 'Hochladen 64 %', cls: 't-blue', hasBar: true, pct: 64, note: 'Wird in den Staging-Bereich übertragen …' }),
         Object.assign({}, base, { icon: 'settings', bg: '#E7E7F4', fg: '#2F2D86', name: 'xrechnung_2026_1194.xml', size: '41 KB', status: 'In Verarbeitung', cls: 't-blue', hasSteps: true, note: 'E-Rechnung erkannt: XML ist maßgeblich, kein Document Intelligence nötig.',

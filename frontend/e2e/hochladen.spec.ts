@@ -10,7 +10,7 @@ test.describe('Desktop', () => {
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4 E2E'),
     })
-    const liste = page.getByRole('region', { name: 'Hochgeladene Dateien' })
+    const liste = page.getByRole('region', { name: 'Aktuelle Verarbeitung' })
     await expect(liste.getByText('Rechnung_E2E.pdf')).toBeVisible()
     await expect(liste.getByText('Fertig', { exact: true })).toBeVisible({ timeout: 20_000 })
     await expect(liste.getByRole('link', { name: 'Beleg öffnen' })).toHaveAttribute('href', /^\/belege\//)

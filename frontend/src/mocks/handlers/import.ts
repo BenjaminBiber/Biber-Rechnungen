@@ -3,18 +3,8 @@ import type { ImportQuelle, ImportVorgang } from '@/api/typen'
 import { db, neueId } from '../db'
 import { mockHeute } from '../fixtures/belege'
 import { belegIds } from '../fixtures/ids'
+import { pipelineBis, pipelineFertig, pipelineOffen } from '../fixtures/import'
 import { abfrage, nichtGefunden, problem, route, seite, ungueltig, zahl, type Route } from './gemeinsam'
-
-const schritte = [
-  'Dubletten-Check',
-  'Format',
-  'Document Intelligence',
-  'Korrespondent',
-  'Positionen',
-  'Zuordnung',
-  'Prüfungen',
-  'Ablage',
-]
 
 /**
  * Im Mock hochgeladene Vorgänge laufen bei jedem Abruf einen Schritt weiter
@@ -24,20 +14,9 @@ function weiterlaufen(): void {
   db.importVorgaenge = db.importVorgaenge.map((v) => {
     if (!db.simulierteVorgaenge.includes(v.id)) return v
     if (v.status === 'Angenommen')
-      return {
-        ...v,
-        status: 'InVerarbeitung',
-        versuche: 1,
-        schritte: schritte.map((name, i) => ({ name, status: i < 2 ? 'ok' : i === 2 ? 'laeuft' : 'offen' })),
-      }
+      return { ...v, status: 'InVerarbeitung', versuche: 1, schritte: pipelineBis('Document Intelligence', 'laeuft') }
     if (v.status === 'InVerarbeitung')
-      return {
-        ...v,
-        status: 'Fertig',
-        ergebnis: 'Beleg angelegt',
-        belegId: belegIds.b1,
-        schritte: schritte.map((name) => ({ name, status: 'ok' })),
-      }
+      return { ...v, status: 'Fertig', ergebnis: 'Beleg angelegt', belegId: belegIds.b1, schritte: pipelineFertig() }
     return v
   })
 }
@@ -63,7 +42,7 @@ export const importRouten: Route[] = [
       belegId: null,
       duplikatVonBelegId: null,
       naechsterVersuchAm: null,
-      schritte: schritte.map((name) => ({ name, status: 'offen' })),
+      schritte: pipelineOffen(),
     }))
     db.importVorgaenge = [...vorgaenge, ...db.importVorgaenge]
     db.simulierteVorgaenge.push(...vorgaenge.map((v) => v.id))
@@ -101,7 +80,7 @@ export const importRouten: Route[] = [
       status: 'Angenommen',
       versuche: 0,
       ergebnis: null,
-      schritte: schritte.map((name) => ({ name, status: 'offen' })),
+      schritte: pipelineOffen(),
     }
     db.importVorgaenge = db.importVorgaenge.map((v) => (v.id === neu.id ? neu : v))
     db.simulierteVorgaenge.push(neu.id)

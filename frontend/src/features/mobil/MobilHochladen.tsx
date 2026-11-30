@@ -1,7 +1,7 @@
 import { Icon } from '@/components/Icon'
 import { useRolle } from '@/components/shell/useRolle'
 import { erlaubteEndungen, formatGroesse } from '@/features/hochladen/pruefung'
-import { Verfolgung } from '@/features/hochladen/UploadListe'
+import { Verfolgung } from '@/features/hochladen/Verfolgung'
 import { useUploadWarteschlange, type UploadEintrag } from '@/features/hochladen/uploadWarteschlange'
 import { formatDatum } from '@/lib/format'
 import { useOnline } from '@/pwa/useOnline'

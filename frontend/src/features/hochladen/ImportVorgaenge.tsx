@@ -180,7 +180,13 @@ function Zeile({ vorgang: v }: { vorgang: ImportVorgang }) {
 }
 
 /** Aussortierte Datei doch als Beleg übernehmen (nur mit Bearbeiten-Recht). */
-function AlsBelegKnopf({ vorgang: v }: { vorgang: ImportVorgang }) {
+export function AlsBelegKnopf({
+  vorgang: v,
+  className = 'btn btn-klein mt-1.5 block',
+}: {
+  vorgang: Pick<ImportVorgang, 'id' | 'dateiname'>
+  className?: string
+}) {
   const { darfBearbeiten } = useRolle()
   const toast = useToast()
   const uebernehmen = useAlsBelegUebernehmen()
@@ -188,7 +194,7 @@ function AlsBelegKnopf({ vorgang: v }: { vorgang: ImportVorgang }) {
   return (
     <button
       type="button"
-      className="btn btn-klein mt-1.5 block"
+      className={className}
       disabled={uebernehmen.isPending}
       // `mutateAsync`: Nach dem Neuladen ist der Vorgang nicht mehr aussortiert und der Knopf weg; die Meldung kommt trotzdem.
       onClick={() =>
