@@ -425,7 +425,7 @@ public sealed class KorrespondentDienst(BiberDbContext db, TimeProvider zeit) : 
                 b.Seitenanzahl,
                 b.Quelle,
                 Rollen = b.Dateien.Select(d => d.Rolle).ToList(),
-                Tags = b.Tags.Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstSystem)).ToList(),
+                Tags = b.Tags.Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstLastschriftTag, t.Tag.IstSystem)).ToList(),
                 Auszug = b.Volltext == null ? "" : b.Volltext.Substring(0, 200),
                 b.DuplikatVonId,
                 b.DiKonfidenz,

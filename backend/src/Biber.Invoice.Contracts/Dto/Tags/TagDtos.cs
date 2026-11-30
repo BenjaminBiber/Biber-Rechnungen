@@ -6,11 +6,14 @@ public sealed record TagDto(
     string Farbe,
     bool IstInbox,
     bool IstZahlungsTag,
+    bool IstLastschriftTag,
     bool IstSystem,
     MatchingDto Matching,
     int AnzahlBelege);
 
-public sealed record TagAendernDto(string Name, string Farbe, bool IstInbox, bool IstZahlungsTag, MatchingDto Matching);
+/// <summary>Ein Tag hat höchstens eine Sonderform: Inbox, Zahlung oder Lastschrift.</summary>
+public sealed record TagAendernDto(
+    string Name, string Farbe, bool IstInbox, bool IstZahlungsTag, bool IstLastschriftTag, MatchingDto Matching);
 
 /// <summary>Beim Löschen einer Kategorie betroffene Einträge.</summary>
 public sealed record KategorieGeloeschtDto(int Belege, int Korrespondenten);

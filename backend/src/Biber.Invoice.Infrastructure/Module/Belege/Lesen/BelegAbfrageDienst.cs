@@ -545,7 +545,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
         ExtraktionsQuelle = b.ExtraktionsQuelle,
         Tags = b.Tags
             .OrderBy(t => t.Tag!.Name)
-            .Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstSystem))
+            .Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstLastschriftTag, t.Tag.IstSystem))
             .ToList(),
         VolltextAnfang = b.Volltext == null ? null : b.Volltext.Substring(0, MaxAuszug),
         HatVorschau = b.Dateien.Any(d => d.Rolle == DateiRolle.Vorschau),

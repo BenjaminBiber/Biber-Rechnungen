@@ -23,8 +23,9 @@ public sealed class TagTests(ApiFabrik fabrik) : IAsyncLifetime
 
     private HttpClient Client => fabrik.ErzeugeClient(Rolle.Benutzer);
 
-    private static TagAendernDto Dto(string name, bool inbox = false, bool zahlung = false, MatchingDto? matching = null) =>
-        new(name, "gruen", inbox, zahlung, matching ?? OhneRegel);
+    private static TagAendernDto Dto(
+        string name, bool inbox = false, bool zahlung = false, MatchingDto? matching = null, bool lastschrift = false) =>
+        new(name, "gruen", inbox, zahlung, lastschrift, matching ?? OhneRegel);
 
     private async Task<TagDto[]> ListeAsync() =>
         (await Client.GetJsonAsync<TagDto[]>(ApiRouten.Tags.Liste)).ShouldNotBeNull();
@@ -106,6 +107,26 @@ public sealed class TagTests(ApiFabrik fabrik) : IAsyncLifetime
 
         liste.Where(t => t.IstInbox).ShouldHaveSingleItem().Id.ShouldBe(neu.Id);
         liste.Single(t => t.Id == SystemIds.TagInbox).IstInbox.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Zahlungs_und_Lastschrift_Tag_zugleich_ergibt_400()
+    {
+        var antwort = await Client.PostJsonAsync(ApiRouten.Tags.Liste, Dto("Beides", zahlung: true, lastschrift: true));
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Zweiter_Lastschrift_Tag_nimmt_dem_ersten_das_Kennzeichen()
+    {
+        var erster = await AnlegenAsync(Dto("Lastschrift", lastschrift: true));
+        var zweiter = await AnlegenAsync(Dto("SEPA", lastschrift: true));
+
+        var liste = await ListeAsync();
+
+        erster.IstLastschriftTag.ShouldBeTrue();
+        liste.Where(t => t.IstLastschriftTag).ShouldHaveSingleItem().Id.ShouldBe(zweiter.Id);
     }
 
     [Fact]

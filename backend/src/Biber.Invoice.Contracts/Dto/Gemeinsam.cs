@@ -8,7 +8,8 @@ public sealed record SeiteDto<T>(IReadOnlyList<T> Eintraege, int Gesamt, int Sei
 /// <summary>Zuordnungsregel an Tags, Kategorien und Korrespondenten.</summary>
 public sealed record MatchingDto(MatchingAlgorithmus Algorithmus, string? Muster, bool GrossKlein);
 
-public sealed record TagKurzDto(Guid Id, string Name, string Farbe, bool IstInbox, bool IstZahlungsTag, bool IstSystem);
+public sealed record TagKurzDto(
+    Guid Id, string Name, string Farbe, bool IstInbox, bool IstZahlungsTag, bool IstLastschriftTag, bool IstSystem);
 
 /// <summary>Verweis auf eine andere Entität mit ihrem Anzeigenamen.</summary>
 public sealed record VerweisDto(Guid Id, string Name);
