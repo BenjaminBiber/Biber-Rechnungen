@@ -67,12 +67,14 @@ public sealed class ExtraktionUebernehmenSchritt(TimeProvider zeit) : IPipelineS
         beleg.ExtrahiertAm = zeit.GetUtcNow();
 
         // Ids bleiben leer: EF vergibt sie beim Einfügen und erkennt die Einträge so als neu.
+        // Fehlt einer Zeile das Netto, kommt es aus dem Belegnetto, wenn die Steuer dazu passt – sonst bleibt es 0.
+        var fehlendesNetto = SteuerzeileAbleitung.FehlendesNetto(e.Steuerzeilen, e.Netto);
         beleg.Steuerzeilen.Clear();
         beleg.Steuerzeilen.AddRange(e.Steuerzeilen.Select(s => new Steuerzeile
         {
             BelegId = beleg.Id,
             Satz = s.Satz,
-            Netto = s.Netto,
+            Netto = s.Netto ?? fehlendesNetto ?? 0m,
             Steuer = s.Steuer,
         }));
 

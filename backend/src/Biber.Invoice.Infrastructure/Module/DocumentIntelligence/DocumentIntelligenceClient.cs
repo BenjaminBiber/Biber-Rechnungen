@@ -183,7 +183,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             .Where(z => z is not null && Satz(Feld(z, "Rate")) is not null)
             .Select(z => new ExtrahierteSteuerzeile(
                 Satz(Feld(z, "Rate"))!.Value,
-                Betrag(Feld(z, "NetAmount")) ?? 0m,
+                Betrag(Feld(z, "NetAmount")),
                 Betrag(Feld(z, "Amount")) ?? 0m))];
 
     private static List<ExtrahiertePosition> Positionen(AzureDi.DocumentField? feld, string volltext, PositionsSpalten spalten)
