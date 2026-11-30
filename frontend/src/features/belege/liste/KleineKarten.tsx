@@ -76,6 +76,7 @@ export function KleineKarten({
                 <Icon name="euro" />
                 {beleg.brutto !== null && beleg.brutto !== undefined ? formatEuro(beleg.brutto, beleg.waehrung) : '–'}
                 {beleg.ueberfaellig && ' · überfällig'}
+                {beleg.zahlstatus === 'WirdEingezogen' && ' · Einzug'}
               </span>
             </div>
             <div className="px-3 pt-2.5 pb-3">

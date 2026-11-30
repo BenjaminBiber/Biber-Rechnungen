@@ -119,6 +119,7 @@ export function DashboardSeite({
             <OffenKarte
               offen={dashboard.data.offen}
               ueberfaellig={dashboard.data.ueberfaellig}
+              wirdEingezogen={dashboard.data.wirdEingezogen}
               eintraege={dashboard.data.offeneBelege}
             />
             <SkontoKarte skonto={dashboard.data.skonto} heute={heute} />

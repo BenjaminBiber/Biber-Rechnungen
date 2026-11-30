@@ -25,6 +25,10 @@ describe('sucheValidieren', () => {
       sucheValidieren({ ansicht: 'ZuPruefen', seite: '3', absteigend: 'false', betragBis: '99.5', tags: 'a' }),
     ).toEqual({ ansicht: 'ZuPruefen', seite: 3, absteigend: false, betragBis: 99.5, tags: ['a'] })
   })
+
+  it('nimmt „WirdEingezogen“ als Zahlstatus an', () => {
+    expect(sucheValidieren({ zahlstatus: 'WirdEingezogen' })).toMatchObject({ zahlstatus: 'WirdEingezogen' })
+  })
 })
 
 describe('zuAbfrage', () => {

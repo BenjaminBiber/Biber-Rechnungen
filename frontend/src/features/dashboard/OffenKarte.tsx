@@ -3,14 +3,16 @@ import type { DashboardKennzahl, OffenEintrag } from '@/api/typen'
 import { formatDatum, formatEuro } from '@/lib/format'
 import { DashboardKarte } from './gemeinsam'
 
-/** „Offen & überfällig“: zwei Summenfelder und die offenen Belege nach Fälligkeit. */
+/** „Offen & überfällig“: zwei Summenfelder, laufende Lastschriften und die offenen Belege nach Fälligkeit. */
 export function OffenKarte({
   offen,
   ueberfaellig,
+  wirdEingezogen,
   eintraege,
 }: {
   offen: DashboardKennzahl
   ueberfaellig: DashboardKennzahl
+  wirdEingezogen: DashboardKennzahl
   eintraege: OffenEintrag[]
 }) {
   return (
@@ -36,6 +38,15 @@ export function OffenKarte({
           </div>
         </div>
       </div>
+      {wirdEingezogen.anzahl > 0 && (
+        <Link
+          to="/belege"
+          search={{ zahlstatus: 'WirdEingezogen' } as never}
+          className="num rounded-[10px] bg-[var(--color-flaeche)] px-3 py-2 text-left text-sm text-text no-underline hover:text-text"
+        >
+          Wird eingezogen · {wirdEingezogen.anzahl} · {formatEuro(wirdEingezogen.betrag ?? 0)}
+        </Link>
+      )}
       {eintraege.map((e) => (
         <Link
           key={e.belegId}
@@ -59,7 +70,7 @@ export function OffenKarte({
         </Link>
       ))}
       <p className="gedaempft m-0 text-xs">
-        „Offen“ = kein Zahlungs-Tag gesetzt. „Überfällig“ = offen und Fälligkeit überschritten.
+        „Offen“ = kein Zahlungs- oder Lastschrift-Tag gesetzt. „Überfällig“ = offen und Fälligkeit überschritten.
       </p>
     </DashboardKarte>
   )

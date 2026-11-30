@@ -1,10 +1,11 @@
 import { useTags } from '@/api/tags'
+import type { LastschriftModus } from '@/api/typen'
 import { Bereich } from './Bereich'
 import { EinstellungsFormular } from './EinstellungsFormular'
 
 const zeitzonen = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'UTC']
 
-/** Bereich „Allgemein“: Firmenname, Währung, Zeitzone, Inbox-Tag, Ablage und Adresse im LAN. */
+/** Bereich „Allgemein“: Firmenname, Währung, Zeitzone, Inbox-Tag, Lastschrift-Belege, Ablage und Adresse im LAN. */
 export function AllgemeinBereich() {
   const { data: tags } = useTags()
   const auswahlTags = (tags ?? []).filter((t) => !t.istSystem)
@@ -66,6 +67,21 @@ export function AllgemeinBereich() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="a-lastschrift">
+                  Lastschrift-Belege
+                </label>
+                <select
+                  id="a-lastschrift"
+                  className="eingabe"
+                  value={wert.lastschriftModus}
+                  onChange={(ev) => setze({ lastschriftModus: ev.target.value as LastschriftModus })}
+                >
+                  <option value="SofortBezahlt">Sofort bezahlt</option>
+                  <option value="WirdEingezogen">Wird eingezogen, danach bezahlt</option>
+                </select>
+                <span className="hinweis">Ohne erkanntes Abbuchungsdatum gilt der Beleg immer als bezahlt.</span>
               </div>
               <div>
                 <label className="label" htmlFor="a-ablage">
