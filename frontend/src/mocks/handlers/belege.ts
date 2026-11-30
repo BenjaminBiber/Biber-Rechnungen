@@ -28,6 +28,7 @@ import type {
 import { beispielPdf, beispielSeiteSvg, beispielVisualisierung, beispielXml } from '../dateien'
 import { db, neueId } from '../db'
 import { mockHeute } from '../fixtures/belege'
+import { erechnungInhalt } from '../fixtures/erechnungInhalt'
 import { tagKurz } from '../fixtures/tags'
 import {
   abfrage,
@@ -439,6 +440,12 @@ export const belegeRouten: Route[] = [
     if (!findeBeleg(params.id)) return nichtGefunden('Beleg')
     const analyse = db.diAnalysen[params.id]
     return analyse ? HttpResponse.json(analyse) : nichtGefunden('DI-Analyse')
+  }),
+  route('get', '/api/belege/{id}/erechnung-inhalt', 'Lesen', ({ params }) => {
+    const beleg = findeBeleg(params.id)
+    if (!beleg) return nichtGefunden('Beleg')
+    const inhalt = erechnungInhalt(beleg)
+    return inhalt ? HttpResponse.json(inhalt) : nichtGefunden('XML-Datei')
   }),
 
   route('get', '/api/belege/{id}/dateien/{dateiId}', 'Lesen', ({ request, params }) => {

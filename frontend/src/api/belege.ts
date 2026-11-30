@@ -26,6 +26,7 @@ export const belegeKeys = {
   aehnliche: (id: string, anzahl?: number) => ['belege', 'aehnliche', id, anzahl ?? null] as const,
   historie: (id: string) => ['belege', 'historie', id] as const,
   diAnalyse: (id: string) => ['belege', 'di-analyse', id] as const,
+  erechnungInhalt: (id: string) => ['belege', 'erechnung-inhalt', id] as const,
 }
 
 export const ansichtenKeys = {
@@ -163,6 +164,27 @@ export function useDiAnalyse(id: string, aktiv: boolean) {
         throw fehler
       }
     },
+  })
+}
+
+/**
+ * Inhalt der E-Rechnungs-XML als Baum; `null`, wenn der Beleg keine XML hat (404). Fehlen die Bezeichnungen, weil
+ * der Prüfdienst nicht erreichbar war, gilt das Ergebnis sofort als veraltet und wird beim nächsten Öffnen neu geholt.
+ */
+export function useERechnungInhalt(id: string, aktiv: boolean) {
+  return useQuery({
+    queryKey: belegeKeys.erechnungInhalt(id),
+    enabled: aktiv,
+    queryFn: async ({ signal }) => {
+      try {
+        return await daten(api.GET('/api/belege/{id}/erechnung-inhalt', { params: { path: { id } }, signal }))
+      } catch (fehler) {
+        if (fehler instanceof ApiFehler && fehler.status === 404) return null
+        throw fehler
+      }
+    },
+    // Nach queryFn, damit TypeScript den Datentyp schon kennt.
+    staleTime: (abfrage) => (abfrage.state.data?.beschriftung === 'Vollstaendig' ? Infinity : 0),
   })
 }
 
