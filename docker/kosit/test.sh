@@ -124,6 +124,31 @@ s="$(post /visualize "$TESTDATEN/externe-entitaet.xml" "$ARBEIT/xxe.html")"
 pruefe_status "externe Entität /visualize abgelehnt" 422 "$s"
 pruefe_nicht "externe Entität /visualize nicht aufgelöst" "$ARBEIT/xxe.html" "root:x:0:0"
 
+echo "== /begriffe"
+s="$(post /begriffe "$TESTDATEN/xrechnung-cii.xml" "$ARBEIT/cii-begriffe.xml")"
+pruefe_status "Begriffe CII" 200 "$s"
+pruefe_inhalt "Begriffe CII: BT-1 mit Pfad und Bezeichnung" "$ARBEIT/cii-begriffe.xml" \
+  'id="BT-1" bezeichnung="Rechnungsnummer" src="/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:ID"'
+pruefe_inhalt "Begriffe CII: BG-4 mit Pfad" "$ARBEIT/cii-begriffe.xml" \
+  'id="BG-4" bezeichnung="Informationen zum Verkäufer" src="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty"'
+
+s="$(post /begriffe "$TESTDATEN/xrechnung-ubl.xml" "$ARBEIT/ubl-begriffe.xml")"
+pruefe_status "Begriffe UBL" 200 "$s"
+pruefe_inhalt "Begriffe UBL: BT-1 mit Pfad" "$ARBEIT/ubl-begriffe.xml" 'id="BT-1" bezeichnung="Rechnungsnummer" src="/ubl:Invoice/cbc:ID"'
+
+ct="$(curl -s -o /dev/null -w '%{content_type}' -X POST --data-binary "@$TESTDATEN/xrechnung-cii.xml" "$BASIS/begriffe")"
+pruefe_status "Content-Type /begriffe" "application/xml; charset=utf-8" "$ct"
+
+s="$(post /begriffe "$TESTDATEN/kein-xml.txt" "$ARBEIT/keinxml-begriffe.txt")"
+pruefe_status "Begriffe kein XML" 422 "$s"
+
+s="$(post /begriffe "$ARBEIT/leer.xml" "$ARBEIT/leer-begriffe.txt")"
+pruefe_status "leerer Body /begriffe" 400 "$s"
+
+s="$(post /begriffe "$TESTDATEN/externe-entitaet.xml" "$ARBEIT/xxe-begriffe.txt")"
+pruefe_status "externe Entität /begriffe abgelehnt" 422 "$s"
+pruefe_nicht "externe Entität /begriffe nicht aufgelöst" "$ARBEIT/xxe-begriffe.txt" "root:x:0:0"
+
 echo
 if [ "$FEHLER" -gt 0 ]; then
   echo "$FEHLER Prüfung(en) fehlgeschlagen"

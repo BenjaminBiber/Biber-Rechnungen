@@ -11,12 +11,13 @@ keinen Port; die API erreicht ihn unter `http://kosit:8080`.
 | --- | --- |
 | `POST /validate` (Body: XML, höchstens 20 MB) | `200` akzeptiert, `406` abgelehnt; Body jeweils der KoSIT-Prüfbericht (`rep:report`, `application/xml`). Kein XML oder kein passendes Szenario → `406` mit Bericht. Leerer Body → `400` (Text). |
 | `POST /visualize` (Body: XRechnung CII oder UBL, Invoice oder CreditNote) | `200` mit `text/html; charset=utf-8`, in sich geschlossen (CSS und JS eingebettet). Nicht darstellbar (kein XML, unbekanntes Wurzelelement, Fehler in der Transformation) → `422` (Text). Leerer Body → `400` (Text). |
+| `POST /begriffe` (Body wie `/visualize`) | `200` mit `application/xml; charset=utf-8`: `<begriffe><begriff id="BT-1" bezeichnung="Rechnungsnummer" src="/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:ID"/>…</begriffe>`, je Element des semantischen Modells mit `xr:id` (BT und BG) der exakte Quellpfad (`xr:src`) und die deutsche Bezeichnung aus `l10n/de.xml` (leer, wenn es dort keine gibt, z. B. bei manchen Gruppen). UBL legt einige Gruppen auf das Wurzelelement. Fehler wie bei `/visualize`. |
 | `GET /health` | `200` mit `ok`; der Server startet erst, wenn Szenarien geladen und Stylesheets kompiliert sind. |
 
 Body über 20 MB → `413`, falsche Methode → `405`, unbekannter Pfad → `404`.
 
 XXE-Schutz: Für `/validate` liefert der Validator selbst einen Saxon-Prozessor, der DOCTYPE-Deklarationen
-und externe DTDs/Entitäten verbietet; `/visualize` parst mit einem eigenen SAX-Parser mit denselben
+und externe DTDs/Entitäten verbietet; `/visualize` und `/begriffe` parsen mit einem eigenen SAX-Parser mit denselben
 Einschränkungen. Dokumente mit DOCTYPE werden abgelehnt (`406` bzw. `422`), Entitäten nie aufgelöst.
 
 Anfragen laufen parallel über einen Thread-Pool (`KOSIT_THREADS`, Standard: 2 × CPU-Kerne, mindestens 4).
