@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { api, apiUrl, daten, erledigt } from './client'
+import { api, ApiFehler, apiUrl, daten, erledigt } from './client'
 import type {
   Aufteilen,
   BelegAendern,
@@ -25,6 +25,7 @@ export const belegeKeys = {
   nachbarn: (id: string, filter: BelegeAbfrage) => ['belege', 'nachbarn', id, filter] as const,
   aehnliche: (id: string, anzahl?: number) => ['belege', 'aehnliche', id, anzahl ?? null] as const,
   historie: (id: string) => ['belege', 'historie', id] as const,
+  diAnalyse: (id: string) => ['belege', 'di-analyse', id] as const,
 }
 
 export const ansichtenKeys = {
@@ -143,6 +144,25 @@ export function useBelegHistorie(id: string) {
   return useQuery({
     queryKey: belegeKeys.historie(id),
     queryFn: ({ signal }) => daten(api.GET('/api/belege/{id}/historie', { params: { path: { id } }, signal })),
+  })
+}
+
+/**
+ * GET /api/belege/{id}/di-analyse – was Document Intelligence erkannt hat. Nur bei `aktiv` (Großansicht offen);
+ * ohne gespeicherte Analyse (404) `null`.
+ */
+export function useDiAnalyse(id: string, aktiv: boolean) {
+  return useQuery({
+    queryKey: belegeKeys.diAnalyse(id),
+    enabled: aktiv,
+    queryFn: async ({ signal }) => {
+      try {
+        return await daten(api.GET('/api/belege/{id}/di-analyse', { params: { path: { id } }, signal }))
+      } catch (fehler) {
+        if (fehler instanceof ApiFehler && fehler.status === 404) return null
+        throw fehler
+      }
+    },
   })
 }
 

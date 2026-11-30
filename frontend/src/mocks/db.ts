@@ -8,6 +8,7 @@ import type {
   Benachrichtigung,
   Benutzer,
   Dashboard,
+  DiAnalyse,
   DiVerbrauch,
   Einstellungen,
   ExportLauf,
@@ -34,6 +35,7 @@ import { belegHistorien, belege } from './fixtures/belege'
 import { benachrichtigungen } from './fixtures/benachrichtigungen'
 import { benutzerListe } from './fixtures/benutzer'
 import { backupStatus, dashboard, diVerbrauch, systemStatus } from './fixtures/dashboard'
+import { diAnalysen } from './fixtures/diAnalysen'
 import { einstellungen, integritaetsLaeufe, loeschbar, mailStatus, verfahrensdoku } from './fixtures/einstellungen'
 import { exportLaeufe } from './fixtures/export'
 import { importVorgaenge } from './fixtures/import'
@@ -61,6 +63,8 @@ export type MockZustand = {
   benutzerListe: Benutzer[]
   belege: BelegDetail[]
   historien: Record<string, AuditEintrag[]>
+  /** Gespeicherte DI-Analysen je Beleg-Id (`GET /api/belege/{id}/di-analyse`). */
+  diAnalysen: Record<string, DiAnalyse>
   ansichten: GespeicherteAnsicht[]
   korrespondenten: KorrespondentDatensatz[]
   tags: Tag[]
@@ -108,6 +112,7 @@ function erzeuge(): MockZustand {
     benutzerListe,
     belege,
     historien: belegHistorien,
+    diAnalysen,
     ansichten,
     korrespondenten,
     tags,

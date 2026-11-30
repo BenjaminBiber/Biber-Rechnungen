@@ -9,9 +9,11 @@ const rollenNamen: Record<DateiRolle, string> = {
   EingebettetesXml: 'Eingebettetes XML',
   Visualisierung: 'Visualisierung',
   Vorschau: 'Vorschau',
+  DiAnalyse: 'DI-Analyse',
 }
 
 function icon(datei: BelegDatei): string {
+  if (datei.rolle === 'DiAnalyse') return 'document_scanner'
   if (datei.mimeType === 'application/pdf') return 'picture_as_pdf'
   if (datei.mimeType.startsWith('image/')) return 'image'
   if (/xml/i.test(datei.mimeType)) return 'code'

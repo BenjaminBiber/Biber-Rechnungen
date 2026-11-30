@@ -90,7 +90,7 @@ describe('Beleg-Detail: Rahmen und Kopf', () => {
       'Positionen6',
       'Prüfung2 fehlgeschlagen',
       'Historie',
-      'Dateien2',
+      'Dateien3',
       'Dubletten',
     ])
     expect(within(tabs).getByRole('link', { name: 'Daten' })).toHaveAttribute('aria-current', 'page')

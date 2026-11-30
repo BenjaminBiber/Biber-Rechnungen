@@ -20,6 +20,11 @@ export function original(beleg: BelegDetail): BelegDatei | undefined {
   return beleg.dateien.find((d) => d.rolle === 'Original')
 }
 
+/** Gespeicherte Antwort von Document Intelligence (Rolle `DiAnalyse`), falls vorhanden. */
+export function diAnalyseDatei(beleg: BelegDetail): BelegDatei | undefined {
+  return beleg.dateien.find((d) => d.rolle === 'DiAnalyse')
+}
+
 export function istXml(datei: BelegDatei | undefined): boolean {
   return !!datei && /xml/i.test(datei.mimeType)
 }

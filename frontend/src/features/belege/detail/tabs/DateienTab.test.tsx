@@ -8,11 +8,11 @@ import { dateiStatus, kurzHash } from './DateienTab'
 vi.mock('react-pdf', () => import('../testHilfe').then((m) => m.reactPdfMock))
 
 describe('Tab Dateien', () => {
-  it('zeigt zwei Karten mit Status, Pfad und Aufbewahrungshinweis', async () => {
+  it('zeigt drei Karten mit Status, Pfad und Aufbewahrungshinweis', async () => {
     renderBelegDetail(`/belege/${b2}/dateien`)
     await kopfGeladen()
     const karten = await screen.findAllByRole('article')
-    expect(karten).toHaveLength(2)
+    expect(karten).toHaveLength(3)
     const original = screen.getByRole('article', { name: 'Original' })
     expect(original).toHaveTextContent('application/pdf')
     expect(original).toHaveTextContent('Prüfsumme ok')
@@ -23,6 +23,9 @@ describe('Tab Dateien', () => {
       expect.stringContaining(`/api/belege/${b2}/dateien/`),
     )
     expect(screen.getByRole('article', { name: 'Vorschau' })).toHaveTextContent('abgeleitet')
+    const analyse = screen.getByRole('article', { name: 'DI-Analyse' })
+    expect(analyse).toHaveTextContent('abgeleitet')
+    expect(analyse).toHaveTextContent('di-analyse/b2.json.gz')
     expect(screen.getByText(/^Aufbewahrung: Löschsperre bis/)).toHaveTextContent(
       'Löschsperre bis 31.12.2034 (8 Jahre nach Belegjahr 2026)',
     )

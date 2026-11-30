@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseBetrag, parseDatum, parseLeistung, parseSatz, steuerStimmt } from './gemeinsam'
+import { belege } from '@/mocks/fixtures/belege'
+import { belegIds } from '@/mocks/fixtures/ids'
+import { diAnalyseDatei, parseBetrag, parseDatum, parseLeistung, parseSatz, steuerStimmt } from './gemeinsam'
 
 describe('deutsche Eingabeformate', () => {
   it('liest Datumsangaben TT.MM.JJJJ und lehnt unmögliche Daten ab', () => {
@@ -47,5 +49,14 @@ describe('deutsche Eingabeformate', () => {
     expect(steuerStimmt(19, 221.85, 42.17)).toBe(true)
     expect(steuerStimmt(19, 221.85, 42.18)).toBe(false)
     expect(steuerStimmt(7, 100, 7.5)).toBe(false)
+  })
+})
+
+describe('Dateien des Belegs', () => {
+  const beleg = (id: string) => belege.find((b) => b.id === id)!
+
+  it('findet die gespeicherte DI-Analyse', () => {
+    expect(diAnalyseDatei(beleg(belegIds.b2))?.pfad).toBe('di-analyse/b2.json.gz')
+    expect(diAnalyseDatei(beleg(belegIds.b3))).toBeUndefined()
   })
 })

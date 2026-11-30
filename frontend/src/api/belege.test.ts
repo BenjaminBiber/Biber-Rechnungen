@@ -13,6 +13,7 @@ import {
   useBelegHistorie,
   useBelegNachbarn,
   useBelegZaehler,
+  useDiAnalyse,
   useTagHinzufuegen,
 } from './belege'
 import { useDashboard } from './dashboard'
@@ -73,6 +74,23 @@ describe('Belege-Hooks', () => {
     const [erste] = await erwarteDaten(() => result.current.ansichten)
     await act(() => result.current.loeschen.mutateAsync(erste.id))
     await waitFor(() => expect(result.current.ansichten.data?.some((a) => a.id === erste.id)).toBe(false))
+  })
+
+  it('useDiAnalyse lädt nur aktiv und liefert ohne Analyse null', async () => {
+    const { result } = renderMitQuery(() => ({
+      mit: useDiAnalyse(belegIds.b2, true),
+      ohne: useDiAnalyse(belegIds.b3, true),
+      inaktiv: useDiAnalyse(belegIds.b5, false),
+    }))
+    const analyse = await erwarteDaten(() => result.current.mit)
+    expect(analyse?.modell).toBe('prebuilt-invoice')
+    expect(analyse?.felder[0]).toMatchObject({
+      name: 'InvoiceId',
+      wert: '2026-48817',
+      verwendetFuer: 'Rechnungsnummer',
+    })
+    expect(await erwarteDaten(() => result.current.ohne)).toBeNull()
+    expect(result.current.inaktiv.fetchStatus).toBe('idle')
   })
 
   it('baut die Datei-URLs', () => {
