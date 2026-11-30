@@ -11022,7 +11022,8 @@
         "enum": [
           "Offen",
           "Bezahlt",
-          "Ueberfaellig"
+          "Ueberfaellig",
+          "WirdEingezogen"
         ]
       },
       "ZuPruefenEintragDto": {
