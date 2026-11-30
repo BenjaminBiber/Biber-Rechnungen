@@ -1,46 +1,7 @@
-import type { ReactNode } from 'react'
 import type { DiAnalyse, DiFeld, DiTabelle } from '@/api/typen'
-import { Icon } from '@/components/Icon'
-import { useToast } from '@/components/toast'
 import { formatZahl } from '@/lib/format'
+import { Angabe, angabenListe } from '../Angabe'
 import { feldFinden, zellenSchluessel } from './kacheln'
-
-function KopierKnopf({ text, label }: { text: string; label: string }) {
-  const toast = useToast()
-  async function kopieren() {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.erfolg('Kopiert')
-    } catch {
-      toast.fehler('Kopieren nicht möglich')
-    }
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={() => void kopieren()}
-      className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-gedaempft-stark hover:bg-hover"
-    >
-      <Icon name="content_copy" className="text-[16px]" />
-    </button>
-  )
-}
-
-/** Eine Angabe der Liste; mit `kopieren` steht daneben „<titel> kopieren“. */
-function Angabe({ titel, kopieren, children }: { titel: string; kopieren?: string | null; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-gedaempft">{titel}</dt>
-      <dd className="m-0 flex min-w-0 items-start gap-1">
-        <span className="min-w-0 flex-1 break-words">{children}</span>
-        {kopieren && <KopierKnopf text={kopieren} label={`${titel} kopieren`} />}
-      </dd>
-    </>
-  )
-}
-
-const liste = 'm-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]'
 
 /** Alle Angaben eines Felds; Listen und Objekte zeigen darunter ihre Unterfelder mit denselben Angaben. */
 function FeldDetails({ feld, schwelle }: { feld: DiFeld; schwelle: number }) {
@@ -48,7 +9,7 @@ function FeldDetails({ feld, schwelle }: { feld: DiFeld; schwelle: number }) {
   const konfidenz = feld.konfidenz ?? null
   return (
     <div className="flex flex-col gap-2">
-      <dl className={liste}>
+      <dl className={angabenListe}>
         <Angabe titel="DI-Name">{feld.name}</Angabe>
         <Angabe titel="Pfad">{feld.pfad}</Angabe>
         {feld.verwendetFuer && <Angabe titel="Verwendet für">{feld.verwendetFuer}</Angabe>}
@@ -186,7 +147,7 @@ export function Details({
   const zeile = analyse.zeilen[Number(a)]
   if (!zeile) return null
   return (
-    <dl className={liste}>
+    <dl className={angabenListe}>
       <Angabe titel="Text" kopieren={zeile.text}>
         {zeile.text}
       </Angabe>
