@@ -11,6 +11,13 @@ public class Tag
 
     public bool IstInbox { get; set; }
     public bool IstZahlungsTag { get; set; }
+
+    /// <summary>
+    /// Markiert Belege, die per Lastschrift eingezogen werden. Höchstens ein Tag trägt die Eigenschaft. Ob der Beleg
+    /// sofort oder erst ab der Fälligkeit als bezahlt gilt, entscheidet <c>AllgemeinEinstellungen.LastschriftModus</c>.
+    /// </summary>
+    public bool IstLastschriftTag { get; set; }
+
     public bool IstSystem { get; set; }
     public Matching Matching { get; set; } = new();
 }

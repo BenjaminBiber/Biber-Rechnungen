@@ -1,4 +1,6 @@
 using Biber.Invoice.Domain.Entitaeten;
+using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Persistenz;
 using Biber.Invoice.IntegrationTests.Infrastruktur;
 using Microsoft.EntityFrameworkCore;
@@ -125,6 +127,61 @@ public sealed class MigrationTests(ApiFabrik fabrik)
     }
 
     [Fact]
+    public async Task Lastschrift_legt_Tag_an_und_taggt_passende_Belege_nach()
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("ImportAlsBelegBestaetigt");
+        var lastschrift = await BelegEinfuegenAsync(db, volltext: "Der Betrag wird am\n30.11.2026 von Ihrem Konto eingezogen.");
+        var ueberweisung = await BelegEinfuegenAsync(db, volltext: "Bitte überweisen Sie den Betrag.");
+
+        await migrator.MigrateAsync();
+
+        var tag = await db.Tags.AsNoTracking().SingleAsync(t => t.IstLastschriftTag);
+        tag.ShouldSatisfyAllConditions(
+            t => t.Name.ShouldBe("Lastschrift"),
+            t => t.Farbe.ShouldBe("lila"),
+            t => t.IstZahlungsTag.ShouldBeFalse(),
+            t => t.IstInbox.ShouldBeFalse(),
+            t => t.IstSystem.ShouldBeFalse(),
+            t => t.Matching.Algorithmus.ShouldBe(MatchingAlgorithmus.Regex),
+            t => t.Matching.Muster.ShouldBe(LastschriftMuster.Standard),
+            t => t.Matching.GrossKlein.ShouldBeFalse());
+        (await TagIdsAsync(db, lastschrift)).ShouldBe([tag.Id]);
+        (await TagIdsAsync(db, ueberweisung)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Lastschrift_uebernimmt_vorhandenen_Tag_und_nimmt_ihm_die_Zahlungs_Eigenschaft()
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("ImportAlsBelegBestaetigt");
+        var vorhanden = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO tag (id, name, farbe, ist_inbox, ist_zahlungs_tag, ist_system,
+                matching_algorithmus, matching_muster, matching_gross_klein)
+            VALUES ({vorhanden}, 'LASTSCHRIFT', 'rot', false, true, false, 'EinWort', 'sepa', false)
+            """);
+        var beleg = await BelegEinfuegenAsync(db, volltext: "Zahlung per SEPA-Lastschrift");
+
+        await migrator.MigrateAsync();
+
+        var tag = await db.Tags.AsNoTracking().SingleAsync(t => t.IstLastschriftTag);
+        tag.ShouldSatisfyAllConditions(
+            t => t.Id.ShouldBe(vorhanden),
+            t => t.Name.ShouldBe("LASTSCHRIFT"),
+            t => t.Farbe.ShouldBe("rot"),
+            t => t.IstZahlungsTag.ShouldBeFalse(),
+            t => t.Matching.Muster.ShouldBe("sepa"));
+        (await db.Tags.AsNoTracking().CountAsync(t => t.Name.ToLower() == "lastschrift")).ShouldBe(1);
+        (await TagIdsAsync(db, beleg)).ShouldBe([vorhanden]);
+    }
+
+    [Fact]
     public void Modell_hat_keine_ausstehenden_Aenderungen()
     {
         using var scope = fabrik.ErzeugeScope();
@@ -150,18 +207,22 @@ public sealed class MigrationTests(ApiFabrik fabrik)
     /// (z. B. <c>geloescht_am</c>), deshalb nicht über den DbContext speichern.
     /// </summary>
     private static async Task<Guid> BelegEinfuegenAsync(
-        BiberDbContext db, decimal? netto = null, decimal? steuer = null, decimal? brutto = null, Guid? korrespondentId = null)
+        BiberDbContext db, decimal? netto = null, decimal? steuer = null, decimal? brutto = null, Guid? korrespondentId = null,
+        string? volltext = null)
     {
         var id = Guid.NewGuid();
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO beleg (id, richtung, belegart, status, quelle, korrespondent_erkennung, kategorie_manuell,
-                extraktions_quelle, seitenanzahl, erstellt_am, korrespondent_id, netto, steuer, brutto)
+                extraktions_quelle, seitenanzahl, erstellt_am, korrespondent_id, netto, steuer, brutto, volltext)
             VALUES ({id}, 'Eingang', 'Rechnung', 'Fertig', 'Upload', 'Keine', false, 'Manuell', 1, now(),
-                {korrespondentId}, {netto}, {steuer}, {brutto})
+                {korrespondentId}, {netto}, {steuer}, {brutto}, {volltext})
             """);
         return id;
     }
+
+    private static Task<List<Guid>> TagIdsAsync(BiberDbContext db, Guid belegId) =>
+        db.BelegTags.AsNoTracking().Where(t => t.BelegId == belegId).Select(t => t.TagId).ToListAsync();
 
     /// <summary>Per SQL: Das aktuelle Modell hat Spalten (z. B. <c>artikelnummer</c>), die es im alten Stand noch nicht gibt.</summary>
     private static async Task<Guid> ArtikelEinfuegenAsync(BiberDbContext db, Guid korrespondentId, string name, Guid? stammartikelId)
