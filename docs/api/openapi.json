@@ -1767,6 +1767,86 @@
         }
       }
     },
+    "/api/belege/{id}/erechnung-inhalt": {
+      "get": {
+        "tags": [
+          "Belege"
+        ],
+        "summary": "Inhalt der gespeicherten E-Rechnungs-XML als Baum, beschriftet mit den Begriffen aus EN 16931",
+        "operationId": "getBelegeERechnungInhalt",
+        "x-richtlinie": "Lesen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ERechnungInhaltDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "404": {
+            "$ref": "#/components/responses/NichtGefunden"
+          },
+          "422": {
+            "description": "Die XML-Datei ist nicht lesbar",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "ProblemDetails nach RFC 9457",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ansichten": {
       "get": {
         "tags": [
@@ -8202,6 +8282,180 @@
             "format": "uuid"
           }
         }
+      },
+      "ERechnungAnhangDto": {
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dateiname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mimeType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bytes"
+        ]
+      },
+      "ERechnungAttributDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "wert": {
+            "type": "string"
+          },
+          "begriffe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ERechnungBegriffDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "wert",
+          "begriffe"
+        ]
+      },
+      "ERechnungBegriffDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bezeichnung": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bezeichnung"
+        ]
+      },
+      "ERechnungBeschriftung": {
+        "type": "string",
+        "enum": [
+          "Vollstaendig",
+          "PruefdienstNichtErreichbar",
+          "NichtUnterstuetzt"
+        ]
+      },
+      "ERechnungInhaltDto": {
+        "type": "object",
+        "properties": {
+          "syntax": {
+            "$ref": "#/components/schemas/ERechnungSyntax"
+          },
+          "profil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "datei": {
+            "type": "string"
+          },
+          "rolle": {
+            "$ref": "#/components/schemas/DateiRolle"
+          },
+          "beschriftung": {
+            "$ref": "#/components/schemas/ERechnungBeschriftung"
+          },
+          "elemente": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wurzel": {
+            "$ref": "#/components/schemas/ERechnungKnotenDto"
+          }
+        },
+        "required": [
+          "syntax",
+          "datei",
+          "rolle",
+          "beschriftung",
+          "elemente",
+          "wurzel"
+        ]
+      },
+      "ERechnungKnotenDto": {
+        "type": "object",
+        "properties": {
+          "pfad": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "wert": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribute": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ERechnungAttributDto"
+            }
+          },
+          "begriffe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ERechnungBegriffDto"
+            }
+          },
+          "verwendetFuer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anhang": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ERechnungAnhangDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ERechnungKnotenDto"
+            }
+          }
+        },
+        "required": [
+          "pfad",
+          "name",
+          "attribute",
+          "begriffe",
+          "kinder"
+        ]
+      },
+      "ERechnungSyntax": {
+        "type": "string",
+        "enum": [
+          "Cii",
+          "UblRechnung",
+          "UblGutschrift",
+          "Unbekannt"
+        ]
       },
       "EinstellungenDto": {
         "type": "object",
