@@ -133,4 +133,28 @@ public static class DiTestHilfen
         using var scope = f.ErzeugeScope();
         return await scope.ServiceProvider.GetRequiredService<DiVerbrauchsZaehler>().LesenAsync(CancellationToken.None);
     }
+
+    public static async Task<List<BelegDatei>> DateienAsync(this ApiFabrik f, Guid belegId, DateiRolle rolle)
+    {
+        using var scope = f.ErzeugeScope();
+        var db = scope.ServiceProvider.GetRequiredService<BiberDbContext>();
+        return await db.BelegDateien.AsNoTracking().Where(d => d.BelegId == belegId && d.Rolle == rolle).ToListAsync();
+    }
+
+    /// <summary>Legt <paramref name="rohantwort"/> wie der DI-Schritt ab und speichert.</summary>
+    public static async Task DiAnalyseAblegenAsync(this ApiFabrik f, Guid belegId, byte[] rohantwort)
+    {
+        using var scope = f.ErzeugeScope();
+        await scope.ServiceProvider.GetRequiredService<DiAnalyseAblage>().AblegenAsync(belegId, rohantwort, CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<BiberDbContext>().SaveChangesAsync();
+    }
+
+    /// <summary>Datenordner, in dem <c>di-analyse</c> eine Datei ist: Das Anlegen des Ordners scheitert mit einer IOException.</summary>
+    public static string BlockierterDatenOrdner(this ApiFabrik f)
+    {
+        var ordner = Path.Combine(f.TempOrdner, $"daten-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(ordner);
+        File.WriteAllText(Path.Combine(ordner, DiAnalyseAblage.Ordner), "blockiert");
+        return ordner;
+    }
 }

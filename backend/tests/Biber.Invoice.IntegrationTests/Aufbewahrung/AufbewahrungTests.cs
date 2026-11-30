@@ -112,6 +112,9 @@ public sealed class AufbewahrungTests(ApiFabrik fabrik) : IAsyncLifetime
         var visualisierung = DateiAnlegen(Path.Combine(fabrik.TempOrdner, "daten"), visualisierungPfad);
         beleg.Dateien.Add(Datei(beleg.Id, DateiRolle.Original, ablagePfad));
         beleg.Dateien.Add(Datei(beleg.Id, DateiRolle.Visualisierung, visualisierungPfad));
+        var analysePfad = Path.Combine("di-analyse", $"{beleg.Id}.json.gz");
+        var analyse = DateiAnlegen(Path.Combine(fabrik.TempOrdner, "daten"), analysePfad);
+        beleg.Dateien.Add(Datei(beleg.Id, DateiRolle.DiAnalyse, analysePfad));
         var vorgang = new ImportVorgang
         {
             Id = Guid.NewGuid(),
@@ -134,6 +137,7 @@ public sealed class AufbewahrungTests(ApiFabrik fabrik) : IAsyncLifetime
         ergebnis.Pfade.ShouldBe([ablagePfad]);
         File.Exists(original).ShouldBeTrue();
         File.Exists(visualisierung).ShouldBeFalse();
+        File.Exists(analyse).ShouldBeFalse();
 
         using var scope = fabrik.ErzeugeScope();
         var db = scope.ServiceProvider.GetRequiredService<BiberDbContext>();

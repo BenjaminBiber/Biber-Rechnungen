@@ -10,10 +10,12 @@ namespace Biber.Invoice.Infrastructure.Module.DocumentIntelligence;
 /// <summary>
 /// Schritt 3b: liest PDFs und Bilder ohne strukturiertes XML mit Document Intelligence aus. Achtet auf das
 /// Monatslimit (Pause bei 100 %, Warnung ab <see cref="DiEinstellungen.WarnungAbProzent"/>) und meldet
-/// vorübergehende Ausfälle als <see cref="SchrittAusgang.SpaeterErneut"/>.
+/// vorübergehende Ausfälle als <see cref="SchrittAusgang.SpaeterErneut"/>. Legt die Rohantwort als DI-Analyse ab
+/// (<see cref="DiAnalyseAblage"/>).
 /// </summary>
 public sealed class DocumentIntelligenceSchritt(
     IDocumentIntelligenceClient client,
+    DiAnalyseAblage ablage,
     DiVerbrauchsZaehler zaehler,
     IEinstellungen einstellungen,
     IEnumerable<IBenachrichtigungsDienst> benachrichtigungen,
@@ -82,6 +84,10 @@ public sealed class DocumentIntelligenceSchritt(
 
         var extraktion = auslesung.Extraktion;
         kontext.Extraktion = extraktion;
+
+        // Rohantwort für die Ansicht „Erkannte Felder auf dem Beleg“; scheitert die Ablage, läuft der Schritt weiter.
+        await ablage.AblegenAsync(kontext.Beleg.Id, auslesung.Rohantwort, ct);
+
         var gezaehlt = extraktion.Seiten > 0 ? extraktion.Seiten : Math.Max(kontext.Beleg.Seitenanzahl, 1);
         var nachher = await zaehler.ErhoehenAsync(gezaehlt, ct);
         var prozentVorher = DiVerbrauchsZaehler.Prozent(nachher - gezaehlt, di.Monatslimit);

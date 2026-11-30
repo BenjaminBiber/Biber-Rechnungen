@@ -77,7 +77,7 @@ public sealed class AufbewahrungsDienst(
             var ablage = dateien.Where(d => d.Rolle is DateiRolle.Original or DateiRolle.EingebettetesXml)
                 .Select(d => d.Pfad).ToList();
             pfade.AddRange(ablage);
-            abgeleitet.AddRange(dateien.Where(d => d.Rolle is DateiRolle.Vorschau or DateiRolle.Visualisierung)
+            abgeleitet.AddRange(dateien.Where(d => d.Rolle is DateiRolle.Vorschau or DateiRolle.Visualisierung or DateiRolle.DiAnalyse)
                 .Select(d => d.Pfad));
             audit.Notieren(nameof(Beleg), beleg.Id.ToString(), beleg.Id, AuditInterceptor.Geloescht,
                 Beschreibung(beleg, ablage));
@@ -119,7 +119,7 @@ public sealed class AufbewahrungsDienst(
         $"Brutto: {beleg.Brutto?.ToString("0.00", CultureInfo.InvariantCulture)}",
         $"Ablage: {string.Join(", ", ablage)}");
 
-    /// <summary>Löscht Vorschau und Visualisierung unter <c>Pfade:Daten</c>; nie etwas außerhalb davon.</summary>
+    /// <summary>Löscht Vorschau, Visualisierung und DI-Analyse unter <c>Pfade:Daten</c>; nie etwas außerhalb davon.</summary>
     private void AbgeleiteteLoeschen(IEnumerable<string> relativ)
     {
         var daten = konfiguration["Pfade:Daten"];
