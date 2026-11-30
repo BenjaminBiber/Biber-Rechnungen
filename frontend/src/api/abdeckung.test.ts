@@ -168,6 +168,7 @@ const zuordnung: Record<string, `${keyof typeof module}.${string}` | null> = {
   postTokensWiderrufen: 'tokens.useTokenWiderrufen',
   getVerfahrensdokuInfo: 'verfahrensdoku.useVerfahrensdoku',
   getVerfahrensdokuPdf: 'verfahrensdoku.verfahrensdokuPdfUrl',
+  postEntwicklungAllesLoeschen: 'einstellungen.useAllesLoeschen',
 }
 
 type Vertrag = { paths: Record<string, Record<string, { operationId?: string }>> }

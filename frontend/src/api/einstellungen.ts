@@ -122,3 +122,17 @@ export function useMailStatus() {
     queryFn: ({ signal }) => daten(api.GET('/api/einstellungen/mail/status', { signal })),
   })
 }
+
+/**
+ * POST /api/entwicklung/alles-loeschen – nur in der Entwicklungsversion (`umgebung.entwicklungsversion`):
+ * löscht Datenbank und Ordner, danach gibt es keine Benutzer mehr und die Sitzung ist beendet.
+ */
+export function useAllesLoeschen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => erledigt(api.POST('/api/entwicklung/alles-loeschen')),
+    onSuccess: () => {
+      queryClient.clear()
+    },
+  })
+}

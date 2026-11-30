@@ -1771,6 +1771,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entwicklung/alles-loeschen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Alle Daten löschen und abmelden (nur Entwicklungsversion) */
+        post: operations["postEntwicklungAllesLoeschen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3145,6 +3162,7 @@ export interface components {
             diModell?: string | null;
             diKonfiguriert: boolean;
             googleKonfiguriert: boolean;
+            entwicklungsversion: boolean;
         };
         UstEinstellungen: {
             status: components["schemas"]["UstStatus"];
@@ -6546,6 +6564,26 @@ export interface operations {
                 content: {
                     "application/pdf": string;
                 };
+            };
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+        };
+    };
+    postEntwicklungAllesLoeschen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erledigt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["NichtAngemeldet"];
             403: components["responses"]["KeinRecht"];

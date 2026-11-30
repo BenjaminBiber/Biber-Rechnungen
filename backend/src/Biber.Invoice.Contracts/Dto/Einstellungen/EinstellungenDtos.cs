@@ -96,7 +96,10 @@ public sealed record ZugriffEinstellungen
     public bool GoogleAnmeldung { get; init; }
 }
 
-/// <summary>Nur lesbare Werte aus der Konfiguration (<c>.env</c>); enthält nie Schlüssel oder Passwörter.</summary>
+/// <summary>
+/// Nur lesbare Werte aus der Konfiguration (<c>.env</c>); enthält nie Schlüssel oder Passwörter.
+/// <see cref="Entwicklungsversion"/>: Die API läuft in der Umgebung <c>Development</c> (Debug); nur dann gibt es „Alles löschen“.
+/// </summary>
 public sealed record UmgebungDto(
     string AblagePfad,
     string EingangPfad,
@@ -104,7 +107,8 @@ public sealed record UmgebungDto(
     string? DiEndpunkt,
     string? DiModell,
     bool DiKonfiguriert,
-    bool GoogleKonfiguriert);
+    bool GoogleKonfiguriert,
+    bool Entwicklungsversion);
 
 /// <summary>Document-Intelligence-Verbrauch des Monats (<c>yyyy-MM</c>).</summary>
 public sealed record DiVerbrauchDto(string Monat, int Seiten, int Limit, int Prozent, bool Pausiert, int Wartend);

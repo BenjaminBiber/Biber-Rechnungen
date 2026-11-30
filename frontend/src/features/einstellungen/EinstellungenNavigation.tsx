@@ -20,6 +20,7 @@ type BereichPfad =
   | 'integritaet'
   | 'konto'
   | 'verfahrensdoku'
+  | 'entwicklung'
 
 type Bereich = { pfad: BereichPfad; icon: string; label: string }
 
@@ -54,6 +55,21 @@ export const bereichsGruppen: { label: string; bereiche: Bereich[] }[] = [
     ],
   },
 ]
+
+/** Nur in der Entwicklungsversion (API in der Umgebung `Development`) und nur für Admins. */
+const entwicklungsGruppe = {
+  label: 'Entwicklung',
+  bereiche: [{ pfad: 'entwicklung', icon: 'bug_report', label: 'Entwicklung' }] satisfies Bereich[],
+}
+
+/** Die Bereichsgruppen für Navigation und Auswahlliste, in der Entwicklungsversion samt „Entwicklung“. */
+function useBereichsGruppen() {
+  const { data: einstellungen } = useEinstellungen()
+  const { istAdmin } = useRolle()
+  return einstellungen?.umgebung.entwicklungsversion && istAdmin
+    ? [...bereichsGruppen, entwicklungsGruppe]
+    : bereichsGruppen
+}
 
 export const ustStatusText: Record<UstStatus, string> = {
   Unbekannt: 'unbekannt',
@@ -93,6 +109,7 @@ export function EinstellungenAuswahl() {
   const navigate = useNavigate()
   const pfadname = useRouterState({ select: (s) => s.location.pathname })
   const aktiv = pfadname.split('/')[2] ?? ''
+  const gruppen = useBereichsGruppen()
 
   return (
     <label className="block lg:hidden">
@@ -102,7 +119,7 @@ export function EinstellungenAuswahl() {
         value={aktiv}
         onChange={(e) => void navigate({ to: `/einstellungen/${e.target.value}` })}
       >
-        {bereichsGruppen.map((g) => (
+        {gruppen.map((g) => (
           <optgroup key={g.label} label={g.label}>
             {g.bereiche.map((b) => (
               <option key={b.pfad} value={b.pfad}>
@@ -122,6 +139,7 @@ export function EinstellungenAuswahl() {
  */
 export function EinstellungenNavigation() {
   const chips = useChips()
+  const gruppen = useBereichsGruppen()
 
   return (
     <nav
@@ -129,7 +147,7 @@ export function EinstellungenNavigation() {
       className="flex min-w-[220px] flex-[0_1_264px] flex-col gap-[18px] border-r border-rand bg-karte px-3.5 py-7"
     >
       <h1 className="m-0 px-2.5 text-[22px] font-semibold text-text">Einstellungen</h1>
-      {bereichsGruppen.map((g) => (
+      {gruppen.map((g) => (
         <div key={g.label} role="group" aria-label={g.label} className="flex flex-col gap-0.5">
           <span className="px-2.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-gedaempft uppercase">
             {g.label}
