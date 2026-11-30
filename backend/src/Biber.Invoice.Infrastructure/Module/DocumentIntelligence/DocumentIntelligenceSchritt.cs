@@ -68,11 +68,11 @@ public sealed class DocumentIntelligenceSchritt(
             return SchrittErgebnis.Pausiert(GrundLimit);
         }
 
-        ExtraktionsErgebnis extraktion;
+        DiAuslesung auslesung;
         try
         {
             await using var datei = File.OpenRead(kontext.DateiPfad);
-            extraktion = await client.AnalysierenAsync(datei, ct);
+            auslesung = await client.AnalysierenAsync(datei, ct);
         }
         catch (DiVoruebergehendNichtVerfuegbarException ex)
         {
@@ -80,6 +80,7 @@ public sealed class DocumentIntelligenceSchritt(
             return SchrittErgebnis.SpaeterErneut(GrundNichtErreichbar);
         }
 
+        var extraktion = auslesung.Extraktion;
         kontext.Extraktion = extraktion;
         var gezaehlt = extraktion.Seiten > 0 ? extraktion.Seiten : Math.Max(kontext.Beleg.Seitenanzahl, 1);
         var nachher = await zaehler.ErhoehenAsync(gezaehlt, ct);
