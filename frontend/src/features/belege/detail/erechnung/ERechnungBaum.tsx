@@ -184,9 +184,9 @@ function Zeile({
           onClick={() => onWaehlen(knoten.pfad)}
         >
           {titel ? (
-            <span className="flex-none">{titel}</span>
+            <span className="min-w-0 shrink-[2] truncate">{titel}</span>
           ) : (
-            <span className="flex-none font-mono text-xs">{knoten.name}</span>
+            <span className="min-w-0 shrink-[2] truncate font-mono text-xs">{knoten.name}</span>
           )}
           {knoten.begriffe.map((b) => (
             <span key={b.id} className="flex-none rounded bg-hover px-1 font-mono text-[11px] text-gedaempft">
@@ -195,7 +195,9 @@ function Zeile({
           ))}
           <Kurzinhalt knoten={knoten} />
           {knoten.verwendetFuer && (
-            <span className="ml-auto flex-none text-xs text-akzent-text">→ {knoten.verwendetFuer}</span>
+            <span className="ml-auto min-w-0 shrink-[4] truncate text-xs text-akzent-text">
+              → {knoten.verwendetFuer}
+            </span>
           )}
         </button>
       </div>
@@ -208,8 +210,9 @@ function Kurzinhalt({ knoten }: { knoten: ERechnungKnoten }) {
   const attribute = knoten.attribute.map((a) => `${a.name}=${a.wert}`).join(' ')
   const wert = knoten.anhang ? `Anhang · ${groesse(knoten.anhang.bytes)}` : knoten.wert ? kurz(knoten.wert, 80) : ''
   if (!wert && !attribute) return null
+  // Der Wert behält mindestens 40 % der Zeile; Bezeichnung und „→ Feld“ werden zuerst gekürzt.
   return (
-    <span className="min-w-0 truncate">
+    <span className="min-w-[40%] flex-1 truncate">
       {wert && <span className="text-text">{wert}</span>}
       {attribute && <span className="ml-1.5 font-mono text-[11px] text-gedaempft">{attribute}</span>}
     </span>

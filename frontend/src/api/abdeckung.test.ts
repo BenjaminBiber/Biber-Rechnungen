@@ -81,6 +81,7 @@ const zuordnung: Record<string, `${keyof typeof module}.${string}` | null> = {
   getBelegeAehnliche: 'belege.useAehnlicheBelege',
   getBelegeHistorie: 'belege.useBelegHistorie',
   getBelegeDiAnalyse: 'belege.useDiAnalyse',
+  getBelegeERechnungInhalt: 'belege.useERechnungInhalt',
   getBelegeDatei: 'belege.belegDateiUrl',
   getBelegeVorschau: 'belege.belegVorschauUrl',
   getBelegeVisualisierung: 'belege.belegVisualisierungUrl',
