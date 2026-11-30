@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/mocks/db'
 import { belegIds } from '@/mocks/fixtures/ids'
-import { b2, kopfGeladen, pdfMock, renderBelegDetail } from './testHilfe'
+import { anfragenMitschneiden, b2, kopfGeladen, pdfMock, renderBelegDetail } from './testHilfe'
 
 vi.mock('react-pdf', () => import('./testHilfe').then((m) => m.reactPdfMock))
 
@@ -72,6 +72,35 @@ describe('Viewer', () => {
 
     await nutzer.click(within(viewer()).getByRole('button', { name: 'Original (PDF)' }))
     expect(seite()).toBeInTheDocument()
+  })
+
+  it('zeigt bei DI-Belegen ohne gespeicherte Analyse den Hinweis mit „Erneut auslesen“', async () => {
+    const { anfragen } = anfragenMitschneiden()
+    const { nutzer } = renderBelegDetail(`/belege/${belegIds.b6}`)
+    await kopfGeladen('Druckerei Weller')
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder' }))
+
+    const hinweis = within(viewer()).getByRole('note', { name: 'Analyse fehlt' })
+    expect(hinweis).toHaveTextContent(
+      'Die Antwort von Document Intelligence wurde für diesen Beleg noch nicht gespeichert. Erneut auslesen verbraucht DI-Seiten und ersetzt Kopfdaten und Positionen durch das neue Ergebnis.',
+    )
+    expect(within(viewer()).getByRole('table', { name: 'Erkannte Felder' })).toBeInTheDocument()
+
+    await nutzer.click(within(hinweis).getByRole('button', { name: 'Erneut auslesen' }))
+    expect(await screen.findByText('Beleg wird erneut ausgelesen')).toBeInTheDocument()
+    expect((await anfragen()).map((a) => [a.methode, a.pfad])).toEqual([
+      ['POST', `/api/belege/${belegIds.b6}/erneut-auslesen`],
+    ])
+  })
+
+  it.each([
+    ['ZUGFeRD-Beleg', belegIds.b3, 'Autohaus Brenner GmbH'],
+    ['DI-Beleg mit gespeicherter Analyse', belegIds.b2, 'Bürowelt Krämer KG'],
+  ])('zeigt beim %s keinen Hinweis', async (_, id, name) => {
+    const { nutzer } = renderBelegDetail(`/belege/${id}`)
+    await kopfGeladen(name)
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder' }))
+    expect(within(viewer()).queryByRole('note', { name: 'Analyse fehlt' })).not.toBeInTheDocument()
   })
 
   it('zoomt mit Umschalt + Mausrad über der Seite, ohne Taste scrollt das Rad normal', async () => {

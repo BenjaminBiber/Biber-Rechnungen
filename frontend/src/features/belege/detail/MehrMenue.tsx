@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
-import { belegDateiUrl, useErneutAuslesen } from '@/api/belege'
+import { belegDateiUrl } from '@/api/belege'
 import type { BelegDetail } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { useRolle } from '@/components/shell/useRolle'
@@ -16,7 +16,7 @@ import {
 import { formatDatum } from '@/lib/format'
 import { BelegLoeschenDialog } from './BelegLoeschenDialog'
 import { istPdf, original, xmlDatei } from './gemeinsam'
-import { aenderungenSpeichern } from './offeneAenderungen'
+import { useAuslesen } from './useAuslesen'
 
 /**
  * Beleg-Aktionen neben „Bestätigen“ als geteilter Knopf: Hauptaktion „Original herunterladen“,
@@ -38,7 +38,7 @@ export function MehrMenue({
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const erneutAuslesen = useErneutAuslesen()
+  const { auslesen, laeuft } = useAuslesen(beleg.id)
   const { istAdmin } = useRolle()
   const [loeschenOffen, setLoeschenOffen] = useState(false)
   // „Belegart ändern“ setzt den Fokus ins Formular – das Menü darf ihn beim Schließen nicht zurückholen.
@@ -47,19 +47,6 @@ export function MehrMenue({
   const xml = xmlDatei(beleg)
   const geteilt = !!datei && !kompakt
   const aufteilbar = istPdf(datei) && beleg.seitenanzahl > 1
-
-  async function auslesen() {
-    if (!(await aenderungenSpeichern(beleg.id))) {
-      toast.fehler('Nicht erneut ausgelesen: Änderungen im Tab „Daten“ sind nicht gespeichert')
-      return
-    }
-    try {
-      await erneutAuslesen.mutateAsync(beleg.id)
-      toast.info('Beleg wird erneut ausgelesen')
-    } catch {
-      toast.fehler('Erneut auslesen fehlgeschlagen')
-    }
-  }
 
   async function kopieren(text: string) {
     try {
@@ -114,7 +101,7 @@ export function MehrMenue({
         >
           {darfBearbeiten && !kompakt && (
             <>
-              <DropdownMenuItem disabled={erneutAuslesen.isPending} onSelect={() => void auslesen()}>
+              <DropdownMenuItem disabled={laeuft} onSelect={() => void auslesen()}>
                 <Icon name="refresh" />
                 Erneut auslesen
               </DropdownMenuItem>
