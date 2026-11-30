@@ -89,6 +89,31 @@ public sealed class McpTests(ApiFabrik fabrik) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Belege_suchen_gibt_Zahlstatus_aus_und_filtert_wird_eingezogen()
+    {
+        var lastschrift = Testdaten.Tag("Lastschrift", "lila");
+        lastschrift.IstLastschriftTag = true;
+        await fabrik.SpeichernAsync(lastschrift);
+        var eingezogen = Testdaten.Beleg(rechnungsnummer: "LS-1", volltext: "Strom");
+        eingezogen.Faelligkeitsdatum = new DateOnly(2026, 4, 1);
+        eingezogen.Tags = [new BelegTag { BelegId = eingezogen.Id, TagId = lastschrift.Id, GesetztAm = new DateTimeOffset(2026, 3, 15, 10, 0, 0, TimeSpan.Zero) }];
+        await fabrik.SpeichernAsync(eingezogen);
+        var offen = await fabrik.SpeichernAsync(Testdaten.Beleg(rechnungsnummer: "RE-1", volltext: "Toner"));
+        await using var client = await ClientAsync(await TokenAsync(Rolle.Benutzer, TokenScopes.Lesen));
+
+        var alle = await AufrufAsync(client, "belege_suchen", new());
+        var gefiltert = await AufrufAsync(client, "belege_suchen", new() { ["status"] = "wird_eingezogen" });
+        var detail = await AufrufAsync(client, "beleg_abrufen", new() { ["id"] = offen.Id.ToString() });
+
+        var status = alle.GetProperty("belege").EnumerateArray()
+            .ToDictionary(b => b.GetProperty("id").GetGuid(), b => b.GetProperty("zahlstatus").GetString());
+        status[eingezogen.Id].ShouldBe("Bezahlt");
+        status[offen.Id].ShouldBe("Offen");
+        gefiltert.GetProperty("gesamt").GetInt32().ShouldBe(0);
+        detail.GetProperty("zahlstatus").GetString().ShouldBe("Offen");
+    }
+
+    [Fact]
     public async Task Unbekannter_Korrespondent_ergibt_Fehler_mit_Vorschlaegen()
     {
         await fabrik.SpeichernAsync(Testdaten.Korrespondent("Druckerwelt GmbH"));

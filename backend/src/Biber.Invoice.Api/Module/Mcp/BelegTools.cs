@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Biber.Invoice.Contracts.Dienste;
 using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Infrastructure.Module.TagsKategorien;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -30,10 +31,11 @@ public sealed class BelegTools(
         [Description("Name eines Tags.")] string? tag = null,
         [Description("Bruttobetrag ab in Euro.")] decimal? betrag_von = null,
         [Description("Bruttobetrag bis in Euro.")] decimal? betrag_bis = null,
-        [Description("Status: alle, inbox, zu_pruefen, offen oder ueberfaellig.")] string? status = null,
+        [Description("Status: alle, inbox, zu_pruefen, offen, ueberfaellig oder wird_eingezogen.")] string? status = null,
         [Description("Seite, beginnt bei 1.")] int seite = 1,
         CancellationToken ct = default)
     {
+        var (ansicht, zahlstatus) = Status(status);
         var filter = new BelegFilterDto
         {
             Suche = string.IsNullOrWhiteSpace(suche) ? null : suche,
@@ -41,7 +43,8 @@ public sealed class BelegTools(
             Bis = bis,
             BetragVon = betrag_von,
             BetragBis = betrag_bis,
-            Ansicht = Ansicht(status),
+            Ansicht = ansicht,
+            Zahlstatus = zahlstatus,
             Seite = Math.Max(seite, 1),
             Seitengroesse = Seitengroesse,
         };
@@ -78,6 +81,7 @@ public sealed class BelegTools(
                 Korrespondent = b.Korrespondent?.Name,
                 Datum = b.Rechnungsdatum,
                 Faelligkeit = b.Faelligkeitsdatum,
+                b.Zahlstatus,
                 b.Brutto,
                 Kategorie = b.Kategorie?.Name,
                 Tags = b.Tags.Select(t => t.Name),
@@ -109,6 +113,7 @@ public sealed class BelegTools(
             Datum = b.Rechnungsdatum,
             Faelligkeit = b.Faelligkeitsdatum,
             b.Ueberfaellig,
+            b.Zahlstatus,
             b.Leistungsdatum,
             b.LeistungVon,
             b.LeistungBis,
@@ -140,13 +145,15 @@ public sealed class BelegTools(
         });
     }
 
-    private static BelegAnsicht Ansicht(string? status) => status?.Trim().ToLowerInvariant() switch
+    private static (BelegAnsicht Ansicht, Zahlstatus? Zahlstatus) Status(string? status) => status?.Trim().ToLowerInvariant() switch
     {
-        null or "" or "alle" => BelegAnsicht.Alle,
-        "inbox" => BelegAnsicht.Inbox,
-        "zu_pruefen" => BelegAnsicht.ZuPruefen,
-        "offen" => BelegAnsicht.Offen,
-        "ueberfaellig" => BelegAnsicht.Ueberfaellig,
-        _ => throw new McpException($"Unbekannter Status „{status}“. Erlaubt: alle, inbox, zu_pruefen, offen, ueberfaellig."),
+        null or "" or "alle" => (BelegAnsicht.Alle, null),
+        "inbox" => (BelegAnsicht.Inbox, null),
+        "zu_pruefen" => (BelegAnsicht.ZuPruefen, null),
+        "offen" => (BelegAnsicht.Offen, null),
+        "ueberfaellig" => (BelegAnsicht.Ueberfaellig, null),
+        "wird_eingezogen" => (BelegAnsicht.Alle, Zahlstatus.WirdEingezogen),
+        _ => throw new McpException(
+            $"Unbekannter Status „{status}“. Erlaubt: alle, inbox, zu_pruefen, offen, ueberfaellig, wird_eingezogen."),
     };
 }
