@@ -1,6 +1,6 @@
 import { HttpResponse } from 'msw'
 import type { AktionErgebnis, Einstellungen, MailZugangSpeichern } from '@/api/typen'
-import { db } from '../db'
+import { db, zuruecksetzen } from '../db'
 import { jsonKoerper, keinInhalt, nichtGefunden, problem, route, ungueltig, type Route } from './gemeinsam'
 
 type Gruppe = Exclude<keyof Einstellungen, 'umgebung' | 'mailZugang'>
@@ -73,4 +73,16 @@ export const einstellungenRouten: Route[] = [
   }),
 
   route('get', '/api/einstellungen/mail/status', 'Lesen', () => HttpResponse.json(db.mailStatus)),
+
+  // Wie die API: nur in der Entwicklungsversion vorhanden. Der Mock kehrt zu den Beispieldaten zurück,
+  // steht danach aber wie nach einer Neuinstallation vor der Ersteinrichtung.
+  route('post', '/api/entwicklung/alles-loeschen', 'Admin', () => {
+    if (!db.einstellungen.umgebung.entwicklungsversion) return nichtGefunden('Endpunkt')
+    const umgebung = db.einstellungen.umgebung
+    zuruecksetzen()
+    db.einstellungen = { ...db.einstellungen, umgebung }
+    db.eingerichtet = false
+    db.angemeldet = false
+    return keinInhalt()
+  }),
 ]

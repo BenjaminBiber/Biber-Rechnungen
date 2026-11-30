@@ -91,6 +91,9 @@
     },
     {
       "name": "Verfahrensdoku"
+    },
+    {
+      "name": "Entwicklung"
     }
   ],
   "paths": {
@@ -5689,6 +5692,27 @@
           }
         }
       }
+    },
+    "/api/entwicklung/alles-loeschen": {
+      "post": {
+        "tags": [
+          "Entwicklung"
+        ],
+        "summary": "Alle Daten löschen und abmelden (nur Entwicklungsversion)",
+        "operationId": "postEntwicklungAllesLoeschen",
+        "x-richtlinie": "Admin",
+        "responses": {
+          "204": {
+            "description": "Erledigt"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10890,13 +10914,17 @@
           },
           "googleKonfiguriert": {
             "type": "boolean"
+          },
+          "entwicklungsversion": {
+            "type": "boolean"
           }
         },
         "required": [
           "ablagePfad",
           "eingangPfad",
           "diKonfiguriert",
-          "googleKonfiguriert"
+          "googleKonfiguriert",
+          "entwicklungsversion"
         ]
       },
       "UstEinstellungen": {

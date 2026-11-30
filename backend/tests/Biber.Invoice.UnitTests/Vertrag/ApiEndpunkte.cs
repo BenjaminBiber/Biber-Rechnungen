@@ -261,5 +261,8 @@ internal static class ApiEndpunkte
         Post(Tokens.Widerrufen, R.Bearbeiten, "API-Token widerrufen") with { Status = 204 },
         Get(Verfahrensdoku.Info, R.Lesen, "Stand der Verfahrensdokumentation") with { Antwort = typeof(VerfahrensdokuDto) },
         Get(Verfahrensdoku.Pdf, R.Lesen, "Verfahrensdokumentation als PDF") with { Datei = "application/pdf" },
+
+        // Nur Entwicklungsversion (Umgebung Development); sonst 404
+        Post(Entwicklung.AllesLoeschen, R.Admin, "Alle Daten löschen und abmelden (nur Entwicklungsversion)") with { Status = 204 },
     ];
 }

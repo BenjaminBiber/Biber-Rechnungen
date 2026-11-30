@@ -27,6 +27,7 @@ public sealed class EinstellungenEndpunkte : IEndpunktModul
         IEinstellungen einstellungen,
         BiberDbContext db,
         IConfiguration konfiguration,
+        IHostEnvironment umgebung,
         ImapZugangQuelle imap,
         CancellationToken ct)
     {
@@ -43,12 +44,12 @@ public sealed class EinstellungenEndpunkte : IEndpunktModul
             await einstellungen.LesenAsync<AufbewahrungEinstellungen>(ct),
             await einstellungen.LesenAsync<ZugriffEinstellungen>(ct),
             await imap.BeschreibenAsync(einstellungen, ct),
-            Umgebung(konfiguration));
+            Umgebung(konfiguration, umgebung));
         return Results.Json(dto, EinstellungenDienst.Json);
     }
 
     /// <summary>Werte aus der Konfiguration – Schlüssel und Passwörter werden nur auf „gesetzt“ geprüft.</summary>
-    private static UmgebungDto Umgebung(IConfiguration k)
+    private static UmgebungDto Umgebung(IConfiguration k, IHostEnvironment umgebung)
     {
         static string? Wert(IConfiguration k, string schluessel) =>
             string.IsNullOrWhiteSpace(k[schluessel]) ? null : k[schluessel];
@@ -60,7 +61,8 @@ public sealed class EinstellungenEndpunkte : IEndpunktModul
             DiEndpunkt: Wert(k, "DocumentIntelligence:Endpunkt"),
             DiModell: DiModell,
             DiKonfiguriert: Wert(k, "DocumentIntelligence:Endpunkt") is not null && Wert(k, "DocumentIntelligence:Schluessel") is not null,
-            GoogleKonfiguriert: Wert(k, "Google:ClientId") is not null && Wert(k, "Google:ClientSecret") is not null);
+            GoogleKonfiguriert: Wert(k, "Google:ClientId") is not null && Wert(k, "Google:ClientSecret") is not null,
+            Entwicklungsversion: umgebung.IsDevelopment());
     }
 
     private static async Task<IResult> GruppeSpeichernAsync(

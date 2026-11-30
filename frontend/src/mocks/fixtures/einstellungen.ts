@@ -75,6 +75,7 @@ export const einstellungen: Einstellungen = {
     diModell: 'prebuilt-invoice',
     diKonfiguriert: true,
     googleKonfiguriert: true,
+    entwicklungsversion: false,
   },
 }
 

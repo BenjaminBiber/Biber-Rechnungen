@@ -234,4 +234,11 @@ public static class ApiRouten
         public const string Info = "/api/verfahrensdoku";
         public const string Pdf = "/api/verfahrensdoku/pdf";
     }
+
+    /// <summary>Nur in der Entwicklungsversion (Umgebung <c>Development</c>) zugeordnet.</summary>
+    public static class Entwicklung
+    {
+        /// <summary>POST: Datenbank und Ordner leeren, zurück auf den Stand einer Neuinstallation.</summary>
+        public const string AllesLoeschen = "/api/entwicklung/alles-loeschen";
+    }
 }
