@@ -1,3 +1,4 @@
+using System.ClientModel.Primitives;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Azure;
@@ -49,7 +50,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
 
     public bool IstKonfiguriert => _client is not null;
 
-    public async Task<ExtraktionsErgebnis> AnalysierenAsync(Stream datei, CancellationToken ct)
+    public async Task<DiAuslesung> AnalysierenAsync(Stream datei, CancellationToken ct)
     {
         var client = _client ?? throw new InvalidOperationException("Document Intelligence ist nicht konfiguriert.");
         var inhalt = await BinaryData.FromStreamAsync(datei, ct);
@@ -68,7 +69,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             throw new DiVoruebergehendNichtVerfuegbarException($"Document Intelligence nicht erreichbar ({Beschreiben(ex)}).", ex);
         }
 
-        return Abbilden(ergebnis);
+        return new DiAuslesung(Abbilden(ergebnis), ModelReaderWriter.Write(ergebnis).ToArray());
     }
 
     public async Task<bool> VerbindungTestenAsync(CancellationToken ct)

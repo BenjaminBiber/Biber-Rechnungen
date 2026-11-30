@@ -33,7 +33,7 @@ public sealed class DocumentIntelligenceClientTests : IDisposable
     {
         AnalyseNachbilden(_azure, Antwort);
 
-        var e = await Client().AnalysierenAsync(new MemoryStream("%PDF-1.7"u8.ToArray()), CancellationToken.None);
+        var e = (await Client().AnalysierenAsync(new MemoryStream("%PDF-1.7"u8.ToArray()), CancellationToken.None)).Extraktion;
 
         e.Quelle.ShouldBe(ExtraktionsQuelle.DocumentIntelligence);
         e.Belegart.ShouldBe(Belegart.Rechnung);
@@ -74,6 +74,19 @@ public sealed class DocumentIntelligenceClientTests : IDisposable
         e.Volltext.ShouldStartWith("Muster Bürotechnik GmbH\nRechnung RE-2026-0815");
         e.Seiten.ShouldBe(2);
         e.Konfidenz.ShouldBe(0.85m); // (0,9 + 0,8 + 0,7 + 1,0) / 4
+    }
+
+    [Fact]
+    public async Task Liefert_die_Rohantwort_als_lesbares_JSON()
+    {
+        AnalyseNachbilden(_azure, Antwort);
+
+        var auslesung = await Client().AnalysierenAsync(new MemoryStream("%PDF-1.7"u8.ToArray()), CancellationToken.None);
+
+        var ergebnis = ModelReaderWriter.Read<AnalyzeResult>(BinaryData.FromBytes(auslesung.Rohantwort))!;
+        ergebnis.ModelId.ShouldBe("prebuilt-invoice");
+        ergebnis.Pages.Count.ShouldBe(2);
+        ergebnis.Documents[0].Fields.ShouldContainKey("InvoiceId");
     }
 
     [Fact]

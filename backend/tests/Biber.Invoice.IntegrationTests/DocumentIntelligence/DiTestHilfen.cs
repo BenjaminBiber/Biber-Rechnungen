@@ -28,9 +28,12 @@ public sealed class FakeDiClient : IDocumentIntelligenceClient
     /// <summary>Statt der festen Rechnung zurückgeben.</summary>
     public ExtraktionsErgebnis? Ergebnis { get; set; }
 
+    /// <summary>Rohantwort der Analyse; leer legt der Schritt keine DI-Analyse ab.</summary>
+    public byte[] Rohantwort { get; set; } = [];
+
     public int Aufrufe => _aufrufe;
 
-    public Task<ExtraktionsErgebnis> AnalysierenAsync(Stream datei, CancellationToken ct)
+    public Task<DiAuslesung> AnalysierenAsync(Stream datei, CancellationToken ct)
     {
         Interlocked.Increment(ref _aufrufe);
         if (Fehler is not null)
@@ -38,7 +41,7 @@ public sealed class FakeDiClient : IDocumentIntelligenceClient
             throw Fehler;
         }
 
-        return Task.FromResult(Ergebnis ?? new ExtraktionsErgebnis
+        var extraktion = Ergebnis ?? new ExtraktionsErgebnis
         {
             Quelle = ExtraktionsQuelle.DocumentIntelligence,
             Belegart = Belegart.Rechnung,
@@ -46,7 +49,8 @@ public sealed class FakeDiClient : IDocumentIntelligenceClient
             Brutto = 119m,
             Konfidenz = 0.9m,
             Seiten = Seiten,
-        });
+        };
+        return Task.FromResult(new DiAuslesung(extraktion, Rohantwort));
     }
 
     public Task<bool> VerbindungTestenAsync(CancellationToken ct) => Task.FromResult(IstKonfiguriert);

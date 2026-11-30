@@ -7,7 +7,7 @@ public interface IDocumentIntelligenceClient
     bool IstKonfiguriert { get; }
 
     /// <exception cref="DiVoruebergehendNichtVerfuegbarException">Timeout, 408, 429, 5xx oder Netzwerkfehler.</exception>
-    Task<ExtraktionsErgebnis> AnalysierenAsync(Stream datei, CancellationToken ct);
+    Task<DiAuslesung> AnalysierenAsync(Stream datei, CancellationToken ct);
 
     /// <returns><c>true</c>, wenn der Dienst mit Endpunkt und Schlüssel erreichbar ist.</returns>
     Task<bool> VerbindungTestenAsync(CancellationToken ct);
@@ -16,3 +16,6 @@ public interface IDocumentIntelligenceClient
 /// <summary>Document Intelligence ist gerade nicht erreichbar; ein späterer Versuch kann gelingen.</summary>
 public sealed class DiVoruebergehendNichtVerfuegbarException(string message, Exception? innerException = null)
     : Exception(message, innerException);
+
+/// <summary>Ergebnis einer Analyse: die abgebildete Extraktion und die Rohantwort (<c>AnalyzeResult</c> als UTF-8-JSON).</summary>
+public sealed record DiAuslesung(ExtraktionsErgebnis Extraktion, byte[] Rohantwort);
