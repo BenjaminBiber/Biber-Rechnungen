@@ -54,6 +54,10 @@ Spec: `docs/superpowers/specs/2026-11-30-di-kacheln-design.md`
   `frontend/src/features/hochladen/`, `frontend/src/features/mobil/MobilHochladen.tsx`,
   `frontend/src/mocks/fixtures/import.ts`, `frontend/src/mocks/handlers/import.ts`, `Beispiel-Rechnungen/`.
   Immer mit expliziten Pfaden stagen, nie `git add -A` oder `git add .`.
+- Im Index kann schon etwas des Nutzers gestagt sein (z. B. die Löschung von
+  `frontend/src/features/hochladen/UploadListe.tsx`); ein schlichtes `git commit` nähme es mit. Deshalb jeden
+  Commit mit Pfadangabe abschließen – dieselben Pfade wie im `git add` davor:
+  `git commit -m "…" -- <Pfade>`. Danach mit `git show --stat HEAD` prüfen, dass nur die Dateien des Tasks drin sind.
 - Jeder Commit endet mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Alle Befehle laufen aus dem Repo-Wurzelordner, sofern nicht anders angegeben. Frontend-Befehle laufen in
   `frontend/`.
