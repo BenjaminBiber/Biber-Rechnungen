@@ -55,6 +55,7 @@ public static class ApiRouten
         public const string Datei = "/api/belege/{id}/dateien/{dateiId}";
         public const string Vorschau = "/api/belege/{id}/vorschau";
         public const string Visualisierung = "/api/belege/{id}/visualisierung";
+        public const string DiAnalyse = "/api/belege/{id}/di-analyse";
         public const string Positionen = "/api/belege/{id}/positionen";
         public const string Tags = "/api/belege/{id}/tags";
         public const string Tag = "/api/belege/{id}/tags/{tagId}";

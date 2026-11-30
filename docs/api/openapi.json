@@ -1722,6 +1722,51 @@
         }
       }
     },
+    "/api/belege/{id}/di-analyse": {
+      "get": {
+        "tags": [
+          "Belege"
+        ],
+        "summary": "Von Document Intelligence erkannte Felder, Tabellen und Zeilen mit Koordinaten",
+        "operationId": "getBelegeDiAnalyse",
+        "x-richtlinie": "Lesen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiAnalyseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "404": {
+            "$ref": "#/components/responses/NichtGefunden"
+          }
+        }
+      }
+    },
     "/api/ansichten": {
       "get": {
         "tags": [
@@ -7702,7 +7747,82 @@
           "Original",
           "EingebettetesXml",
           "Visualisierung",
-          "Vorschau"
+          "Vorschau",
+          "DiAnalyse"
+        ]
+      },
+      "DiAnalyseDto": {
+        "type": "object",
+        "properties": {
+          "analysiertAm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modell": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "konfidenzSchwelle": {
+            "type": "number",
+            "format": "decimal"
+          },
+          "seiten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiSeiteDto"
+            }
+          },
+          "felder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiFeldDto"
+            }
+          },
+          "tabellen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiTabelleDto"
+            }
+          },
+          "zeilen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiZeileDto"
+            }
+          }
+        },
+        "required": [
+          "analysiertAm",
+          "modell",
+          "konfidenzSchwelle",
+          "seiten",
+          "felder",
+          "tabellen",
+          "zeilen"
+        ]
+      },
+      "DiBereichDto": {
+        "type": "object",
+        "properties": {
+          "seite": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "polygon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiPunktDto"
+            }
+          }
+        },
+        "required": [
+          "seite",
+          "polygon"
         ]
       },
       "DiEinstellungen": {
@@ -7728,6 +7848,150 @@
           "monatslimit",
           "warnungAbProzent",
           "maxSeitenJeBeleg"
+        ]
+      },
+      "DiFeldDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pfad": {
+            "type": "string"
+          },
+          "typ": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wert": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wertDetails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiWertDetailDto"
+            }
+          },
+          "konfidenz": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "bereiche": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiBereichDto"
+            }
+          },
+          "verwendetFuer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kinder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiFeldDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "pfad",
+          "typ",
+          "wertDetails",
+          "bereiche",
+          "kinder"
+        ]
+      },
+      "DiPunktDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "DiSeiteDto": {
+        "type": "object",
+        "properties": {
+          "nummer": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "breite": {
+            "type": "number",
+            "format": "double"
+          },
+          "hoehe": {
+            "type": "number",
+            "format": "double"
+          },
+          "einheit": {
+            "type": "string"
+          },
+          "winkel": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "nummer",
+          "breite",
+          "hoehe",
+          "einheit",
+          "winkel"
+        ]
+      },
+      "DiTabelleDto": {
+        "type": "object",
+        "properties": {
+          "zeilen": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spalten": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bereiche": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiBereichDto"
+            }
+          },
+          "zellen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiZelleDto"
+            }
+          }
+        },
+        "required": [
+          "zeilen",
+          "spalten",
+          "bereiche",
+          "zellen"
         ]
       },
       "DiVerbrauchDto": {
@@ -7763,6 +8027,86 @@
           "prozent",
           "pausiert",
           "wartend"
+        ]
+      },
+      "DiWertDetailDto": {
+        "type": "object",
+        "properties": {
+          "schluessel": {
+            "type": "string"
+          },
+          "wert": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schluessel",
+          "wert"
+        ]
+      },
+      "DiZeileDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "seite": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "polygon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiPunktDto"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "seite",
+          "polygon"
+        ]
+      },
+      "DiZelleDto": {
+        "type": "object",
+        "properties": {
+          "zeile": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spalte": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "zeilenSpan": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spaltenSpan": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "art": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "bereiche": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiBereichDto"
+            }
+          }
+        },
+        "required": [
+          "zeile",
+          "spalte",
+          "zeilenSpan",
+          "spaltenSpan",
+          "art",
+          "text",
+          "bereiche"
         ]
       },
       "DubletteDto": {
