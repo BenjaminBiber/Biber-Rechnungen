@@ -196,6 +196,19 @@ public sealed class DiPositionenTests
     }
 
     [Fact]
+    public void Eine_Artikelnummer_aus_Buchstaben_schneidet_das_gleiche_Wort_nicht_aus_der_Bezeichnung()
+    {
+        // Nachgebildet der Lichtkontor-Rechnung LK-RE-26-1529: Artikelnummer „FRACHT“, Bezeichnung „Fracht und Verpackung“.
+        var t = new Tabelle(["Art.-Nr.", "Bezeichnung", "Menge", "Gesamt €"], ["FRACHT", "Fracht und Verpackung", "1", "85,00"]);
+
+        var p = AbbildenMitTabelle(t.Volltext, t.Json, t.Item(0, "Fracht und Verpackung", 85.00, produktcode: "FRACHT"))
+            .Positionen.ShouldHaveSingleItem();
+
+        p.Text.ShouldBe("Fracht und Verpackung");
+        p.Artikelnummer.ShouldBe("FRACHT");
+    }
+
+    [Fact]
     public void Ein_ProductCode_gleich_der_Positionsnummer_ist_keine_Artikelnummer()
     {
         var t = new Tabelle(["Pos.", "Bezeichnung", "Menge", "Betrag"], ["4", "Frachtkosten", "1,00", "6,50"]);

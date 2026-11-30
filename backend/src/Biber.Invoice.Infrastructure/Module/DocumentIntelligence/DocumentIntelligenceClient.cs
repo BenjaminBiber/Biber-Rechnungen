@@ -106,7 +106,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
         var steuer = Betrag(Feld(felder, "TotalTax"));
         var brutto = Betrag(Feld(felder, "InvoiceTotal"));
         var (netto, rabatt) = NettoUndRabatt(
-            Betrag(Feld(felder, "SubTotal")), Betrag(Feld(felder, "TotalDiscount")), steuer, brutto, positionen);
+            Betrag(Feld(felder, "SubTotal")), Betrag(Feld(felder, "TotalDiscount")), steuer, brutto, positionen, ergebnis.Content);
 
         return new ExtraktionsErgebnis
         {
@@ -126,7 +126,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             Brutto = brutto,
             Steuerzeilen = Steuerzeilen(Feld(felder, "TaxDetails")),
             Positionen = positionen,
-            AbZuschlaege = rabatt is { } r ? [new AbZuschlag(IstZuschlag: false, r)] : [],
+            AbZuschlaege = rabatt is { } r ? [r] : [],
             Aussteller = Partei(
                 Text(Feld(felder, "VendorName")),
                 Feld(felder, "VendorAddress"),
@@ -144,22 +144,41 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
     /// meist ein falsch gelesener Skontobetrag und fällt weg:
     /// Positionen − Rabatt = SubTotal (SubTotal ist das Netto) oder SubTotal − Rabatt + Steuer = Brutto (SubTotal ist die
     /// Zwischensumme vor dem Rabatt; das Netto ist dann SubTotal − Rabatt).
+    /// Fehlt <c>TotalDiscount</c> (DI lässt ihn oft weg, obwohl die Zeile gedruckt ist), zählt eine Rabattzeile im Text,
+    /// die genau die Differenz Positionen − SubTotal nennt, sofern SubTotal + Steuer = Brutto. Grund und Prozentsatz
+    /// kommen in beiden Fällen aus dieser Zeile.
     /// </summary>
-    private static (decimal? Netto, decimal? Rabatt) NettoUndRabatt(
-        decimal? zwischensumme, decimal? rabatt, decimal? steuer, decimal? brutto, IReadOnlyList<ExtrahiertePosition> positionen)
+    private static (decimal? Netto, AbZuschlag? Rabatt) NettoUndRabatt(
+        decimal? zwischensumme, decimal? rabatt, decimal? steuer, decimal? brutto, IReadOnlyList<ExtrahiertePosition> positionen, string? volltext)
     {
-        if (zwischensumme is not { } z || rabatt is not { } r || r <= 0m)
+        if (zwischensumme is not { } z)
         {
-            return (zwischensumme, null);
+            return (null, null);
         }
 
         var summe = positionen.Count > 0 ? positionen.Sum(p => p.Gesamt ?? 0m) : (decimal?)null;
-        if (summe is { } s && Math.Abs(s - r - z) <= RabattToleranz)
+        if (rabatt is not { } r || r <= 0m)
         {
-            return (z, r);
+            return summe is { } differenzBasis && differenzBasis - z > RabattToleranz && ErgibtBrutto(z)
+                ? (z, RabattErkenner.AusText(volltext, differenzBasis - z))
+                : (z, null);
         }
 
-        return steuer is { } st && brutto is { } b && Math.Abs(z - r + st - b) <= RabattToleranz ? (z - r, r) : (z, null);
+        if (summe is { } s && Math.Abs(s - r - z) <= RabattToleranz)
+        {
+            return (z, MitZeile(r));
+        }
+
+        return ErgibtBrutto(z - r) ? (z - r, MitZeile(r)) : (z, null);
+
+        bool ErgibtBrutto(decimal netto) =>
+            steuer is { } st && brutto is { } b && Math.Abs(netto + st - b) <= RabattToleranz;
+
+        // DI-Betrag behalten, Grund und Prozentsatz aus der Rabattzeile ergänzen, falls es sie gibt.
+        AbZuschlag MitZeile(decimal betrag) =>
+            RabattErkenner.AusText(volltext, betrag) is { } zeile
+                ? zeile with { Betrag = betrag }
+                : new AbZuschlag(IstZuschlag: false, betrag);
     }
 
     private static bool IstVoruebergehend(Exception ex, CancellationToken ct) => ex switch
@@ -330,7 +349,11 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
         return nummer;
     }
 
-    /// <summary>Entfernt Artikelnummer und Merkmalwerte vorn aus der Bezeichnung, solange danach Text übrig bleibt.</summary>
+    /// <summary>
+    /// Entfernt Artikelnummer und Merkmalwerte vorn aus der Bezeichnung, solange danach Text übrig bleibt. Nur in genau
+    /// gleicher Schreibweise: eine von DI hineingezogene Nummer steht wörtlich da, das Wort „Fracht“ ist nicht die
+    /// Artikelnummer „FRACHT“.
+    /// </summary>
     private static string OhneVorspann(string text, IReadOnlyList<string?> vorspaenne)
     {
         var ergebnis = text.TrimStart();
@@ -342,7 +365,7 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             {
                 if (vorspann is not null
                     && ergebnis.Length > vorspann.Length
-                    && ergebnis.StartsWith(vorspann, StringComparison.OrdinalIgnoreCase)
+                    && ergebnis.StartsWith(vorspann, StringComparison.Ordinal)
                     && char.IsWhiteSpace(ergebnis[vorspann.Length])
                     && ergebnis[vorspann.Length..].Trim().Length > 0)
                 {

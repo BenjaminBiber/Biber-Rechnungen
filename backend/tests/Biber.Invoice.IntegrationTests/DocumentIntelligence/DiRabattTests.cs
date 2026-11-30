@@ -52,12 +52,69 @@ public sealed class DiRabattTests
         e.AbZuschlaege.ShouldBeEmpty();
     }
 
-    private static ExtraktionsErgebnis Abbilden(double[] positionen, double zwischensumme, double rabatt, double steuer, double gesamt)
+    /// <summary>Summenblock der Lichtkontor-Rechnung LK-RE-26-1529: DI liest die Rabattzeile, liefert aber kein TotalDiscount.</summary>
+    private const string Lichtkontor =
+        "Summe Positionen netto\n9.708,20 €\nabzgl. Mengenrabatt Warenwert 3 %\n-288,70 €\nNettobetrag\n9.419,50 €\n"
+        + "zzgl. 19 % USt.\n1.789,71 €\nRechnungsbetrag\n11.209,21 €";
+
+    [Fact]
+    public void Ohne_TotalDiscount_wird_die_Rabattzeile_aus_dem_Text_uebernommen_wenn_sie_die_Differenz_erklaert()
+    {
+        var e = Abbilden(positionen: [9623.20, 85.00], zwischensumme: 9419.50, rabatt: null, steuer: 1789.71, gesamt: 11209.21, volltext: Lichtkontor);
+
+        e.AbZuschlaege.ShouldBe([new AbZuschlag(IstZuschlag: false, 288.70m, Prozent: 3m, Grund: "Mengenrabatt Warenwert")]);
+        e.Netto.ShouldBe(9419.50m);
+    }
+
+    [Fact]
+    public void Ohne_TotalDiscount_und_ohne_passende_Rabattzeile_kein_Rabatt()
+    {
+        // Eine fehlende oder falsch gelesene Position ist kein Rabatt.
+        var e = Abbilden(positionen: [9623.20, 85.00], zwischensumme: 9419.50, rabatt: null, steuer: 1789.71, gesamt: 11209.21,
+            volltext: "Summe Positionen netto\n9.708,20 €\nNettobetrag\n9.419,50 €");
+
+        e.AbZuschlaege.ShouldBeEmpty();
+        e.Netto.ShouldBe(9419.50m);
+    }
+
+    [Fact]
+    public void Ohne_TotalDiscount_zaehlt_die_Rabattzeile_nur_wenn_Netto_und_Steuer_das_Brutto_ergeben()
+    {
+        // SubTotal + Steuer ≠ Brutto: SubTotal ist nicht sicher das Netto nach dem Rabatt.
+        var e = Abbilden(positionen: [9623.20, 85.00], zwischensumme: 9419.50, rabatt: null, steuer: 1789.71, gesamt: 11552.76, volltext: Lichtkontor);
+
+        e.AbZuschlaege.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TotalDiscount_bekommt_Grund_und_Prozent_aus_der_Rabattzeile()
+    {
+        var e = Abbilden(positionen: [100.00, 50.00], zwischensumme: 135.00, rabatt: 15.00, steuer: 25.65, gesamt: 160.65,
+            volltext: "Warenwert 150,00 €\nSonderrabatt 10 % -15,00 €\nNetto 135,00 €");
+
+        e.AbZuschlaege.ShouldBe([new AbZuschlag(IstZuschlag: false, 15.00m, Prozent: 10m, Grund: "Sonderrabatt")]);
+    }
+
+    private static ExtraktionsErgebnis Abbilden(
+        double[] positionen, double zwischensumme, double? rabatt, double steuer, double gesamt, string? volltext = null)
     {
         var json = JsonNode.Parse(AzureNachbildung.Antwort)!["analyzeResult"]!;
+        if (volltext is not null)
+        {
+            json["content"] = volltext;
+        }
+
         var felder = json["documents"]![0]!["fields"]!;
         felder["SubTotal"] = Betrag(zwischensumme);
-        felder["TotalDiscount"] = Betrag(rabatt);
+        if (rabatt is { } r)
+        {
+            felder["TotalDiscount"] = Betrag(r);
+        }
+        else
+        {
+            felder.AsObject().Remove("TotalDiscount");
+        }
+
         felder["TotalTax"] = Betrag(steuer);
         felder["InvoiceTotal"] = Betrag(gesamt);
         felder["Items"] = new JsonObject
