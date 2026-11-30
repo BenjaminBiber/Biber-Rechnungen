@@ -84,7 +84,7 @@ public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : I
                 b.SkontoBetrag,
                 b.DuplikatVonId,
                 Tags = b.Tags
-                    .Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstSystem))
+                    .Select(t => new TagKurzDto(t.Tag!.Id, t.Tag.Name, t.Tag.Farbe, t.Tag.IstInbox, t.Tag.IstZahlungsTag, t.Tag.IstLastschriftTag, t.Tag.IstSystem))
                     .ToList(),
                 Dateien = b.Dateien.Select(d => new { d.Rolle, d.MimeType }).ToList(),
                 TrefferPosition = b.Positionen

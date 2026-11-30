@@ -10659,6 +10659,9 @@
           "istZahlungsTag": {
             "type": "boolean"
           },
+          "istLastschriftTag": {
+            "type": "boolean"
+          },
           "matching": {
             "$ref": "#/components/schemas/MatchingDto"
           }
@@ -10668,6 +10671,7 @@
           "farbe",
           "istInbox",
           "istZahlungsTag",
+          "istLastschriftTag",
           "matching"
         ]
       },
@@ -10690,6 +10694,9 @@
           "istZahlungsTag": {
             "type": "boolean"
           },
+          "istLastschriftTag": {
+            "type": "boolean"
+          },
           "istSystem": {
             "type": "boolean"
           },
@@ -10707,6 +10714,7 @@
           "farbe",
           "istInbox",
           "istZahlungsTag",
+          "istLastschriftTag",
           "istSystem",
           "matching",
           "anzahlBelege"
@@ -10731,6 +10739,9 @@
           "istZahlungsTag": {
             "type": "boolean"
           },
+          "istLastschriftTag": {
+            "type": "boolean"
+          },
           "istSystem": {
             "type": "boolean"
           }
@@ -10741,6 +10752,7 @@
           "farbe",
           "istInbox",
           "istZahlungsTag",
+          "istLastschriftTag",
           "istSystem"
         ]
       },

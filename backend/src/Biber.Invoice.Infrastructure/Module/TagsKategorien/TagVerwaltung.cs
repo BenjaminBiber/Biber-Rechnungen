@@ -109,9 +109,12 @@ public sealed class TagVerwaltung(BiberDbContext db)
             return Fehler.Ungueltig("farbe", "Unbekannte Farbe.");
         }
 
-        if (dto.IstInbox && dto.IstZahlungsTag)
+        var sonderformen = (dto.IstInbox ? 1 : 0) + (dto.IstZahlungsTag ? 1 : 0) + (dto.IstLastschriftTag ? 1 : 0);
+        if (sonderformen > 1)
         {
-            return Fehler.Ungueltig("istZahlungsTag", "Ein Tag kann nicht zugleich Inbox- und Zahlungs-Tag sein.");
+            return Fehler.Ungueltig(
+                dto.IstLastschriftTag ? "istLastschriftTag" : "istZahlungsTag",
+                "Ein Tag hat höchstens eine Sonderform: Inbox, Zahlung oder Lastschrift.");
         }
 
         if (MatchingPruefung.Pruefe(dto.Matching) is { } fehler)
@@ -131,10 +134,17 @@ public sealed class TagVerwaltung(BiberDbContext db)
             bisherige.ForEach(t => t.IstInbox = false);
         }
 
+        if (dto.IstLastschriftTag)
+        {
+            var bisherige = await db.Tags.Where(t => t.Id != tag.Id && t.IstLastschriftTag).ToListAsync(ct);
+            bisherige.ForEach(t => t.IstLastschriftTag = false);
+        }
+
         tag.Name = name;
         tag.Farbe = dto.Farbe;
         tag.IstInbox = dto.IstInbox;
         tag.IstZahlungsTag = dto.IstZahlungsTag;
+        tag.IstLastschriftTag = dto.IstLastschriftTag;
         var matching = MatchingPruefung.ZuEntitaet(dto.Matching);
         tag.Matching.Algorithmus = matching.Algorithmus;
         tag.Matching.Muster = matching.Muster;
@@ -143,5 +153,5 @@ public sealed class TagVerwaltung(BiberDbContext db)
     }
 
     private static TagDto ZuDto(Tag t, int anzahl) =>
-        new(t.Id, t.Name, t.Farbe, t.IstInbox, t.IstZahlungsTag, t.IstSystem, MatchingPruefung.ZuDto(t.Matching), anzahl);
+        new(t.Id, t.Name, t.Farbe, t.IstInbox, t.IstZahlungsTag, t.IstLastschriftTag, t.IstSystem, MatchingPruefung.ZuDto(t.Matching), anzahl);
 }
