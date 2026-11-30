@@ -8,7 +8,8 @@ namespace Biber.Invoice.Infrastructure.Module.Kosit;
 
 /// <summary>
 /// HTTP-Client für den KoSIT-Sidecar (<c>Kosit:BasisUrl</c>). <c>POST /validate</c> antwortet 200 (akzeptiert)
-/// oder 406 (abgelehnt) mit dem Prüfbericht <c>rep:report</c>; <c>POST /visualize</c> liefert HTML.
+/// oder 406 (abgelehnt) mit dem Prüfbericht <c>rep:report</c>; <c>POST /visualize</c> liefert HTML,
+/// <c>POST /begriffe</c> die Begriffe mit Quellpfad.
 /// </summary>
 public sealed class KositClient(HttpClient http) : IKositClient
 {
@@ -35,6 +36,29 @@ public sealed class KositClient(HttpClient http) : IKositClient
         }
 
         return await antwort.Content.ReadAsStringAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<KositBegriff>?> BegriffeAsync(byte[] xml, CancellationToken ct)
+    {
+        using var antwort = await SendenAsync("begriffe", xml, ct);
+        if (!antwort.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        try
+        {
+            var dokument = XDocument.Parse(await antwort.Content.ReadAsStringAsync(ct));
+            return dokument.Root!.Elements("begriff")
+                .Select(b => new KositBegriff(
+                    (string?)b.Attribute("id") ?? "", (string?)b.Attribute("bezeichnung") ?? "", (string?)b.Attribute("src") ?? ""))
+                .Where(b => b.Id.Length > 0 && b.Pfad.Length > 0)
+                .ToList();
+        }
+        catch (XmlException ex)
+        {
+            throw new KositNichtErreichbarException("KoSIT-Begriffe: Antwort ist kein XML.", ex);
+        }
     }
 
     /// <summary>Je Fehlermeldung des Berichts „Regel-ID Text“; Warnungen und Hinweise entfallen.</summary>

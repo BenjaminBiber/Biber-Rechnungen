@@ -109,5 +109,8 @@ public sealed class KositSchrittTests(ApiFabrik fabrik)
             Aufrufe++;
             return NichtErreichbar ? throw new KositNichtErreichbarException("weg") : Task.FromResult(Html);
         }
+
+        public Task<IReadOnlyList<KositBegriff>?> BegriffeAsync(byte[] xml, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<KositBegriff>?>([]);
     }
 }
