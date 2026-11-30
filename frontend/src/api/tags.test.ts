@@ -43,6 +43,7 @@ describe('Tags-, Kategorien- und Matching-Hooks', () => {
         farbe: 'lila',
         istInbox: false,
         istZahlungsTag: false,
+        istLastschriftTag: false,
         matching: keins,
       }),
     )

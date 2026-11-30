@@ -36,7 +36,7 @@ export function TagAuswahl({
   const begriff = suche.trim()
   const treffer = tags.filter(
     (t) =>
-      (!nurZahlungsTags || t.istZahlungsTag) &&
+      (!nurZahlungsTags || t.istZahlungsTag || t.istLastschriftTag) &&
       t.name.toLocaleLowerCase('de').includes(begriff.toLocaleLowerCase('de')),
   )
   const neuMoeglich =
@@ -56,6 +56,7 @@ export function TagAuswahl({
         farbe: 'grau',
         istInbox: false,
         istZahlungsTag: nurZahlungsTags,
+        istLastschriftTag: false,
         matching: { algorithmus: 'Keiner', muster: null, grossKlein: false },
       })
       setSuche('')
@@ -117,8 +118,10 @@ export function TagAuswahl({
               >
                 <Icon name={an ? 'check_box' : 'check_box_outline_blank'} />
                 <Chip ton={tag.farbe as ChipTon}>{tag.name}</Chip>
-                {(tag.istZahlungsTag || tag.istSystem) && (
-                  <span className="ml-auto text-xs text-gedaempft">{tag.istSystem ? 'System' : 'Zahlung'}</span>
+                {(tag.istZahlungsTag || tag.istLastschriftTag || tag.istSystem) && (
+                  <span className="ml-auto text-xs text-gedaempft">
+                    {tag.istSystem ? 'System' : tag.istLastschriftTag ? 'Lastschrift' : 'Zahlung'}
+                  </span>
                 )}
               </Option>
             )

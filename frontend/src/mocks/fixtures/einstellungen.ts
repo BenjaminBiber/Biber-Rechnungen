@@ -8,6 +8,7 @@ export const einstellungen: Einstellungen = {
     standardwaehrung: 'EUR',
     zeitzone: 'Europe/Berlin',
     inboxTagId: tagIds.inbox,
+    lastschriftModus: 'SofortBezahlt',
   },
   ust: {
     status: 'Unbekannt',

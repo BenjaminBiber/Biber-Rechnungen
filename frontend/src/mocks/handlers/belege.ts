@@ -50,7 +50,7 @@ import {
 // ---------------------------------------------------------------------------------------------
 
 export function istBezahlt(beleg: BelegDetail): boolean {
-  return beleg.tags.some((t) => t.istZahlungsTag)
+  return beleg.tags.some((t) => t.istZahlungsTag || t.istLastschriftTag)
 }
 
 export function istUeberfaellig(beleg: BelegDetail): boolean {
@@ -63,6 +63,13 @@ export function istZuPruefen(beleg: BelegDetail): boolean {
 
 export function istInbox(beleg: BelegDetail): boolean {
   return beleg.tags.some((t) => t.istInbox)
+}
+
+/** Zahlstatus wie im Backend mit Modus „Sofort bezahlt“; `null` für eine unbezahlte Dublette. */
+export function zahlstatusVon(beleg: BelegDetail): Zahlstatus | null {
+  if (istBezahlt(beleg)) return 'Bezahlt'
+  if (beleg.istDublette) return null
+  return istUeberfaellig(beleg) ? 'Ueberfaellig' : 'Offen'
 }
 
 /** Listeneintrag aus dem gespeicherten Detail; `ueberfaellig` wird immer neu berechnet. */
@@ -90,11 +97,12 @@ export function listeneintrag(beleg: BelegDetail): BelegListeneintrag {
     konfidenz: beleg.konfidenz,
     leistungsdatum: beleg.leistungsdatum,
     skonto: beleg.skonto ?? null,
+    zahlstatus: zahlstatusVon(beleg),
   }
 }
 
 function detail(beleg: BelegDetail): BelegDetail {
-  return { ...beleg, ueberfaellig: istUeberfaellig(beleg) }
+  return { ...beleg, ueberfaellig: istUeberfaellig(beleg), zahlstatus: zahlstatusVon(beleg) }
 }
 
 function passtZurAnsicht(beleg: BelegDetail, ansicht: BelegAnsicht): boolean {
@@ -113,6 +121,7 @@ function passtZurAnsicht(beleg: BelegDetail, ansicht: BelegAnsicht): boolean {
 }
 
 function passtZumZahlstatus(beleg: BelegDetail, status: Zahlstatus): boolean {
+  if (status === 'WirdEingezogen') return false
   if (status === 'Bezahlt') return istBezahlt(beleg)
   if (status === 'Ueberfaellig') return istUeberfaellig(beleg)
   return !istBezahlt(beleg)
