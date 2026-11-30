@@ -1,3 +1,5 @@
+using Biber.Invoice.Domain.Pipeline;
+
 namespace Biber.Invoice.Infrastructure.Module.Pipeline;
 
 /// <summary>
@@ -35,5 +37,24 @@ public static class SteuerzeileAbleitung
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Das Netto der einzigen ausgelesenen Steuerzeile ohne Netto: Netto des Belegs abzüglich der übrigen Zeilen – nur
+    /// wenn die Steuer der Zeile zu diesem Rest und ihrem Satz passt. Sonst (kein Belegnetto, mehrere Zeilen ohne Netto,
+    /// Steuer passt nicht) <c>null</c>.
+    /// </summary>
+    public static decimal? FehlendesNetto(IReadOnlyList<ExtrahierteSteuerzeile> zeilen, decimal? belegNetto)
+    {
+        var ohneNetto = zeilen.Where(z => z.Netto is null).ToList();
+        if (belegNetto is not { } netto || ohneNetto.Count != 1)
+        {
+            return null;
+        }
+
+        var zeile = ohneNetto[0];
+        var rest = netto - zeilen.Sum(z => z.Netto ?? 0m);
+        var steuer = Math.Round(rest * zeile.Satz / 100m, 2, MidpointRounding.AwayFromZero);
+        return Math.Abs(steuer - zeile.Steuer) <= Toleranz ? rest : null;
     }
 }

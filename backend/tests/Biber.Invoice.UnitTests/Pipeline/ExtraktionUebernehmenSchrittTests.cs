@@ -63,4 +63,73 @@ public sealed class ExtraktionUebernehmenSchrittTests
 
         beleg.Faelligkeitsdatum.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task Fehlendes_Netto_der_einzigen_Steuerzeile_ist_das_Netto_des_Belegs()
+    {
+        var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
+        {
+            Netto = 694.70m,
+            Steuer = 131.99m,
+            Brutto = 826.69m,
+            Steuerzeilen = [new ExtrahierteSteuerzeile(19m, null, 131.99m)],
+        });
+
+        beleg.Steuerzeilen.Select(z => (z.Satz, z.Netto, z.Steuer)).ShouldBe([(19m, 694.70m, 131.99m)]);
+    }
+
+    [Fact]
+    public async Task Fehlendes_Netto_einer_von_mehreren_Steuerzeilen_ist_der_Rest_des_Belegnettos()
+    {
+        var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
+        {
+            Netto = 300.00m,
+            Steuerzeilen =
+            [
+                new ExtrahierteSteuerzeile(19m, 200.00m, 38.00m),
+                new ExtrahierteSteuerzeile(7m, null, 7.00m),
+            ],
+        });
+
+        beleg.Steuerzeilen.Select(z => (z.Satz, z.Netto, z.Steuer)).ShouldBe([(19m, 200.00m, 38.00m), (7m, 100.00m, 7.00m)]);
+    }
+
+    [Fact]
+    public async Task Passt_die_Steuer_nicht_zum_Belegnetto_bleibt_das_fehlende_Netto_0()
+    {
+        var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
+        {
+            Netto = 694.70m,
+            Steuerzeilen = [new ExtrahierteSteuerzeile(19m, null, 50.00m)],
+        });
+
+        beleg.Steuerzeilen.Single().Netto.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task Fehlt_das_Netto_in_mehreren_Steuerzeilen_bleibt_es_0()
+    {
+        var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
+        {
+            Netto = 300.00m,
+            Steuerzeilen =
+            [
+                new ExtrahierteSteuerzeile(19m, null, 38.00m),
+                new ExtrahierteSteuerzeile(7m, null, 7.00m),
+            ],
+        });
+
+        beleg.Steuerzeilen.Select(z => z.Netto).ShouldBe([0m, 0m]);
+    }
+
+    [Fact]
+    public async Task Ohne_Belegnetto_bleibt_das_fehlende_Netto_0()
+    {
+        var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
+        {
+            Steuerzeilen = [new ExtrahierteSteuerzeile(19m, null, 131.99m)],
+        });
+
+        beleg.Steuerzeilen.Single().Netto.ShouldBe(0m);
+    }
 }

@@ -116,6 +116,14 @@ public sealed class DocumentIntelligenceClientTests : IDisposable
     }
 
     [Fact]
+    public void Steuerzeile_ohne_NetAmount_hat_kein_Netto()
+    {
+        var e = Abbilden(f => f["TaxDetails"]!["valueArray"]![0]!["valueObject"]!.AsObject().Remove("NetAmount"));
+
+        e.Steuerzeilen.ShouldBe([new ExtrahierteSteuerzeile(19m, null, 26.60m)]);
+    }
+
+    [Fact]
     public void Ohne_Dokument_bleibt_alles_leer_und_die_Konfidenz_ist_0()
     {
         var json = JsonNode.Parse(Antwort)!["analyzeResult"]!;
