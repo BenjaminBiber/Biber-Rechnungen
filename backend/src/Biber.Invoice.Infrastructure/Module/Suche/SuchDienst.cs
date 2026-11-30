@@ -4,10 +4,12 @@ using Biber.Invoice.Contracts.Dienste;
 using Biber.Invoice.Contracts.Dto;
 using Biber.Invoice.Contracts.Dto.Artikel;
 using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Contracts.Dto.Korrespondenten;
 using Biber.Invoice.Contracts.Dto.Sonstiges;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Module.Skonto;
 using Biber.Invoice.Infrastructure.Persistenz;
 using Biber.Invoice.Infrastructure.Persistenz.Konfiguration;
@@ -20,7 +22,7 @@ namespace Biber.Invoice.Infrastructure.Module.Suche;
 /// Die vier Abfragen der globalen Suche laufen nacheinander auf demselben <see cref="BiberDbContext"/>.
 /// Nicht benötigte Kennzahlen der Listen-DTOs bleiben leer bzw. 0.
 /// </summary>
-public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : ISuchDienst
+public sealed partial class SuchDienst(BiberDbContext db, IEinstellungen einstellungen, TimeProvider zeit) : ISuchDienst
 {
     private const int MaxAuszug = 80;
     private const int Max = ISuchDienst.MaxTreffer;
@@ -47,6 +49,7 @@ public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : I
         var praefixText = string.Join(" & ", woerter.Select((w, i) => i == woerter.Length - 1 ? $"{w}:*" : w));
         var hatWoerter = woerter.Length > 0;
         var heute = DateOnly.FromDateTime(zeit.GetUtcNow().UtcDateTime);
+        var modus = (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
 
         var zeilen = await db.Belege
             .AsNoTracking()
@@ -99,7 +102,9 @@ public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : I
         return zeilen.Select(z =>
         {
             var tags = z.Tags.ToArray();
-            var bezahlt = tags.Any(t => t.IstZahlungsTag);
+            var zahlstatus = ZahlstatusRegel.Ermitteln(
+                tags.Any(t => t.IstZahlungsTag), tags.Any(t => t.IstLastschriftTag), z.Faelligkeitsdatum,
+                z.DuplikatVonId is not null, modus, heute);
             return new BelegListeneintragDto(
                 z.Id,
                 z.Rechnungsnummer,
@@ -111,7 +116,7 @@ public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : I
                 z.Kategorie,
                 z.Rechnungsdatum,
                 z.Faelligkeitsdatum,
-                !bezahlt && z.Faelligkeitsdatum < heute,
+                zahlstatus == Zahlstatus.Ueberfaellig,
                 z.Netto,
                 z.Brutto,
                 z.Waehrung,
@@ -126,7 +131,8 @@ public sealed partial class SuchDienst(BiberDbContext db, TimeProvider zeit) : I
                 z.DuplikatVonId is not null,
                 z.DiKonfidenz,
                 z.Leistungsdatum,
-                SkontoAnzeige.Erzeugen(z.SkontoProzent, z.SkontoBis, z.SkontoBetrag, heute));
+                SkontoAnzeige.Erzeugen(z.SkontoProzent, z.SkontoBis, z.SkontoBetrag, heute),
+                zahlstatus);
         }).ToArray();
     }
 

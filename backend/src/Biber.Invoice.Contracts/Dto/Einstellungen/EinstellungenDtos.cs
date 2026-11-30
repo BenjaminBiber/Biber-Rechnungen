@@ -24,6 +24,9 @@ public sealed record AllgemeinEinstellungen
     public string Zeitzone { get; init; } = "Europe/Berlin";
 
     public Guid InboxTagId { get; init; }
+
+    /// <summary>Ob Belege mit Lastschrift-Tag sofort als bezahlt gelten oder bis zur Fälligkeit „wird eingezogen“.</summary>
+    public LastschriftModus LastschriftModus { get; init; } = LastschriftModus.SofortBezahlt;
 }
 
 public sealed record UstEinstellungen
