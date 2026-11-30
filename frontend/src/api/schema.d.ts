@@ -534,6 +534,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/belege/{id}/di-analyse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Von Document Intelligence erkannte Felder, Tabellen und Zeilen mit Koordinaten */
+        get: operations["getBelegeDiAnalyse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ansichten": {
         parameters: {
             query?: never;
@@ -2264,7 +2281,24 @@ export interface components {
             aeltesteTage?: number | null;
         };
         /** @enum {string} */
-        DateiRolle: "Original" | "EingebettetesXml" | "Visualisierung" | "Vorschau";
+        DateiRolle: "Original" | "EingebettetesXml" | "Visualisierung" | "Vorschau" | "DiAnalyse";
+        DiAnalyseDto: {
+            /** Format: date-time */
+            analysiertAm: string;
+            modell: string;
+            apiVersion?: string | null;
+            /** Format: decimal */
+            konfidenzSchwelle: number;
+            seiten: components["schemas"]["DiSeiteDto"][];
+            felder: components["schemas"]["DiFeldDto"][];
+            tabellen: components["schemas"]["DiTabelleDto"][];
+            zeilen: components["schemas"]["DiZeileDto"][];
+        };
+        DiBereichDto: {
+            /** Format: int32 */
+            seite: number;
+            polygon: components["schemas"]["DiPunktDto"][];
+        };
         DiEinstellungen: {
             /**
              * Format: int32
@@ -2282,6 +2316,44 @@ export interface components {
              */
             maxSeitenJeBeleg: number;
         };
+        DiFeldDto: {
+            name: string;
+            pfad: string;
+            typ: string;
+            text?: string | null;
+            wert?: string | null;
+            wertDetails: components["schemas"]["DiWertDetailDto"][];
+            /** Format: double */
+            konfidenz?: number | null;
+            bereiche: components["schemas"]["DiBereichDto"][];
+            verwendetFuer?: string | null;
+            kinder: components["schemas"]["DiFeldDto"][];
+        };
+        DiPunktDto: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        DiSeiteDto: {
+            /** Format: int32 */
+            nummer: number;
+            /** Format: double */
+            breite: number;
+            /** Format: double */
+            hoehe: number;
+            einheit: string;
+            /** Format: double */
+            winkel: number;
+        };
+        DiTabelleDto: {
+            /** Format: int32 */
+            zeilen: number;
+            /** Format: int32 */
+            spalten: number;
+            bereiche: components["schemas"]["DiBereichDto"][];
+            zellen: components["schemas"]["DiZelleDto"][];
+        };
         DiVerbrauchDto: {
             monat: string;
             /** Format: int32 */
@@ -2293,6 +2365,29 @@ export interface components {
             pausiert: boolean;
             /** Format: int32 */
             wartend: number;
+        };
+        DiWertDetailDto: {
+            schluessel: string;
+            wert: string;
+        };
+        DiZeileDto: {
+            text: string;
+            /** Format: int32 */
+            seite: number;
+            polygon: components["schemas"]["DiPunktDto"][];
+        };
+        DiZelleDto: {
+            /** Format: int32 */
+            zeile: number;
+            /** Format: int32 */
+            spalte: number;
+            /** Format: int32 */
+            zeilenSpan: number;
+            /** Format: int32 */
+            spaltenSpan: number;
+            art: string;
+            text: string;
+            bereiche: components["schemas"]["DiBereichDto"][];
         };
         DubletteDto: {
             duplikatVon?: components["schemas"]["VerweisDto"] | null;
@@ -4182,6 +4277,32 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            404: components["responses"]["NichtGefunden"];
+        };
+    };
+    getBelegeDiAnalyse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiAnalyseDto"];
                 };
             };
             400: components["responses"]["Ungueltig"];

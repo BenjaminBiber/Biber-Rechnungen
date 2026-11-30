@@ -460,6 +460,14 @@ function dateien(zeile: Zeile, nr: number, korrespondent: string): BelegDatei[] 
         38_912,
         '1c07e9aa' + hash(nr + 50).slice(16) + '5d20f3c9',
       ),
+      datei(
+        5,
+        'DiAnalyse',
+        'application/gzip',
+        'di-analyse/b2.json.gz',
+        9_216,
+        'e4b1a0c2' + hash(nr + 70).slice(16) + '7f19c3d8',
+      ),
     ]
   }
   const liste = [datei(1, 'Original', 'application/pdf', pfad, 180_000 + nr * 13_100, hash(nr))]

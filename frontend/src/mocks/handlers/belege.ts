@@ -435,6 +435,11 @@ export const belegeRouten: Route[] = [
   route('get', '/api/belege/{id}/historie', 'Lesen', ({ params }) =>
     findeBeleg(params.id) ? HttpResponse.json(db.historien[params.id] ?? []) : nichtGefunden('Beleg'),
   ),
+  route('get', '/api/belege/{id}/di-analyse', 'Lesen', ({ params }) => {
+    if (!findeBeleg(params.id)) return nichtGefunden('Beleg')
+    const analyse = db.diAnalysen[params.id]
+    return analyse ? HttpResponse.json(analyse) : nichtGefunden('DI-Analyse')
+  }),
 
   route('get', '/api/belege/{id}/dateien/{dateiId}', 'Lesen', ({ request, params }) => {
     const beleg = findeBeleg(params.id)
