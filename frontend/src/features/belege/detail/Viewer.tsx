@@ -9,7 +9,8 @@ import { blattBreite, knopf, useAnzeigebereich, zoomBegrenzen } from './anzeigeb
 import { Seitenwahl, ZoomUndDrehen } from './BlattSteuerung'
 import { AnalyseFehlt } from './diAnalyse/AnalyseFehlt'
 import { DiAnalyseDialog } from './diAnalyse/DiAnalyseDialog'
-import { diAnalyseDatei, istPdf, istXml, original } from './gemeinsam'
+import { ERechnungBaum } from './erechnung/ERechnungBaum'
+import { diAnalyseDatei, istPdf, istXml, original, xmlDatei } from './gemeinsam'
 import { PdfSeite } from './PdfSeite'
 
 const quellen: Record<ExtraktionsQuelle, string> = {
@@ -219,7 +220,11 @@ export function Viewer({
                 Auf dem Beleg anzeigen
               </Button>
             )}
-            <ErkannteFelder beleg={beleg} />
+            {xmlDatei(beleg) ? (
+              <ERechnungBaum belegId={beleg.id} ersatz={<ErkannteFelder beleg={beleg} />} />
+            ) : (
+              <ErkannteFelder beleg={beleg} />
+            )}
           </>
         ) : (
           <div
