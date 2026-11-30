@@ -99,7 +99,7 @@ public sealed class KorrespondentDienst(BiberDbContext db, IEinstellungen einste
         decimal? aenderung = bisherVorjahr == 0 ? null : Math.Round((bisherJahr - bisherVorjahr) / bisherVorjahr, 4);
 
         var erstes = belege.Min(b => b.Rechnungsdatum);
-        var offen = belege.Where(b => !b.Bezahlt).ToList();
+        var offen = belege.Where(b => ZahlstatusRegel.IstOffen(b.ZahlungsTag, b.LastschriftTag, dublette: false)).ToList();
         var kennzahlen = new KorrespondentKennzahlenDto(
             kostenJahr,
             aenderung,
@@ -404,7 +404,8 @@ public sealed class KorrespondentDienst(BiberDbContext db, IEinstellungen einste
                 b.Faelligkeitsdatum,
                 b.Brutto,
                 b.Waehrung,
-                b.Tags.Any(t => t.Tag!.IstZahlungsTag)));
+                b.Tags.Any(t => t.Tag!.IstZahlungsTag),
+                b.Tags.Any(t => t.Tag!.IstLastschriftTag)));
 
     private async Task<BelegListeneintragDto[]> LetzteBelegeAsync(Korrespondent k, DateOnly heute, CancellationToken ct)
     {
@@ -631,5 +632,6 @@ public sealed class KorrespondentDienst(BiberDbContext db, IEinstellungen einste
         DateOnly? Faelligkeitsdatum,
         decimal? Brutto,
         string Waehrung,
-        bool Bezahlt);
+        bool ZahlungsTag,
+        bool LastschriftTag);
 }

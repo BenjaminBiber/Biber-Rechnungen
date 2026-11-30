@@ -7560,6 +7560,9 @@
           "ueberfaellig": {
             "$ref": "#/components/schemas/DashboardKennzahlDto"
           },
+          "wirdEingezogen": {
+            "$ref": "#/components/schemas/DashboardKennzahlDto"
+          },
           "inbox": {
             "$ref": "#/components/schemas/DashboardKennzahlDto"
           },
@@ -7618,6 +7621,7 @@
           "kostenJahr",
           "offen",
           "ueberfaellig",
+          "wirdEingezogen",
           "inbox",
           "zuPruefen",
           "kostenProMonat",

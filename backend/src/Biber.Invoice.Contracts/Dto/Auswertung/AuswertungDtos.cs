@@ -16,6 +16,7 @@ public sealed record DashboardDto(
     DashboardKennzahlDto KostenJahr,
     DashboardKennzahlDto Offen,
     DashboardKennzahlDto Ueberfaellig,
+    DashboardKennzahlDto WirdEingezogen,
     DashboardKennzahlDto Inbox,
     DashboardKennzahlDto ZuPruefen,
     MonatsKostenDto[] KostenProMonat,
