@@ -1,59 +1,20 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useState } from 'react'
 import { belegDateiUrl, belegVisualisierungUrl } from '@/api/belege'
 import type { BelegDetail, ExtraktionsQuelle } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { Seitenpanel } from '@/components/shell/Seitenpanel'
 import { formatDatum, formatDatumZeit, formatEuro, formatZahl } from '@/lib/format'
-import { istPdf, istXml, original } from './gemeinsam'
+import { blattBreite, knopf, useAnzeigebereich, zoomBegrenzen } from './anzeigebereich'
+import { Seitenwahl, ZoomUndDrehen } from './BlattSteuerung'
+import { AnalyseFehlt } from './diAnalyse/AnalyseFehlt'
+import { diAnalyseDatei, istPdf, istXml, original } from './gemeinsam'
 import { PdfSeite } from './PdfSeite'
-
-const ZOOM_MIN = 50
-const ZOOM_MAX = 300
-const ZOOM_SCHRITT = 25
-/** Höchstbreite der Seite bei 100 %; sonst füllt sie den Anzeigebereich. */
-const BLATT_BREITE = 820
 
 const quellen: Record<ExtraktionsQuelle, string> = {
   DocumentIntelligence: 'Document Intelligence',
   XRechnung: 'XRechnung',
   ZUGFeRD: 'ZUGFeRD',
   Manuell: 'Manuell',
-}
-
-const knopf =
-  'inline-flex size-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-gedaempft-stark no-underline hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
-
-/**
- * Anzeigebereich der Seite: seine Breite (ohne ResizeObserver, z. B. in jsdom, die Blattbreite) und
- * Zoomen mit Umschalt- oder Strg/⌘-Taste + Mausrad, solange der Mauszeiger darüber steht.
- * Als Callback-Ref, damit beides nach dem Umschalten von „Erkannte Felder“ zurück wieder greift.
- */
-function useAnzeigebereich(onZoom: (faktor: number) => void) {
-  const [element, setElement] = useState<HTMLDivElement | null>(null)
-  const [breite, setBreite] = useState(BLATT_BREITE)
-
-  useEffect(() => {
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const beobachter = new ResizeObserver(([eintrag]) => setBreite(eintrag.contentRect.width))
-    beobachter.observe(element)
-    return () => beobachter.disconnect()
-  }, [element])
-
-  const beiRad = useEffectEvent((e: WheelEvent) => {
-    if (!e.shiftKey && !e.ctrlKey && !e.metaKey) return
-    e.preventDefault()
-    // Mit Umschalt melden manche Browser das Mausrad als waagerechtes Scrollen (deltaX).
-    const delta = e.deltaY !== 0 ? e.deltaY : e.deltaX
-    onZoom(Math.exp(-delta * (e.deltaMode === 1 ? 0.05 : 0.0025)))
-  })
-  useEffect(() => {
-    if (!element) return
-    const horcher = (e: WheelEvent) => beiRad(e)
-    element.addEventListener('wheel', horcher, { passive: false })
-    return () => element.removeEventListener('wheel', horcher)
-  }, [element])
-
-  return { ref: setElement, breite }
 }
 
 /** „Erkannte Felder“: ausgelesene Kopfdaten mit Quelle und Konfidenz. */
@@ -184,13 +145,13 @@ export function Viewer({
   const [seiten, setSeiten] = useState(Math.max(1, beleg.seitenanzahl))
   const [zoom, setZoom] = useState(100)
   const [drehung, setDrehung] = useState(0)
-  const { ref, breite } = useAnzeigebereich((faktor) =>
-    setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z * faktor))),
-  )
+  const { ref, breite } = useAnzeigebereich((faktor) => setZoom((z) => zoomBegrenzen(z * faktor)))
 
-  const blattBreite = Math.max(120, Math.min(BLATT_BREITE, breite - 32)) * (zoom / 100)
+  const seitenBreite = blattBreite(breite, zoom)
   const blaetterbar = modus === 'original' && (pdf || bild)
   const dateiname = datei?.pfad.split(/[/\\]/).pop()
+  // DI-Beleg, dessen Antwort nicht gespeichert ist (ausgelesen, bevor es die Ablage gab).
+  const analyseFehlt = beleg.extraktion.quelle === 'DocumentIntelligence' && !diAnalyseDatei(beleg)
 
   return (
     <Seitenpanel
@@ -203,37 +164,7 @@ export function Viewer({
       aktionen={
         <div className="flex flex-none items-center text-[13px]">
           {blaetterbar && (
-            <>
-              <button
-                type="button"
-                className={knopf}
-                aria-label="Verkleinern"
-                disabled={zoom <= ZOOM_MIN}
-                onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_SCHRITT))}
-              >
-                <Icon name="zoom_out" />
-              </button>
-              <span className="min-w-[44px] text-center tabular-nums" aria-label="Zoom">
-                {Math.round(zoom)} %
-              </span>
-              <button
-                type="button"
-                className={knopf}
-                aria-label="Vergrößern"
-                disabled={zoom >= ZOOM_MAX}
-                onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_SCHRITT))}
-              >
-                <Icon name="zoom_in" />
-              </button>
-              <button
-                type="button"
-                className={knopf}
-                aria-label="Drehen"
-                onClick={() => setDrehung((d) => (d + 90) % 360)}
-              >
-                <Icon name="rotate_right" />
-              </button>
-            </>
+            <ZoomUndDrehen zoom={zoom} onZoom={setZoom} onDrehen={() => setDrehung((d) => (d + 90) % 360)} />
           )}
           {/* Herunterladen steht im Menü „Weitere Aktionen“ des Kopfs. */}
           {datei && (
@@ -261,39 +192,14 @@ export function Viewer({
             </button>
           </div>
           <span className="flex-1" />
-          {blaetterbar && (
-            <div className="flex items-center gap-1">
-              {pdf && seiten > 1 && (
-                <button
-                  type="button"
-                  className={knopf}
-                  aria-label="Vorherige Seite"
-                  disabled={seite <= 1}
-                  onClick={() => setSeite((s) => s - 1)}
-                >
-                  <Icon name="chevron_left" />
-                </button>
-              )}
-              <span className="gedaempft text-[13px]">
-                Seite {seite} / {pdf ? seiten : 1}
-              </span>
-              {pdf && seiten > 1 && (
-                <button
-                  type="button"
-                  className={knopf}
-                  aria-label="Nächste Seite"
-                  disabled={seite >= seiten}
-                  onClick={() => setSeite((s) => s + 1)}
-                >
-                  <Icon name="chevron_right" />
-                </button>
-              )}
-            </div>
-          )}
+          {blaetterbar && <Seitenwahl seite={seite} seiten={pdf ? seiten : 1} onSeite={setSeite} />}
         </div>
 
         {modus === 'felder' ? (
-          <ErkannteFelder beleg={beleg} />
+          <>
+            {analyseFehlt && <AnalyseFehlt belegId={beleg.id} />}
+            <ErkannteFelder beleg={beleg} />
+          </>
         ) : (
           <div
             ref={ref}
@@ -317,7 +223,7 @@ export function Viewer({
                   <PdfSeite
                     url={belegDateiUrl(beleg.id, datei.id, true)}
                     seite={seite}
-                    breite={blattBreite}
+                    breite={seitenBreite}
                     drehung={drehung}
                     onSeiten={setSeiten}
                   />
@@ -326,7 +232,7 @@ export function Viewer({
                 <BildSeite
                   url={belegDateiUrl(beleg.id, datei.id, true)}
                   alt={`Original ${beleg.rechnungsnummer ?? beleg.titel}`}
-                  breite={blattBreite}
+                  breite={seitenBreite}
                   drehung={drehung}
                 />
               ) : (

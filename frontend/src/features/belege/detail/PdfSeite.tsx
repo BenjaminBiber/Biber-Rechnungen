@@ -27,17 +27,21 @@ export function PdfSeite({
   url,
   seite,
   breite,
+  hoehe: hoeheVorgabe,
   drehung,
   onSeiten,
 }: {
   url: string
   seite: number
   breite: number
-  drehung: number
+  /** Höhe des Platzhalters beim Laden; ohne Angabe die eines A4-Blatts. */
+  hoehe?: number
+  /** Drehung in Grad; ohne Angabe gilt die Drehung aus dem PDF (`/Rotate`). */
+  drehung?: number
   onSeiten: (anzahl: number) => void
 }) {
-  // Platz für ein A4-Blatt freihalten, damit die Seite beim Laden nicht springt.
-  const hoehe = drehung % 180 === 0 ? breite * A4 : breite / A4
+  // Platz für das Blatt freihalten, damit die Seite beim Laden nicht springt.
+  const hoehe = hoeheVorgabe ?? ((drehung ?? 0) % 180 === 0 ? breite * A4 : breite / A4)
   const laden = <BlattSkelett breite={breite} hoehe={hoehe} />
   return (
     <div style={{ minHeight: hoehe }}>
