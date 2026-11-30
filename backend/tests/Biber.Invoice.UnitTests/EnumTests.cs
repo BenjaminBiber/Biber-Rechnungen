@@ -18,6 +18,8 @@ public sealed class EnumTests
         { "ExtraktionsQuelle", ["XRechnung", "ZUGFeRD", "DocumentIntelligence", "Manuell"] },
         { "ErkanntesFormat", ["Unbekannt", "XRechnungXml", "ZugferdPdf", "Pdf", "Bild"] },
         { "DateiRolle", ["Original", "EingebettetesXml", "Visualisierung", "Vorschau", "DiAnalyse"] },
+        { "ERechnungSyntax", ["Cii", "UblRechnung", "UblGutschrift", "Unbekannt"] },
+        { "ERechnungBeschriftung", ["Vollstaendig", "PruefdienstNichtErreichbar", "NichtUnterstuetzt"] },
         { "LogoQuelle", ["Keine", "Upload", "Pdf", "Favicon"] },
         { "MatchingAlgorithmus", ["Keiner", "EinWort", "AlleWoerter", "Exakt", "Regex", "Unscharf", "Auto"] },
         { "PruefungArt", ["Positionssumme", "NettoSteuerBrutto", "Pflichtfelder", "Datum", "Paragraph14", "Dublette", "NeuerKorrespondent", "Konfidenz", "Kosit", "Bankverbindung", "UstIdNr"] },
