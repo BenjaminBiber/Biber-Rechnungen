@@ -163,7 +163,9 @@ function Zeile({ beleg }: { beleg: BelegListeneintrag }) {
   const unterzeile =
     beleg.ueberfaellig && beleg.faelligkeitsdatum
       ? `fällig ${formatDatum(beleg.faelligkeitsdatum)}`
-      : [beleg.rechnungsdatum && formatDatum(beleg.rechnungsdatum), beleg.kategorie?.name].filter(Boolean).join(' · ')
+      : beleg.zahlstatus === 'WirdEingezogen' && beleg.faelligkeitsdatum
+        ? `Einzug ${formatDatum(beleg.faelligkeitsdatum)}`
+        : [beleg.rechnungsdatum && formatDatum(beleg.rechnungsdatum), beleg.kategorie?.name].filter(Boolean).join(' · ')
 
   return (
     <Link

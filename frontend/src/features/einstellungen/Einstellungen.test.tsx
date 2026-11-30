@@ -92,6 +92,22 @@ describe('Einstellungen', { timeout: 20000 }, () => {
     ende()
   })
 
+  it('Allgemein sendet den Lastschrift-Modus', async () => {
+    const { user, anfragen, ende } = renderSeite('/einstellungen/allgemein')
+    await formular('Allgemein')
+    const auswahl = screen.getByLabelText('Lastschrift-Belege')
+    expect(auswahl).toHaveValue('SofortBezahlt')
+    await user.selectOptions(auswahl, 'WirdEingezogen')
+    await user.click(speichernKnopf())
+    const anfrage = await gespeichert(anfragen)
+    expect(anfrage).toMatchObject({
+      methode: 'PUT',
+      pfad: '/api/einstellungen/allgemein',
+      koerper: { lastschriftModus: 'WirdEingezogen' },
+    })
+    ende()
+  })
+
   it('Umsatzsteuer: Statuswechsel wird gesendet und erscheint als Chip in der Navigation', async () => {
     const { user, anfragen, ende } = renderSeite('/einstellungen/umsatzsteuer')
     await formular('Umsatzsteuer')

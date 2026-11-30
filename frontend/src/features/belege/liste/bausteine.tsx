@@ -75,21 +75,21 @@ export function TagChips({ tags, className }: { tags: TagKurz[]; className?: str
   )
 }
 
-/** „TT.MM.JJJJ“, bei Überfälligkeit mit Zusatz „· überfällig“. */
+/** „TT.MM.JJJJ“, bei Überfälligkeit mit „· überfällig“, bei laufender Lastschrift mit „· Einzug“. */
 export function faelligText(beleg: BelegListeneintrag): string {
   if (!beleg.faelligkeitsdatum) return '–'
   const datum = formatDatum(beleg.faelligkeitsdatum)
+  if (beleg.zahlstatus === 'WirdEingezogen') return `${datum} · Einzug`
   return beleg.ueberfaellig ? `${datum} · überfällig` : datum
 }
 
 /**
- * Skonto einer offenen Rechnung, dessen Frist heute oder später endet; sonst `null`. Bezahlte, überfällige und
- * doppelte Belege zeigen ihre normale Fälligkeit.
+ * Skonto einer offenen Rechnung, dessen Frist heute oder später endet; sonst `null`. Bezahlte, überfällige,
+ * eingezogene und doppelte Belege zeigen ihre normale Fälligkeit.
  */
 export function laufendesSkonto(beleg: BelegListeneintrag): (Skonto & { bis: string }) | null {
   const skonto = beleg.skonto
-  if (!skonto?.bis || skonto.abgelaufen || beleg.ueberfaellig || beleg.istDublette) return null
-  if (beleg.tags.some((t) => t.istZahlungsTag || t.istLastschriftTag)) return null
+  if (!skonto?.bis || skonto.abgelaufen || beleg.zahlstatus !== 'Offen') return null
   return { ...skonto, bis: skonto.bis }
 }
 

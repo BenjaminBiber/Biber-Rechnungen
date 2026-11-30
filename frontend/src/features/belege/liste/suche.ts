@@ -65,7 +65,7 @@ export const sortierungen: BelegSortierung[] = [
   'Konfidenz',
   'ErstelltAm',
 ]
-export const zahlstatusWerte: Zahlstatus[] = ['Offen', 'Bezahlt', 'Ueberfaellig']
+export const zahlstatusWerte: Zahlstatus[] = ['Offen', 'Bezahlt', 'Ueberfaellig', 'WirdEingezogen']
 export const quellenWerte: ImportQuelle[] = ['Upload', 'Ordner', 'Mail', 'Mcp']
 const suchfelder: BelegSuchfeld[] = ['TitelInhalt', 'Rechnungsnummer']
 const betragArten: BetragArt[] = ['Brutto', 'Netto']

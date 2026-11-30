@@ -156,6 +156,7 @@ function Inhalt({
             <dd className={beleg.ueberfaellig ? 'text-rot-text' : undefined}>
               {beleg.faelligkeitsdatum ? formatDatum(beleg.faelligkeitsdatum) : '–'}
               {beleg.ueberfaellig && ' · überfällig'}
+              {beleg.zahlstatus === 'WirdEingezogen' && ' · Einzug'}
             </dd>
             <dt>Netto</dt>
             <dd>{beleg.netto != null ? formatEuro(beleg.netto, beleg.waehrung) : '–'}</dd>
