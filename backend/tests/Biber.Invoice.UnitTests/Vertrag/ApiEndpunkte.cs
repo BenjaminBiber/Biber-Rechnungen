@@ -113,6 +113,7 @@ internal static class ApiEndpunkte
         Get(Belege.Datei, R.Lesen, "Datei des Belegs herunterladen oder anzeigen") with { Query = [new("inline", typeof(bool), false)], Datei = "application/octet-stream" },
         Get(Belege.Vorschau, R.Lesen, "Vorschaubild einer Seite") with { Query = [new("seite", typeof(int), 1), new("breite", typeof(int), 600, Minimum: 200, Maximum: 1600)], Datei = "image/png" },
         Get(Belege.Visualisierung, R.Lesen, "XRechnung-Visualisierung") with { Datei = "text/html" },
+        Get(Belege.DiAnalyse, R.Lesen, "Von Document Intelligence erkannte Felder, Tabellen und Zeilen mit Koordinaten") with { Antwort = typeof(DiAnalyseDto) },
         Get(Ansichten.Liste, R.Lesen, "Gespeicherte Ansichten") with { Antwort = typeof(GespeicherteAnsichtDto[]) },
         Post(Ansichten.Liste, R.Lesen, "Ansicht speichern") with { Body = typeof(GespeicherteAnsichtAnlegenDto), Antwort = typeof(GespeicherteAnsichtDto), Status = 201 },
         Delete(Ansichten.Einzeln, R.Lesen, "Ansicht löschen"),

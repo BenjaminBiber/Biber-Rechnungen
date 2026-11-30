@@ -3,12 +3,13 @@ using Biber.Invoice.Contracts.Dienste;
 using Biber.Invoice.Contracts.Dto.Belege;
 using Biber.Invoice.Domain.Module;
 using Biber.Invoice.Infrastructure.Module.Belege.Lesen;
+using Biber.Invoice.Infrastructure.Module.DocumentIntelligence;
 using Microsoft.Net.Http.Headers;
 
 namespace Biber.Invoice.Api.Module.Belege;
 
 /// <summary>
-/// Belege lesen: Liste, Zähler, Detail, Nachbarn, ähnliche Belege, Dateien und Visualisierung, dazu die
+/// Belege lesen: Liste, Zähler, Detail, Nachbarn, ähnliche Belege, Dateien, Visualisierung und DI-Analyse, dazu die
 /// gespeicherten Ansichten. <c>vorschau</c> und <c>historie</c> liegen in eigenen Modulen.
 /// </summary>
 public sealed class BelegLeseEndpunkte : IEndpunktModul
@@ -27,6 +28,7 @@ public sealed class BelegLeseEndpunkte : IEndpunktModul
         app.MapGet(ApiRouten.Belege.Aehnliche, AehnlicheAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapGet(ApiRouten.Belege.Datei, DateiAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapGet(ApiRouten.Belege.Visualisierung, VisualisierungAsync).RequireAuthorization(Richtlinien.Lesen);
+        app.MapGet(ApiRouten.Belege.DiAnalyse, DiAnalyseAsync).RequireAuthorization(Richtlinien.Lesen);
 
         app.MapGet(ApiRouten.Ansichten.Liste, AnsichtenAsync).RequireAuthorization(Richtlinien.Lesen);
         app.MapPost(ApiRouten.Ansichten.Liste, AnsichtSpeichernAsync).RequireAuthorization(Richtlinien.Lesen);
@@ -118,6 +120,20 @@ public sealed class BelegLeseEndpunkte : IEndpunktModul
         antwort.Headers.ContentSecurityPolicy = VisualisierungCsp;
         antwort.Headers.XContentTypeOptions = "nosniff";
         return TypedResults.PhysicalFile(datei.Pfad, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> DiAnalyseAsync(Guid id, DiAnalyseLeser leser, CancellationToken ct)
+    {
+        try
+        {
+            return await leser.LesenAsync(id, ct) is { } analyse ? TypedResults.Ok(analyse) : NichtGefunden();
+        }
+        catch (DiAnalyseDefektAusnahme)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "Die Analyse konnte nicht gelesen werden.");
+        }
     }
 
     private static async Task<IResult> AnsichtenAsync(IAktuellerBenutzer benutzer, AnsichtenDienst dienst, CancellationToken ct) =>

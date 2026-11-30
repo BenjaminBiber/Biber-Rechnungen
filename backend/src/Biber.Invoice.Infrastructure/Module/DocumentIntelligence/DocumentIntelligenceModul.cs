@@ -14,6 +14,7 @@ public sealed class DocumentIntelligenceModul : IDienstModul
         dienste.AddSingleton<IDocumentIntelligenceClient, DocumentIntelligenceClient>();
         dienste.AddScoped<DiVerbrauchsZaehler>();
         dienste.AddScoped<DiAnalyseAblage>();
+        dienste.AddScoped<DiAnalyseLeser>();
         dienste.AddScoped<IPipelineSchritt, DocumentIntelligenceSchritt>();
         dienste.AddScoped<IWiederkehrenderJob, DiMonatswechselJob>();
     }
