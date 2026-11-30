@@ -70,4 +70,20 @@ public sealed class ZahlungszielErkennerTests
     {
         ZahlungszielErkenner.Faelligkeit(text, Rechnungsdatum).ShouldBeNull();
     }
+
+    [Theory]
+    [InlineData("Der Betrag wird am 30.11.2026 per Lastschrift eingezogen.", 2026, 11, 30)]
+    [InlineData("Die Belastung erfolgt frühestens am\n03.11.26.", 2026, 11, 3)]
+    [InlineData("Abbuchung am 30.11.2026", 2026, 11, 30)]
+    [InlineData("Der Einzug erfolgt am 30.11.2026", 2026, 11, 30)]
+    public void Einzugsdatum_gilt_als_Faelligkeit(string text, int jahr, int monat, int tag)
+    {
+        ZahlungszielErkenner.Faelligkeit(text, Rechnungsdatum).ShouldBe(new DateOnly(jahr, monat, tag));
+    }
+
+    [Fact]
+    public void Einzugsdatum_vor_dem_Rechnungsdatum_zaehlt_nicht()
+    {
+        ZahlungszielErkenner.Faelligkeit("Lastschriftmandat erteilt am 01.03.2020", Rechnungsdatum).ShouldBeNull();
+    }
 }

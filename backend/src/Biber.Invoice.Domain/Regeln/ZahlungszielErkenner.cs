@@ -53,7 +53,9 @@ public static partial class ZahlungszielErkenner
             var frist = AusZeile(zeilen[i], rechnungsdatum);
 
             // Umbrochener Satz („Bitte überweisen Sie den Betrag innerhalb von⏎14 Tagen“): mit der Folgezeile lesen.
-            if (frist is null && i + 1 < zeilen.Length && ZahlungsWort().IsMatch(zeilen[i]) && !SatzEnde().IsMatch(zeilen[i]))
+            if (frist is null && i + 1 < zeilen.Length
+                && (ZahlungsWort().IsMatch(zeilen[i]) || EinzugWort().IsMatch(zeilen[i]))
+                && !SatzEnde().IsMatch(zeilen[i]))
             {
                 frist = AusZeile($"{zeilen[i]} {zeilen[i + 1]}", rechnungsdatum);
             }
@@ -69,6 +71,15 @@ public static partial class ZahlungszielErkenner
         DateOnly? ergebnis = null;
         foreach (var satz in SatzTrenner().Split(zeile))
         {
+            // Bei Lastschrift ist das Abbuchungsdatum die Fälligkeit („Der Betrag wird am 30.11.2026 eingezogen“).
+            foreach (Match m in EinzugDatumMuster().Matches(satz))
+            {
+                if (Datum(m) is { } datum && (rechnungsdatum is not { } r || (datum >= r && datum <= r.AddYears(1))))
+                {
+                    ergebnis = Spaeter(ergebnis, datum);
+                }
+            }
+
             if (!ZahlungsWort().IsMatch(satz) && !NettoFrist().IsMatch(satz))
             {
                 continue;
@@ -183,6 +194,18 @@ public static partial class ZahlungszielErkenner
         @"verzug|mahn|widerruf|rückgabe|rueckgabe|rücksend|ruecksend|umtausch|gewährleistung|gewaehrleistung|garantie|reklamation|beanstand|einspruch|kündig|kuendig|lieferzeit|lieferfrist|aufbewahr",
         RegexOptions.IgnoreCase)]
     private static partial Regex AusschlussMuster();
+
+    /// <summary>Wörter, nach denen ein Abbuchungsdatum auf der nächsten Zeile stehen kann.</summary>
+    [GeneratedRegex(@"einzug|eingezogen|abbuchung|abgebucht|belastung|belastet|lastschrift", RegexOptions.IgnoreCase)]
+    private static partial Regex EinzugWort();
+
+    /// <summary>
+    /// „Einzug/Abbuchung/Belastung/Lastschrift … am TT.MM.JJJJ“ oder „am TT.MM.JJJJ … eingezogen/abgebucht/belastet“.
+    /// </summary>
+    [GeneratedRegex(
+        @"(?:\b(?:einzug|abbuchung|belastung|lastschrift)\w*\b(?:\W+\w+){0,4}?\W+am\s+|\bam\s+(?=\d{1,2}\.\s?\d{1,2}\.\s?(?:\d{4}|\d{2})(?!\d)\s+(?:\w+\s+){0,4}?(?:eingezogen|abgebucht|belastet)\b))(?<tag>\d{1,2})\.\s?(?<monat>\d{1,2})\.\s?(?<jahr>\d{4}|\d{2})(?!\d)",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex EinzugDatumMuster();
 
     [GeneratedRegex(@"[.!?]$")]
     private static partial Regex SatzEnde();
