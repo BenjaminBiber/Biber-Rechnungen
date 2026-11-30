@@ -36,7 +36,8 @@ public sealed record BelegListeneintragDto(
     bool IstDublette,
     decimal? Konfidenz,
     DateOnly? Leistungsdatum,
-    SkontoDto? Skonto);
+    SkontoDto? Skonto,
+    Zahlstatus? Zahlstatus);
 
 public sealed record BelegZaehlerDto(int Alle, int Inbox, int ZuPruefen, int Offen, int Ueberfaellig);
 
@@ -83,7 +84,8 @@ public sealed record BelegDetailDto(
     Guid? AufgeteiltAusBelegId,
     Guid[] Teilbelege,
     GutschriftBezugDto Bezug,
-    SkontoDto? Skonto);
+    SkontoDto? Skonto,
+    Zahlstatus? Zahlstatus);
 
 /// <summary>Kurzverweis auf eine Rechnung oder Gutschrift, auf die sich ein Beleg bezieht.</summary>
 public sealed record BezugVerweisDto(Guid Id, string? Rechnungsnummer, DateOnly? Rechnungsdatum, decimal? Brutto, string Waehrung);

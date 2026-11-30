@@ -5880,13 +5880,17 @@
           "inboxTagId": {
             "type": "string",
             "format": "uuid"
+          },
+          "lastschriftModus": {
+            "$ref": "#/components/schemas/LastschriftModus"
           }
         },
         "required": [
           "firmenname",
           "standardwaehrung",
           "zeitzone",
-          "inboxTagId"
+          "inboxTagId",
+          "lastschriftModus"
         ]
       },
       "AnmeldeErgebnisDto": {
@@ -6825,6 +6829,16 @@
                 "type": "null"
               }
             ]
+          },
+          "zahlstatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Zahlstatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7129,6 +7143,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SkontoDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zahlstatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Zahlstatus"
               },
               {
                 "type": "null"
@@ -9051,6 +9075,13 @@
           "steuer",
           "brutto",
           "anzahlBelege"
+        ]
+      },
+      "LastschriftModus": {
+        "type": "string",
+        "enum": [
+          "SofortBezahlt",
+          "WirdEingezogen"
         ]
       },
       "LoeschErgebnisDto": {

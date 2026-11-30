@@ -8,6 +8,7 @@ using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Contracts.Dto.Korrespondenten;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Module.Banken;
 using Biber.Invoice.Infrastructure.Module.FachlicheDublette.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Module.Skonto;
@@ -33,7 +34,8 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
     public async Task<BelegListeDto> SuchenAsync(BelegFilterDto filter, CancellationToken ct)
     {
         var heute = Heute();
-        var gefiltert = Filtern(filter, heute);
+        var modus = await ModusAsync(ct);
+        var gefiltert = Filtern(filter, heute, modus);
         var seite = Math.Max(1, filter.Seite);
         var groesse = Math.Clamp(filter.Seitengroesse, MinSeitengroesse, MaxSeitengroesse);
 
@@ -45,7 +47,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             .Select(Projektion)
             .ToListAsync(ct);
 
-        return new BelegListeDto([.. zeilen.Select(z => Eintrag(z, heute))], gesamt, seite, groesse, summe);
+        return new BelegListeDto([.. zeilen.Select(z => Eintrag(z, heute, modus))], gesamt, seite, groesse, summe);
     }
 
     public async Task<BelegZaehlerDto> ZaehlerAsync(CancellationToken ct)
@@ -88,7 +90,8 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
         }
 
         var heute = Heute();
-        var kopf = Eintrag(await db.Belege.AsNoTracking().Where(b => b.Id == id).Select(Projektion).FirstAsync(ct), heute);
+        var modus = await ModusAsync(ct);
+        var kopf = Eintrag(await db.Belege.AsNoTracking().Where(b => b.Id == id).Select(Projektion).FirstAsync(ct), heute, modus);
         var toleranz = (await einstellungen.LesenAsync<PruefEinstellungen>(ct)).SummenToleranz;
         var jahre = (await einstellungen.LesenAsync<AufbewahrungEinstellungen>(ct)).Jahre;
         var bankverbindungen = await BankVerzeichnis.DtosAsync(db, beleg.Bankverbindungen, ct);
@@ -174,13 +177,14 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
                     d.PruefErgebnis,
                     DateiUrl(id, d.Id)))],
             new ExtraktionDto(beleg.ExtraktionsQuelle, beleg.DiKonfidenz, beleg.ExtrahiertAm, beleg.Seitenanzahl),
-            await DublettenAsync(beleg, heute, ct),
+            await DublettenAsync(beleg, heute, modus, ct),
             beleg.LoeschsperreBis(jahre),
             IstERechnung(beleg.ExtraktionsQuelle),
             beleg.AufgeteiltAusBelegId,
             teilbelege,
             await BezugAsync(beleg, ct),
-            SkontoAnzeige.Erzeugen(beleg.SkontoProzent, beleg.SkontoBis, beleg.SkontoBetrag, heute));
+            SkontoAnzeige.Erzeugen(beleg.SkontoProzent, beleg.SkontoBis, beleg.SkontoBetrag, heute),
+            kopf.Zahlstatus);
     }
 
     /// <summary>Höchstzahl der Rechnungen, die eine Gutschrift zur Auswahl anbietet.</summary>
@@ -233,7 +237,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
     public async Task<BelegNachbarnDto> NachbarnAsync(Guid id, BelegFilterDto filter, CancellationToken ct)
     {
         await SicherstellenAsync(id, ct);
-        var ids = await Sortieren(Filtern(filter, Heute()), filter).Select(b => b.Id).ToListAsync(ct);
+        var ids = await Sortieren(Filtern(filter, Heute(), await ModusAsync(ct)), filter).Select(b => b.Id).ToListAsync(ct);
         var index = ids.IndexOf(id);
         if (index < 0)
         {
@@ -290,8 +294,9 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             """).ToListAsync(ct);
 
         var heute = Heute();
+        var modus = await ModusAsync(ct);
         var zeilen = await db.Belege.AsNoTracking().Where(b => ids.Contains(b.Id)).Select(Projektion).ToListAsync(ct);
-        return [.. zeilen.OrderBy(z => ids.IndexOf(z.Id)).Select(z => Eintrag(z, heute))];
+        return [.. zeilen.OrderBy(z => ids.IndexOf(z.Id)).Select(z => Eintrag(z, heute, modus))];
     }
 
     /// <summary>Anzeigename einer Prüfung wie in der Detailansicht.</summary>
@@ -350,7 +355,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
         .Replace("{id}", belegId.ToString(), StringComparison.Ordinal)
         .Replace("{dateiId}", dateiId.ToString(), StringComparison.Ordinal);
 
-    private async Task<DubletteDto> DublettenAsync(Beleg beleg, DateOnly heute, CancellationToken ct)
+    private async Task<DubletteDto> DublettenAsync(Beleg beleg, DateOnly heute, LastschriftModus modus, CancellationToken ct)
     {
         VerweisDto? duplikatVon = null;
         if (beleg.DuplikatVonId is { } originalId)
@@ -379,7 +384,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
 
         return new DubletteDto(
             duplikatVon,
-            [.. duplikate.Select(z => Eintrag(z, heute))],
+            [.. duplikate.Select(z => Eintrag(z, heute, modus))],
             hashTreffer,
             await FachlicherTrefferAsync(beleg, ct));
     }
@@ -411,7 +416,10 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
 
     private DateOnly Heute() => DateOnly.FromDateTime(zeit.GetUtcNow().UtcDateTime);
 
-    private IQueryable<Beleg> Filtern(BelegFilterDto filter, DateOnly heute)
+    private async Task<LastschriftModus> ModusAsync(CancellationToken ct) =>
+        (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
+
+    private IQueryable<Beleg> Filtern(BelegFilterDto filter, DateOnly heute, LastschriftModus modus)
     {
         var abfrage = db.Belege.AsNoTracking().Grundmenge().MitAnsicht(filter.Ansicht, heute);
         abfrage = Suchen(abfrage, filter.Suche, filter.Suchfeld);
@@ -460,7 +468,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
                 : abfrage.Where(b => b.Brutto <= betragBis);
         }
 
-        abfrage = abfrage.MitZahlstatus(filter.Zahlstatus, heute);
+        abfrage = abfrage.MitZahlstatus(filter.Zahlstatus, modus, heute);
 
         if (filter.Quellen.Length > 0)
         {
@@ -557,10 +565,12 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
         SkontoBetrag = b.SkontoBetrag,
     };
 
-    private static BelegListeneintragDto Eintrag(ListenZeile z, DateOnly heute)
+    private static BelegListeneintragDto Eintrag(ListenZeile z, DateOnly heute, LastschriftModus modus)
     {
         var tags = z.Tags.ToArray();
-        var offen = z.DuplikatVonId is null && !tags.Any(t => t.IstZahlungsTag);
+        var zahlstatus = ZahlstatusRegel.Ermitteln(
+            tags.Any(t => t.IstZahlungsTag), tags.Any(t => t.IstLastschriftTag), z.Faelligkeitsdatum,
+            z.DuplikatVonId is not null, modus, heute);
         var k = z.Korrespondent;
         return new BelegListeneintragDto(
             z.Id,
@@ -576,7 +586,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             z.Kategorie,
             z.Rechnungsdatum,
             z.Faelligkeitsdatum,
-            offen && z.Faelligkeitsdatum < heute,
+            zahlstatus == Zahlstatus.Ueberfaellig,
             z.Netto,
             z.Brutto,
             z.Waehrung,
@@ -589,7 +599,8 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             z.DuplikatVonId is not null,
             z.Konfidenz,
             z.Leistungsdatum,
-            SkontoAnzeige.Erzeugen(z.SkontoProzent, z.SkontoBis, z.SkontoBetrag, heute));
+            SkontoAnzeige.Erzeugen(z.SkontoProzent, z.SkontoBis, z.SkontoBetrag, heute),
+            zahlstatus);
     }
 
     /// <summary>Trimmt und entfernt Steuerzeichen (Postgres verträgt kein NUL in Text).</summary>

@@ -3,9 +3,11 @@ using Biber.Invoice.Contracts.Dienste;
 using Biber.Invoice.Contracts.Dto;
 using Biber.Invoice.Contracts.Dto.Artikel;
 using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Contracts.Dto.Korrespondenten;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Module.Banken;
 using Biber.Invoice.Infrastructure.Module.Skonto;
 using Biber.Invoice.Infrastructure.Persistenz;
@@ -17,7 +19,7 @@ namespace Biber.Invoice.Infrastructure.Module.Korrespondenten;
 /// Korrespondenten mit Kosten und Kennzahlen, Anlegen, Bearbeiten und Zusammenführen.
 /// Summen sind immer brutto, nach Rechnungsdatum, ohne Dubletten und nur in EUR.
 /// </summary>
-public sealed class KorrespondentDienst(BiberDbContext db, TimeProvider zeit) : IKorrespondentDienst
+public sealed class KorrespondentDienst(BiberDbContext db, IEinstellungen einstellungen, TimeProvider zeit) : IKorrespondentDienst
 {
     public const string TypLieferanten = "Lieferanten";
     public const string TypKunden = "Kunden";
@@ -436,13 +438,16 @@ public sealed class KorrespondentDienst(BiberDbContext db, TimeProvider zeit) : 
             })
             .ToListAsync(ct);
 
+        var modus = (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
         var verweis = new VerweisDto(k.Id, k.Name);
         var logo = Logo(k);
         return
         [
             .. belege.Select(b =>
             {
-                var bezahlt = b.Tags.Any(t => t.IstZahlungsTag);
+                var zahlstatus = ZahlstatusRegel.Ermitteln(
+                    b.Tags.Any(t => t.IstZahlungsTag), b.Tags.Any(t => t.IstLastschriftTag), b.Faelligkeitsdatum,
+                    b.DuplikatVonId != null, modus, heute);
                 return new BelegListeneintragDto(
                     b.Id,
                     b.Rechnungsnummer,
@@ -452,7 +457,7 @@ public sealed class KorrespondentDienst(BiberDbContext db, TimeProvider zeit) : 
                     b.Kategorie,
                     b.Rechnungsdatum,
                     b.Faelligkeitsdatum,
-                    !bezahlt && b.Faelligkeitsdatum < heute,
+                    zahlstatus == Zahlstatus.Ueberfaellig,
                     b.Netto,
                     b.Brutto,
                     b.Waehrung,
@@ -465,7 +470,8 @@ public sealed class KorrespondentDienst(BiberDbContext db, TimeProvider zeit) : 
                     b.DuplikatVonId != null,
                     b.DiKonfidenz,
                     b.Leistungsdatum,
-                    SkontoAnzeige.Erzeugen(b.SkontoProzent, b.SkontoBis, b.SkontoBetrag, heute));
+                    SkontoAnzeige.Erzeugen(b.SkontoProzent, b.SkontoBis, b.SkontoBetrag, heute),
+                    zahlstatus);
             }),
         ];
     }
