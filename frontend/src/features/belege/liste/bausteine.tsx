@@ -89,7 +89,7 @@ export function faelligText(beleg: BelegListeneintrag): string {
 export function laufendesSkonto(beleg: BelegListeneintrag): (Skonto & { bis: string }) | null {
   const skonto = beleg.skonto
   if (!skonto?.bis || skonto.abgelaufen || beleg.ueberfaellig || beleg.istDublette) return null
-  if (beleg.tags.some((t) => t.istZahlungsTag)) return null
+  if (beleg.tags.some((t) => t.istZahlungsTag || t.istLastschriftTag)) return null
   return { ...skonto, bis: skonto.bis }
 }
 

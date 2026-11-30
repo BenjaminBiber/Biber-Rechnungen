@@ -70,6 +70,7 @@ export const dashboard: Dashboard = {
   },
   offen: { anzahl: 9, betrag: 2418.4, aenderungProzent: null, vergleichszeitraum: null, aeltesteTage: null },
   ueberfaellig: { anzahl: 2, betrag: 412.3, aenderungProzent: null, vergleichszeitraum: null, aeltesteTage: 26 },
+  wirdEingezogen: { anzahl: 0, betrag: 0, aenderungProzent: null, vergleichszeitraum: null, aeltesteTage: null },
   inbox: { anzahl: 12, betrag: null, aenderungProzent: null, vergleichszeitraum: null, aeltesteTage: null },
   zuPruefen: { anzahl: 5, betrag: null, aenderungProzent: null, vergleichszeitraum: null, aeltesteTage: null },
   kostenProMonat,

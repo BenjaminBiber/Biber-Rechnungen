@@ -606,7 +606,7 @@ function baueBeleg(zeile: Zeile): BelegDetail {
   const konfidenz = istERechnung ? null : zeile.schluessel === 'b2' ? 0.74 : 0.92
   const steuer = runden(zeile.brutto - zeile.netto)
   const belegTags = zeile.tags.map((t) => tagKurz(tags.find((tag) => tag.id === tagIds[t])!))
-  const bezahlt = belegTags.some((t) => t.istZahlungsTag)
+  const bezahlt = belegTags.some((t) => t.istZahlungsTag || t.istLastschriftTag)
   const jahr = Number(zeile.datum.slice(0, 4))
   return {
     id,
@@ -618,6 +618,7 @@ function baueBeleg(zeile: Zeile): BelegDetail {
     rechnungsdatum: zeile.datum,
     faelligkeitsdatum: zeile.faellig,
     ueberfaellig: !bezahlt && zeile.faellig < mockHeute,
+    zahlstatus: bezahlt ? 'Bezahlt' : zeile.faellig < mockHeute ? 'Ueberfaellig' : 'Offen',
     netto: zeile.netto,
     brutto: zeile.brutto,
     waehrung: 'EUR',

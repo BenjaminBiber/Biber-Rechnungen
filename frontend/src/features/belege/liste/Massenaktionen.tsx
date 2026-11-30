@@ -69,7 +69,7 @@ export function Massenaktionen() {
     gewaehlt.length === 0
       ? []
       : gewaehlt[0].tags.map((t) => t.id).filter((id) => gewaehlt.every((b) => b.tags.some((t) => t.id === id)))
-  const zahlungsTags = tags.filter((t) => t.istZahlungsTag)
+  const zahlungsTags = tags.filter((t) => t.istZahlungsTag || t.istLastschriftTag)
   const gesamt = liste?.gesamt ?? 0
 
   async function alleWaehlen() {

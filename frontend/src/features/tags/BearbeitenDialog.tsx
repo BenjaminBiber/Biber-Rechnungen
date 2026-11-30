@@ -25,7 +25,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { farben } from './gemeinsam'
 
-type Sonderform = 'keine' | 'inbox' | 'zahlung'
+type Sonderform = 'keine' | 'inbox' | 'zahlung' | 'lastschrift'
 
 type Werte = {
   name: string
@@ -55,7 +55,13 @@ function startwerte(ziel: Ziel): Werte {
     return {
       name: t?.name ?? '',
       farbe: t?.farbe ?? farben[0].ton,
-      sonderform: t?.istInbox ? 'inbox' : t?.istZahlungsTag ? 'zahlung' : 'keine',
+      sonderform: t?.istInbox
+        ? 'inbox'
+        : t?.istZahlungsTag
+          ? 'zahlung'
+          : t?.istLastschriftTag
+            ? 'lastschrift'
+            : 'keine',
       euerZeile: '',
       elternId: '',
       matching: t?.matching ?? keinMatching,
@@ -144,6 +150,7 @@ export function BearbeitenDialog({ onSchliessen, ...ziel }: Ziel & { onSchliesse
         farbe: werte.farbe,
         istInbox: werte.sonderform === 'inbox',
         istZahlungsTag: werte.sonderform === 'zahlung',
+        istLastschriftTag: werte.sonderform === 'lastschrift',
         matching: werte.matching,
       }
       if (ziel.tag) tagAendern.mutate({ id: ziel.tag.id, ...eingabe }, optionen)
@@ -239,6 +246,11 @@ export function BearbeitenDialog({ onSchliessen, ...ziel }: Ziel & { onSchliesse
                     ['keine', 'Keine', null],
                     ['inbox', 'Inbox-Tag', 'wird jedem neuen Beleg automatisch gesetzt'],
                     ['zahlung', 'Zahlungs-Tag', 'markiert als bezahlt – ohne Datum; offen = kein Zahlungs-Tag'],
+                    [
+                      'lastschrift',
+                      'Lastschrift-Tag',
+                      'Beleg wird per Lastschrift eingezogen; zählt je nach Einstellung als bezahlt',
+                    ],
                   ] as const
                 ).map(([wert, text, erklaerung]) => (
                   <label

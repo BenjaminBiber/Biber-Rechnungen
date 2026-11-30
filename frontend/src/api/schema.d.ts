@@ -1788,6 +1788,7 @@ export interface components {
             zeitzone: string;
             /** Format: uuid */
             inboxTagId: string;
+            lastschriftModus: components["schemas"]["LastschriftModus"];
         };
         AnmeldeErgebnisDto: {
             status: components["schemas"]["AnmeldeStatus"];
@@ -2038,6 +2039,7 @@ export interface components {
             teilbelege: string[];
             bezug: components["schemas"]["GutschriftBezugDto"];
             skonto?: components["schemas"]["SkontoDto"] | null;
+            zahlstatus?: components["schemas"]["Zahlstatus"] | null;
         };
         BelegFilterDto: {
             suche?: string | null;
@@ -2115,6 +2117,7 @@ export interface components {
             /** Format: date */
             leistungsdatum?: string | null;
             skonto?: components["schemas"]["SkontoDto"] | null;
+            zahlstatus?: components["schemas"]["Zahlstatus"] | null;
         };
         BelegLoeschenDto: {
             grund?: components["schemas"]["LoeschGrund"] | null;
@@ -2220,6 +2223,7 @@ export interface components {
             kostenJahr: components["schemas"]["DashboardKennzahlDto"];
             offen: components["schemas"]["DashboardKennzahlDto"];
             ueberfaellig: components["schemas"]["DashboardKennzahlDto"];
+            wirdEingezogen: components["schemas"]["DashboardKennzahlDto"];
             inbox: components["schemas"]["DashboardKennzahlDto"];
             zuPruefen: components["schemas"]["DashboardKennzahlDto"];
             kostenProMonat: components["schemas"]["MonatsKostenDto"][];
@@ -2620,6 +2624,8 @@ export interface components {
             /** Format: int32 */
             anzahlBelege: number;
         };
+        /** @enum {string} */
+        LastschriftModus: "SofortBezahlt" | "WirdEingezogen";
         LoeschErgebnisDto: {
             /** Format: int32 */
             geloescht: number;
@@ -3085,6 +3091,7 @@ export interface components {
             farbe: string;
             istInbox: boolean;
             istZahlungsTag: boolean;
+            istLastschriftTag: boolean;
             matching: components["schemas"]["MatchingDto"];
         };
         TagDto: {
@@ -3094,6 +3101,7 @@ export interface components {
             farbe: string;
             istInbox: boolean;
             istZahlungsTag: boolean;
+            istLastschriftTag: boolean;
             istSystem: boolean;
             matching: components["schemas"]["MatchingDto"];
             /** Format: int32 */
@@ -3106,6 +3114,7 @@ export interface components {
             farbe: string;
             istInbox: boolean;
             istZahlungsTag: boolean;
+            istLastschriftTag: boolean;
             istSystem: boolean;
         };
         TagZuordnenDto: {
@@ -3182,7 +3191,7 @@ export interface components {
             codes: string[];
         };
         /** @enum {string} */
-        Zahlstatus: "Offen" | "Bezahlt" | "Ueberfaellig";
+        Zahlstatus: "Offen" | "Bezahlt" | "Ueberfaellig" | "WirdEingezogen";
         ZuPruefenEintragDto: {
             /** Format: uuid */
             belegId: string;

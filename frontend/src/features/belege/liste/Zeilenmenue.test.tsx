@@ -89,7 +89,7 @@ describe('Zeilenmenü', { timeout: 20_000 }, () => {
   })
 
   it('ohne Zahlungs-Tags zeigt das Untermenü einen Hinweis statt einer leeren Liste', async () => {
-    db.tags = db.tags.filter((t) => !t.istZahlungsTag)
+    db.tags = db.tags.filter((t) => !t.istZahlungsTag && !t.istLastschriftTag)
     const { nutzer, router } = renderBelege()
     const { zeile } = await ersteZeile()
     await nutzer.click(within(zeile).getByRole('button', { name: /^Aktionen für/ }))

@@ -69,6 +69,21 @@ describe('Tags & Kategorien', { timeout: 20000 }, () => {
     ende()
   })
 
+  it('zeigt „Lastschrift-Tag“ in der Tabelle', async () => {
+    const { ende } = renderSeite()
+    await zeilen()
+    expect(within(zeile('Lastschrift')).getByText('Lastschrift-Tag')).toBeInTheDocument()
+    ende()
+  })
+
+  it('wählt im Dialog die Sonderform „Lastschrift-Tag“', async () => {
+    const { ende } = renderSeite(`/tags?bearbeiten=${tagIds.ls}`)
+    const dialog = await screen.findByRole('dialog', { name: 'Tag bearbeiten' })
+    expect(within(dialog).getByRole('radio', { name: /Lastschrift-Tag/ })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: /Zahlungs-Tag/ })).not.toBeChecked()
+    ende()
+  })
+
   it('zeigt sechs Kategorien mit EÜR-Zeile, „nicht gesetzt“ und Summen', async () => {
     const { ende } = renderSeite('/tags?reiter=kategorien')
     expect(await zeilen()).toHaveLength(6)
@@ -104,6 +119,7 @@ describe('Tags & Kategorien', { timeout: 20000 }, () => {
         farbe: 'lila',
         istInbox: false,
         istZahlungsTag: true,
+        istLastschriftTag: false,
         matching: { algorithmus: 'EinWort', muster: 'paypal', grossKlein: false },
       },
     })

@@ -241,6 +241,7 @@ export const zahlstatusText: Record<Zahlstatus, string> = {
   Offen: 'Offen',
   Bezahlt: 'Bezahlt',
   Ueberfaellig: 'Überfällig',
+  WirdEingezogen: 'Wird eingezogen',
 }
 
 export const quelleText: Record<ImportQuelle, string> = {

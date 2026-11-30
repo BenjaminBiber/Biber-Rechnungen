@@ -120,7 +120,7 @@ describe('Massenaktionen', { timeout: 20_000 }, () => {
   })
 
   it('setzt bei genau einem Zahlungs-Tag sofort', async () => {
-    db.tags = db.tags.filter((t) => !t.istZahlungsTag || t.id === tagIds.bez)
+    db.tags = db.tags.filter((t) => (!t.istZahlungsTag && !t.istLastschriftTag) || t.id === tagIds.bez)
     const { nutzer, aktionen } = renderBelege()
     const l = await waehle(nutzer, 1)
     await nutzer.click(within(l).getByRole('button', { name: 'Als bezahlt markieren' }))

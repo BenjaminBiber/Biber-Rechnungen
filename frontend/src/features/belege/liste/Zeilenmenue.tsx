@@ -90,7 +90,7 @@ export function Zeilenmenue({ beleg }: { beleg: BelegListeneintrag }) {
    * Fokus sonst nach dem Schließen an den ⋮-Knopf zurück, und das gerade geöffnete Popover schließt sich wieder.
    */
   const folgeAuswahl = useRef<HTMLButtonElement | null>(null)
-  const zahlungsTags = tags.filter((t) => t.istZahlungsTag)
+  const zahlungsTags = tags.filter((t) => t.istZahlungsTag || t.istLastschriftTag)
   const tagIds = beleg.tags.map((t) => t.id)
   const pfad = { to: '/belege/$belegId', params: { belegId: beleg.id } } as const
 

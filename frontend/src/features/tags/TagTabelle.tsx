@@ -9,6 +9,7 @@ function sonderform(tag: Tag): string {
   if (tag.istSystem) return 'System'
   if (tag.istInbox) return 'Inbox-Tag'
   if (tag.istZahlungsTag) return 'Zahlungs-Tag'
+  if (tag.istLastschriftTag) return 'Lastschrift-Tag'
   return '—'
 }
 

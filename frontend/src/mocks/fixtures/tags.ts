@@ -14,6 +14,7 @@ export const tags: Tag[] = [
     farbe: 'blau',
     istInbox: true,
     istZahlungsTag: false,
+    istLastschriftTag: false,
     istSystem: false,
     matching: keins,
     anzahlBelege: 12,
@@ -24,6 +25,7 @@ export const tags: Tag[] = [
     farbe: 'orange',
     istInbox: false,
     istZahlungsTag: false,
+    istLastschriftTag: false,
     istSystem: true,
     matching: keins,
     anzahlBelege: 5,
@@ -34,6 +36,7 @@ export const tags: Tag[] = [
     farbe: 'gruen',
     istInbox: false,
     istZahlungsTag: true,
+    istLastschriftTag: false,
     istSystem: false,
     matching: keins,
     anzahlBelege: 214,
@@ -44,6 +47,7 @@ export const tags: Tag[] = [
     farbe: 'petrol',
     istInbox: false,
     istZahlungsTag: true,
+    istLastschriftTag: false,
     istSystem: false,
     matching: { algorithmus: 'EinWort', muster: 'paypal', grossKlein: false },
     anzahlBelege: 37,
@@ -53,7 +57,8 @@ export const tags: Tag[] = [
     name: 'Lastschrift',
     farbe: 'lila',
     istInbox: false,
-    istZahlungsTag: true,
+    istZahlungsTag: false,
+    istLastschriftTag: true,
     istSystem: false,
     matching: { algorithmus: 'Regex', muster: 'lastschrift|sepa-mandat|wird .* abgebucht', grossKlein: false },
     anzahlBelege: 58,
@@ -64,6 +69,7 @@ export const tags: Tag[] = [
     farbe: 'grau',
     istInbox: false,
     istZahlungsTag: false,
+    istLastschriftTag: false,
     istSystem: false,
     matching: keins,
     anzahlBelege: 6,
@@ -74,6 +80,7 @@ export const tags: Tag[] = [
     farbe: 'rot',
     istInbox: false,
     istZahlungsTag: false,
+    istLastschriftTag: false,
     istSystem: false,
     matching: { algorithmus: 'AlleWoerter', muster: 'hotel übernachtung', grossKlein: false },
     anzahlBelege: 14,
@@ -81,8 +88,8 @@ export const tags: Tag[] = [
 ]
 
 export function tagKurz(tag: Tag): TagKurz {
-  const { id, name, farbe, istInbox, istZahlungsTag, istSystem } = tag
-  return { id, name, farbe, istInbox, istZahlungsTag, istSystem }
+  const { id, name, farbe, istInbox, istZahlungsTag, istLastschriftTag, istSystem } = tag
+  return { id, name, farbe, istInbox, istZahlungsTag, istLastschriftTag, istSystem }
 }
 
 /** Kategorien aus `TagsKategorien.dc.html` (Reiter „Kategorien (6)“), Summen 2026 wie im Design. */
