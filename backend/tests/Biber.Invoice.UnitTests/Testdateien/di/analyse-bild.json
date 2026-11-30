@@ -1,0 +1,24 @@
+{
+  "apiVersion": "2024-11-30",
+  "modelId": "prebuilt-invoice",
+  "stringIndexType": "textElements",
+  "content": "RE-9",
+  "pages": [
+    {
+      "pageNumber": 1, "angle": -1.5, "width": 1000, "height": 2000, "unit": "pixel", "spans": [],
+      "lines": [ { "content": "RE-9", "polygon": [100, 200, 1010, 200, 1010, 260, 100, 260], "spans": [] } ]
+    }
+  ],
+  "tables": [],
+  "documents": [
+    {
+      "docType": "invoice", "confidence": 1, "spans": [],
+      "fields": {
+        "InvoiceId": {
+          "type": "string", "valueString": "RE-9", "content": "RE-9", "confidence": 0.9, "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [100, 200, 300, 200, 300, 260, 100, 260] } ]
+        }
+      }
+    }
+  ]
+}

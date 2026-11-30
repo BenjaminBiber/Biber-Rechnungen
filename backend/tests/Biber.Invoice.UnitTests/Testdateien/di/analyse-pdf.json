@@ -1,0 +1,85 @@
+{
+  "apiVersion": "2024-11-30",
+  "modelId": "prebuilt-invoice",
+  "stringIndexType": "textElements",
+  "content": "Rechnung RE-2026-0815\nGesamt 166,60 €",
+  "pages": [
+    {
+      "pageNumber": 1, "angle": 0, "width": 8.5, "height": 11, "unit": "inch", "spans": [],
+      "lines": [
+        { "content": "Rechnung RE-2026-0815", "polygon": [0.85, 1.1, 3.4, 1.1, 3.4, 1.32, 0.85, 1.32], "spans": [] }
+      ]
+    },
+    {
+      "pageNumber": 2, "angle": 0, "width": 8.5, "height": 11, "unit": "inch", "spans": [],
+      "lines": [
+        { "content": "Gesamt 166,60 €", "polygon": [5.95, 8.8, 7.65, 8.8, 7.65, 9.02, 5.95, 9.02], "spans": [] }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "rowCount": 2, "columnCount": 3, "spans": [],
+      "boundingRegions": [ { "pageNumber": 1, "polygon": [0.85, 4.4, 7.65, 4.4, 7.65, 5.5, 0.85, 5.5] } ],
+      "cells": [
+        { "kind": "columnHeader", "rowIndex": 0, "columnIndex": 0, "content": "Bezeichnung", "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [0.85, 4.4, 4.4, 4.4, 4.4, 4.95, 0.85, 4.95] } ] },
+        { "kind": "columnHeader", "rowIndex": 0, "columnIndex": 1, "columnSpan": 2, "content": "Betrag", "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [4.4, 4.4, 7.65, 4.4, 7.65, 4.95, 4.4, 4.95] } ] },
+        { "rowIndex": 1, "columnIndex": 0, "content": "Toner", "spans": [] },
+        { "rowIndex": 1, "columnIndex": 1, "content": "45,00", "spans": [] },
+        { "rowIndex": 1, "columnIndex": 2, "content": "90,00", "spans": [] }
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "docType": "invoice", "confidence": 1, "spans": [],
+      "fields": {
+        "PurchaseOrder": { "type": "string", "valueString": "PO-77", "content": "PO-77", "confidence": 0.41, "spans": [] },
+        "CustomerId": {
+          "type": "string", "valueString": "K-10442", "content": "K-10442", "confidence": 0.88, "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [5.1, 1.5, 6.8, 1.5, 6.8, 1.72, 5.1, 1.72] } ]
+        },
+        "VendorAddress": {
+          "type": "address", "content": "Hauptstraße 12\n10115 Berlin", "confidence": 0.9, "spans": [],
+          "valueAddress": {
+            "houseNumber": "12", "road": "Hauptstraße", "postalCode": "10115", "city": "Berlin",
+            "countryRegion": "DEU", "streetAddress": "Hauptstraße 12"
+          },
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [0.85, 1.5, 3.4, 1.5, 3.4, 1.94, 0.85, 1.94] } ]
+        },
+        "Items": {
+          "type": "array",
+          "valueArray": [
+            {
+              "type": "object", "content": "Toner 2 90,00", "confidence": 0.93, "spans": [],
+              "boundingRegions": [ { "pageNumber": 1, "polygon": [0.85, 4.95, 7.65, 4.95, 7.65, 5.5, 0.85, 5.5] } ],
+              "valueObject": {
+                "Description": { "type": "string", "valueString": "Toner", "content": "Toner", "confidence": 0.95, "spans": [] },
+                "Quantity": { "type": "number", "valueNumber": 2, "content": "2", "confidence": 0.94, "spans": [] },
+                "Amount": {
+                  "type": "currency", "content": "90,00", "confidence": 0.93, "spans": [],
+                  "valueCurrency": { "amount": 90, "currencyCode": "EUR" }
+                }
+              }
+            }
+          ]
+        },
+        "InvoiceTotal": {
+          "type": "currency", "content": "166,60 €", "confidence": 0.97, "spans": [],
+          "valueCurrency": { "amount": 166.6, "currencySymbol": "€", "currencyCode": "EUR" },
+          "boundingRegions": [ { "pageNumber": 2, "polygon": [6.8, 8.8, 7.65, 8.8, 7.65, 9.02, 6.8, 9.02] } ]
+        },
+        "InvoiceDate": {
+          "type": "date", "valueDate": "2026-11-19", "content": "19.11.2026", "confidence": 0.62, "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [5.1, 1.32, 6.8, 1.32, 6.8, 1.5, 5.1, 1.5] } ]
+        },
+        "InvoiceId": {
+          "type": "string", "valueString": "RE-2026-0815", "content": "RE-2026-0815", "confidence": 0.98, "spans": [],
+          "boundingRegions": [ { "pageNumber": 1, "polygon": [5.1, 1.1, 6.8, 1.1, 6.8, 1.32, 5.1, 1.32] } ]
+        }
+      }
+    }
+  ]
+}
