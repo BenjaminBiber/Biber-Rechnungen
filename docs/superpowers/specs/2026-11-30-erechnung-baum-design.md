@@ -1,6 +1,6 @@
 # Inhalt der E-Rechnung als Baum
 
-Stand: 2026-11-30 · Status: abgestimmt, Umsetzung offen · Plan: `docs/superpowers/plans/2026-11-30-erechnung-baum.md`
+Stand: 2026-11-30 · Status: umgesetzt · Plan: `docs/superpowers/plans/2026-11-30-erechnung-baum.md`
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # Verfahrensdokumentation: Digitale Belegverwaltung „Biber-Rechnungen“
 
-Version: 1.1
+Version: 1.2
 Stand: 2026-11-30
 
 > Gliederung angelehnt an die Muster-Verfahrensdokumentation zur Belegablage (AWV/BStBK) und die GoBD (Rz. 151 ff.).
@@ -11,6 +11,7 @@ Stand: 2026-11-30
 | 0.1 | 2026-11-23 | Erstentwurf | [ERGÄNZEN: Name] |
 | 1.0 | 2026-11-24 | Technische Abschnitte an die Umsetzung angeglichen | [ERGÄNZEN: Name] |
 | 1.1 | 2026-11-30 | Auslesen: Antwort von Document Intelligence als abgeleitete Datei | [ERGÄNZEN: Name] |
+| 1.2 | 2026-11-30 | E-Rechnungen: Einsicht in den vollständigen XML-Inhalt | [ERGÄNZEN: Name] |
 
 ---
 
@@ -55,6 +56,8 @@ Erfasst wird möglichst zeitnah, spätestens **[ERGÄNZEN: Frist, z. B. innerhal
 ### 2.2 Elektronische Rechnungen (E-Rechnung)
 
 Bei XRechnung (XML) und ZUGFeRD/Factur-X (PDF mit eingebettetem XML) ist **der strukturierte XML-Datensatz das steuerlich maßgebliche Original**. Er wird unverändert archiviert. Die Bildansicht (Visualisierung) wird für die Anzeige erzeugt und ist kein Original.
+
+Bei E-Rechnungen zeigt die Ansicht „Erkannte Felder“ den Inhalt der gespeicherten XML (eingebettete XML, sonst das XML-Original) vollständig als Baum: jedes Element und jedes Attribut mit Pfad und Wert, eingebettete Anhänge nur mit Größe und Dateiname. Wo EN 16931 einen Begriff festlegt, steht dessen Nummer und deutsche Bezeichnung aus der KoSIT-Visualisierung daneben (z. B. BT-1 Rechnungsnummer); Elemente, aus denen ein Feld des Belegs übernommen wird, sind gekennzeichnet. Die Ansicht wird bei jedem Aufruf aus der gespeicherten Datei berechnet, speichert nichts und ändert nichts am Beleg. Ist der Prüfdienst nicht erreichbar, erscheint der Inhalt ohne Bezeichnungen.
 
 ### 2.3 Erfassung und Prüfung
 
