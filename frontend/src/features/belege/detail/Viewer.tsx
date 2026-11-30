@@ -3,10 +3,12 @@ import { belegDateiUrl, belegVisualisierungUrl } from '@/api/belege'
 import type { BelegDetail, ExtraktionsQuelle } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { Seitenpanel } from '@/components/shell/Seitenpanel'
+import { Button } from '@/components/ui/button'
 import { formatDatum, formatDatumZeit, formatEuro, formatZahl } from '@/lib/format'
 import { blattBreite, knopf, useAnzeigebereich, zoomBegrenzen } from './anzeigebereich'
 import { Seitenwahl, ZoomUndDrehen } from './BlattSteuerung'
 import { AnalyseFehlt } from './diAnalyse/AnalyseFehlt'
+import { DiAnalyseDialog } from './diAnalyse/DiAnalyseDialog'
 import { diAnalyseDatei, istPdf, istXml, original } from './gemeinsam'
 import { PdfSeite } from './PdfSeite'
 
@@ -145,6 +147,7 @@ export function Viewer({
   const [seiten, setSeiten] = useState(Math.max(1, beleg.seitenanzahl))
   const [zoom, setZoom] = useState(100)
   const [drehung, setDrehung] = useState(0)
+  const [grossansicht, setGrossansicht] = useState(false)
   const { ref, breite } = useAnzeigebereich((faktor) => setZoom((z) => zoomBegrenzen(z * faktor)))
 
   const seitenBreite = blattBreite(breite, zoom)
@@ -152,6 +155,8 @@ export function Viewer({
   const dateiname = datei?.pfad.split(/[/\\]/).pop()
   // DI-Beleg, dessen Antwort nicht gespeichert ist (ausgelesen, bevor es die Ablage gab).
   const analyseFehlt = beleg.extraktion.quelle === 'DocumentIntelligence' && !diAnalyseDatei(beleg)
+  // Mit gespeicherter Analyse lassen sich die Kacheln über PDF oder Bild legen.
+  const kachelnMoeglich = !!diAnalyseDatei(beleg) && (pdf || bild)
 
   return (
     <Seitenpanel
@@ -165,6 +170,16 @@ export function Viewer({
         <div className="flex flex-none items-center text-[13px]">
           {blaetterbar && (
             <ZoomUndDrehen zoom={zoom} onZoom={setZoom} onDrehen={() => setDrehung((d) => (d + 90) % 360)} />
+          )}
+          {kachelnMoeglich && (
+            <button
+              type="button"
+              className={knopf}
+              aria-label="Erkannte Felder auf dem Beleg"
+              onClick={() => setGrossansicht(true)}
+            >
+              <Icon name="document_scanner" />
+            </button>
           )}
           {/* Herunterladen steht im Menü „Weitere Aktionen“ des Kopfs. */}
           {datei && (
@@ -198,6 +213,12 @@ export function Viewer({
         {modus === 'felder' ? (
           <>
             {analyseFehlt && <AnalyseFehlt belegId={beleg.id} />}
+            {kachelnMoeglich && (
+              <Button size="klein" className="self-start" onClick={() => setGrossansicht(true)}>
+                <Icon name="document_scanner" />
+                Auf dem Beleg anzeigen
+              </Button>
+            )}
             <ErkannteFelder beleg={beleg} />
           </>
         ) : (
@@ -243,6 +264,7 @@ export function Viewer({
         )}
         <Fusszeile beleg={beleg} />
       </section>
+      {grossansicht && <DiAnalyseDialog beleg={beleg} onSchliessen={() => setGrossansicht(false)} />}
     </Seitenpanel>
   )
 }

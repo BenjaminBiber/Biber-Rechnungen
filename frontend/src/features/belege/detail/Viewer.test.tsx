@@ -103,6 +103,30 @@ describe('Viewer', () => {
     expect(within(viewer()).queryByRole('note', { name: 'Analyse fehlt' })).not.toBeInTheDocument()
   })
 
+  it('öffnet die Großansicht aus den Panel-Aktionen und aus „Erkannte Felder“', async () => {
+    const { nutzer } = renderBelegDetail()
+    await kopfGeladen()
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder auf dem Beleg' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Erkannte Felder auf dem Beleg' })
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder' }))
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Auf dem Beleg anzeigen' }))
+    expect(await screen.findByRole('dialog', { name: 'Erkannte Felder auf dem Beleg' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ZUGFeRD-Beleg', belegIds.b3, 'Autohaus Brenner GmbH'],
+    ['DI-Beleg ohne gespeicherte Analyse', belegIds.b6, 'Druckerei Weller'],
+  ])('bietet beim %s keine Großansicht an', async (_, id, name) => {
+    const { nutzer } = renderBelegDetail(`/belege/${id}`)
+    await kopfGeladen(name)
+    expect(within(viewer()).queryByRole('button', { name: 'Erkannte Felder auf dem Beleg' })).not.toBeInTheDocument()
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Erkannte Felder' }))
+    expect(within(viewer()).queryByRole('button', { name: 'Auf dem Beleg anzeigen' })).not.toBeInTheDocument()
+  })
+
   it('zoomt mit Umschalt + Mausrad über der Seite, ohne Taste scrollt das Rad normal', async () => {
     renderBelegDetail()
     await kopfGeladen()
