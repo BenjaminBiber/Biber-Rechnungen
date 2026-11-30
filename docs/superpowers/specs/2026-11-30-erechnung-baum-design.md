@@ -51,8 +51,11 @@ Neue Route in `docker/kosit` neben `/validate` und `/visualize`.
   sie über `Visualisierung` auf.
 - `README.md` und `test.sh` bekommen die Route. Das Image muss neu gebaut werden.
 
-Die Modellelemente für Gruppen (`xr:SELLER` usw.) tragen kein `xr:src`. Gruppen beschriftet deshalb das Backend
-(Abschnitt 2.4).
+Auch die Modellelemente für Gruppen (`xr:SELLER` usw.) tragen `xr:id` (BG-n) und `xr:src` mit dem exakten Pfad samt
+Index (`…/ram:IncludedSupplyChainTradeLineItem[1]`); geprüft am laufenden Sidecar. Die Route gibt sie mit aus.
+`de.xml` hat für Gruppen keine Einträge, ihre Bezeichnung ist dann leer und kommt aus dem Backend (Abschnitt 2.4).
+In UBL hängt KoSIT einige Begriffe an die Wurzel (`src="/ubl:Invoice"` für BG-2, BG-16, BT-23, BT-24); das Backend
+verwirft Begriffe, deren Pfad der Wurzelpfad ist.
 
 ## 2. Backend
 
@@ -72,6 +75,7 @@ Die Modellelemente für Gruppen (`xr:SELLER` usw.) tragen kein `xr:src`. Gruppen
 ```csharp
 public sealed record ERechnungInhaltDto(
     ERechnungSyntax Syntax,
+    string? Profil,                     // CII: ExchangedDocumentContext/…/ram:ID, UBL: cbc:CustomizationID
     string Datei,                       // Dateiname der gelesenen XML
     DateiRolle Rolle,                   // EingebettetesXml oder Original
     ERechnungBeschriftung Beschriftung,
@@ -116,45 +120,23 @@ Neue Enums in `Domain/Enums` (und in `EnumTests`):
 
 ### 2.4 Bezeichnungen, Gruppen und „verwendet für“
 
-- **BT aus dem Sidecar:** Jeder Begriff mit `src` = Pfad eines Knotens oder Attributs hängt dort an. Mehrere Begriffe
-  je Pfad sind möglich.
-- **Gruppen (BG), feste Tabelle `ERechnungGruppen`:** Schlüssel ist der Elementname (Namespace + lokaler Name) und die
-  BG der nächsten beschrifteten Vorfahrengruppe (oder keine). So bekommt eine Anschrift im Verkäufer BG-5, im Käufer
-  BG-8. Ein Nachlass oder Zuschlag zählt nach dem Kindelement `ChargeIndicator` (CII `udt:Indicator`, UBL
-  `cbc:ChargeIndicator`): Dokumentebene BG-20/21, in einer Position BG-27/28, im Preis (BG-29) keine Gruppe.
-
-  | BG | Bezeichnung | CII | UBL |
-  | --- | --- | --- | --- |
-  | 1 | Bemerkung zur Rechnung | `IncludedNote` (keine Gruppe) | – |
-  | 2 | Prozesssteuerung | `ExchangedDocumentContext` | – |
-  | 3 | Vorausgegangene Rechnung | `InvoiceReferencedDocument` (keine Gruppe) | `BillingReference` |
-  | 4 | Verkäufer | `SellerTradeParty` | `AccountingSupplierParty` |
-  | 5 / 8 / 12 | Postanschrift des Verkäufers / Käufers / Steuervertreters | `PostalTradeAddress` in BG-4 / BG-7 / BG-11 | `PostalAddress` in BG-4 / BG-7 / BG-11 |
-  | 6 / 9 | Kontakt des Verkäufers / Käufers | `DefinedTradeContact` in BG-4 / BG-7 | `Contact` in BG-4 / BG-7 |
-  | 7 | Käufer | `BuyerTradeParty` | `AccountingCustomerParty` |
-  | 10 | Zahlungsempfänger | `PayeeTradeParty` | `PayeeParty` |
-  | 11 | Steuervertreter des Verkäufers | `SellerTaxRepresentativeTradeParty` | `TaxRepresentativeParty` |
-  | 13 | Lieferinformationen | `ApplicableHeaderTradeDelivery` | `Delivery` |
-  | 14 / 26 | Rechnungszeitraum / Abrechnungszeitraum der Position | `BillingSpecifiedPeriod` (keine Gruppe / in BG-25) | `InvoicePeriod` (keine Gruppe / in BG-25) |
-  | 15 | Lieferanschrift | `PostalTradeAddress` in BG-13 | `Address` in BG-13 |
-  | 16 | Zahlungsanweisungen | `SpecifiedTradeSettlementPaymentMeans` | `PaymentMeans` |
-  | 17 | Überweisung | `PayeePartyCreditorFinancialAccount` in BG-16 | `PayeeFinancialAccount` in BG-16 |
-  | 18 | Zahlungskarte | `ApplicableTradeSettlementFinancialCard` in BG-16 | `CardAccount` in BG-16 |
-  | 19 | Lastschrift | `PayerPartyDebtorFinancialAccount` in BG-16 | `PaymentMandate` in BG-16 |
-  | 20 / 21 | Nachlass / Zuschlag auf Dokumentenebene | `SpecifiedTradeAllowanceCharge` (keine Gruppe) | `AllowanceCharge` (keine Gruppe) |
-  | 22 | Gesamtbeträge | `SpecifiedTradeSettlementHeaderMonetarySummation` | `LegalMonetaryTotal` |
-  | 23 | Umsatzsteueraufschlüsselung | `ApplicableTradeTax` (keine Gruppe) | `TaxSubtotal` (keine Gruppe) |
-  | 24 | Rechnungsbegründende Unterlagen | `AdditionalReferencedDocument` (keine Gruppe) | `AdditionalDocumentReference` (keine Gruppe) |
-  | 25 | Rechnungsposition | `IncludedSupplyChainTradeLineItem` | `InvoiceLine`, `CreditNoteLine` |
-  | 27 / 28 | Nachlass / Zuschlag auf Positionsebene | `SpecifiedTradeAllowanceCharge` in BG-25 | `AllowanceCharge` in BG-25 |
-  | 29 | Preiseinzelheiten | `SpecifiedLineTradeAgreement` in BG-25 | `Price` in BG-25 |
-  | 30 | Umsatzsteuer der Position | `ApplicableTradeTax` in BG-25 | `ClassifiedTaxCategory` in BG-31 |
-  | 31 | Artikelinformationen | `SpecifiedTradeProduct` in BG-25 | `Item` in BG-25 |
-  | 32 | Artikeleigenschaften | `ApplicableProductCharacteristic` in BG-31 | `AdditionalItemProperty` in BG-31 |
-
-  Namespaces: CII `ram` = `urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100`,
-  `rsm` für `ExchangedDocumentContext`; UBL `cac` = `urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2`.
-  „keine Gruppe“: Es gibt keinen beschrifteten Vorfahren.
+- **Begriffe aus dem Sidecar (BT und BG):** Jeder Begriff mit `src` = Pfad eines Knotens oder Attributs hängt dort
+  an, in der Reihenfolge des Sidecars. Mehrere Begriffe je Pfad sind möglich, doppelte (gleiche Id) zählen einmal.
+  Begriffe mit dem Wurzelpfad werden verworfen (siehe Abschnitt 1).
+- **Bezeichnungen der Gruppen, feste Tabelle `ERechnungGruppen`:** Ist die Bezeichnung eines BG leer, kommt sie aus
+  der Tabelle: BG-1 Bemerkung zur Rechnung, BG-2 Prozesssteuerung, BG-3 Vorausgegangene Rechnung, BG-4 Verkäufer,
+  BG-5 Postanschrift des Verkäufers, BG-6 Kontakt des Verkäufers, BG-7 Käufer, BG-8 Postanschrift des Käufers, BG-9
+  Kontakt des Käufers, BG-10 Zahlungsempfänger, BG-11 Steuervertreter des Verkäufers, BG-12 Postanschrift des
+  Steuervertreters, BG-13 Lieferinformationen, BG-14 Rechnungszeitraum, BG-15 Lieferanschrift, BG-16
+  Zahlungsanweisungen, BG-17 Überweisung, BG-18 Zahlungskarte, BG-19 Lastschrift, BG-20 Nachlass auf
+  Dokumentenebene, BG-21 Zuschlag auf Dokumentenebene, BG-22 Gesamtbeträge, BG-23 Umsatzsteueraufschlüsselung, BG-24
+  Rechnungsbegründende Unterlagen, BG-25 Rechnungsposition, BG-26 Abrechnungszeitraum der Position, BG-27 Nachlass
+  auf Positionsebene, BG-28 Zuschlag auf Positionsebene, BG-29 Preiseinzelheiten, BG-30 Umsatzsteuer der Position,
+  BG-31 Artikelinformationen, BG-32 Artikeleigenschaften. Ohne Sidecar gibt es keine Begriffe, also auch keine
+  Gruppen.
+- **Profil:** CII der Wert von `/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID`,
+  UBL der Wert des Kindelements `CustomizationID` der Wurzel; sonst `null`. Das Backend liest es selbst, unabhängig
+  vom Sidecar.
 
 - **„verwendet für“, feste Tabelle `ERechnungVerwendung`:** nach dem ersten Begriff eines Knotens, der in der
   Tabelle steht, passend zu `ERechnungParser.Abbilden`. Nur Elemente, keine Attribute. Bezeichnungen wie bei den
@@ -187,7 +169,7 @@ Neue Enums in `Domain/Enums` (und in `EnumTests`):
   | BG-20, BG-21 | Ab-/Zuschläge |
 
   Dazu ohne BT das EXTENDED-Element `ram:ApplicableTradePaymentDiscountTerms` → „Skonto“, weil der Parser daraus das
-  strukturierte Skonto liest.
+  strukturierte Skonto liest. Das gilt auch ohne Sidecar; alles andere braucht die Begriffe.
 
 ### 2.5 Leser und Projektion
 
@@ -214,11 +196,11 @@ Aufruf die Bezeichnungen nach, wenn der Prüfdienst wieder läuft. `schema.d.ts`
 
 ### 3.3 `ERechnungBaum` (`src/features/belege/detail/erechnung/`)
 
-- **Kopf:** Syntax („CII“, „UBL Rechnung“, „UBL Gutschrift“), Profil (Wert des Knotens mit BT-24, gekürzt, voller
-  Text im `title`), Anzahl Elemente, Quelle („eingebettete XML factur-x.xml“ bzw. „Original rechnung.xml“).
+- **Kopf:** Syntax („CII“, „UBL Rechnung“, „UBL Gutschrift“, „Unbekannt“), Profil (`profil` aus dem DTO, gekürzt,
+  voller Text im `title`), Anzahl Elemente, Quelle („eingebettete XML factur-x.xml“ bzw. „Original rechnung.xml“).
 - **Hinweis** bei `beschriftung !== 'Vollstaendig'` (`role="status"`):
-  - `PruefdienstNichtErreichbar`: „Der Prüfdienst ist nicht erreichbar. Der Inhalt erscheint ohne die deutschen
-    Bezeichnungen der Einzelfelder.“
+  - `PruefdienstNichtErreichbar`: „Der Prüfdienst ist nicht erreichbar. Der Inhalt erscheint ohne Bezeichnungen und
+    ohne Zuordnung zu den Feldern des Belegs.“
   - `NichtUnterstuetzt`: „Für dieses Format liefert der Prüfdienst keine Bezeichnungen (z. B. ZUGFeRD 1). Der Inhalt
     erscheint ohne Bezeichnungen.“
 - **Leiste:** Filterfeld (Bezeichnung, BT/BG, Elementname, Wert, Attributwerte; ohne Groß-/Kleinschreibung). Treffer
@@ -249,9 +231,9 @@ Positionen) im CII-Aufbau, mit Begriffen, Gruppen und `verwendetFuer`. Für ande
 - **Backend, Unit:**
   - `ERechnungBaum`: Pfade mit und ohne Index, Default-Namespace (UBL), Attributpfade, Anhang statt Base64, DOCTYPE
     abgelehnt, Kommentare und xmlns weggelassen, Syntaxerkennung.
-  - `ERechnungGruppen`: Verkäufer/Käufer mit Anschrift, Nachlass/Zuschlag nach Ebene und ChargeIndicator, Preis ohne
-    Gruppe; CII und UBL.
-  - `ERechnungInhaltProjektion` mit den Test-XMLs aus `Testdateien/erechnung`: Begriffe hängen am richtigen Knoten;
+  - `ERechnungGruppen`: alle 32 BG haben eine Bezeichnung, unbekannte Ids keine.
+  - `ERechnungInhaltProjektion` mit den Test-XMLs aus `Testdateien/erechnung`: Begriffe hängen am richtigen Knoten
+    bzw. Attribut, Wurzelbegriffe verworfen, BG ohne Bezeichnung aus der Tabelle, Profil für CII und UBL;
     die Knoten mit „Rechnungsnummer“, „Rechnungsdatum“ und „Brutto“ tragen genau die Werte, die `ERechnungParser`
     liest.
   - `KositClient.BegriffeAsync`: Antwort lesen, `422` → `null`.
