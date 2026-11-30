@@ -5916,6 +5916,49 @@
       }
     },
     "schemas": {
+      "AbZuschlagDto": {
+        "type": "object",
+        "properties": {
+          "istZuschlag": {
+            "type": "boolean"
+          },
+          "betrag": {
+            "type": "number",
+            "format": "decimal"
+          },
+          "prozent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "basis": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "grund": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steuersatz": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          }
+        },
+        "required": [
+          "istZuschlag",
+          "betrag"
+        ]
+      },
       "AktionErgebnisDto": {
         "type": "object",
         "properties": {
@@ -6847,6 +6890,12 @@
               "$ref": "#/components/schemas/PositionDto"
             }
           },
+          "abZuschlaege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AbZuschlagDto"
+            }
+          },
           "befunde": {
             "type": "array",
             "items": {
@@ -6929,6 +6978,7 @@
           "kategorieManuell",
           "steuerzeilen",
           "positionen",
+          "abZuschlaege",
           "befunde",
           "dateien",
           "extraktion",

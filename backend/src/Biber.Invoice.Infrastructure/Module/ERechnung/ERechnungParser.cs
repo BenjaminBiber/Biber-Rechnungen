@@ -169,6 +169,7 @@ public sealed class ERechnungParser : IERechnungParser
             Brutto = r.GrandTotalAmount,
             Steuerzeilen = steuerzeilen,
             Positionen = positionen,
+            AbZuschlaege = AbZuschlaege(r),
             Aussteller = aussteller,
             Empfaenger = empfaenger,
             Volltext = string.Join('\n', volltext),
@@ -236,6 +237,21 @@ public sealed class ERechnungParser : IERechnungParser
             ? angabe
             : null;
     }
+
+    /// <summary>
+    /// Ab- und Zuschläge auf Belegebene (BG-20, BG-21), in der Reihenfolge der Datei. Solche ohne Betrag fallen weg;
+    /// die Bibliothek liest CII (<c>SpecifiedTradeAllowanceCharge</c>) und UBL (<c>AllowanceCharge</c>) gleich ein.
+    /// </summary>
+    private static List<AbZuschlag> AbZuschlaege(InvoiceDescriptor r) =>
+        [.. r.TradeAllowanceCharges
+            .Where(a => a.ActualAmount != 0m)
+            .Select(a => new AbZuschlag(
+                IstZuschlag: a.ChargeIndicator,
+                Betrag: Math.Abs(a.ActualAmount),
+                Prozent: a.ChargePercentage,
+                Basis: a.BasisAmount,
+                Grund: Leer(a.Reason),
+                Steuersatz: a.Tax?.Percent))];
 
     private static IEnumerable<string?> ParteiTexte(ExtrahiertePartei? p) =>
         p is null ? [] : [p.Name, p.Strasse, p.Plz, p.Ort, p.UstIdNr, p.Steuernummer, p.Email];

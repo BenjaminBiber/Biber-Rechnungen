@@ -510,6 +510,7 @@ public sealed class BelegLeseTests(ApiFabrik fabrik) : IAsyncLifetime
                 new Position { Id = Guid.NewGuid(), Nr = 2, Text = "Papier", Gesamt = 100m },
                 new Position { Id = Guid.NewGuid(), Nr = 1, Text = "Toner schwarz", Menge = 2, Einheit = "Stück", Einzelpreis = 50m, Gesamt = 100m, Steuersatz = 19m, ArtikelId = artikel.Id },
             ];
+            b.AbZuschlaege = [new AbZuschlag(false, 6m, 3m, 200m, "Projektrabatt", 19m), new AbZuschlag(true, 4.9m)];
             b.Befunde =
             [
                 new PruefBefund { Id = Guid.NewGuid(), Pruefung = PruefungArt.Pflichtfelder, Ergebnis = PruefErgebnis.Ok, Detail = "alles da", Zeitpunkt = Jetzt },
@@ -553,6 +554,12 @@ public sealed class BelegLeseTests(ApiFabrik fabrik) : IAsyncLifetime
         position.Menge.ShouldBe(2m);
         position.Einzelpreis.ShouldBe(50m);
         position.Gesamt.ShouldBe(100m);
+
+        detail.AbZuschlaege.ShouldBe(
+        [
+            new AbZuschlagDto(false, 6m, 3m, 200m, "Projektrabatt", 19m),
+            new AbZuschlagDto(true, 4.9m, null, null, null, null),
+        ]);
 
         detail.Befunde.Select(f => (f.Pruefung, f.Name, f.Ergebnis)).ShouldBe(
         [

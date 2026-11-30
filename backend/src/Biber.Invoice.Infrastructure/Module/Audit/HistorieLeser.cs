@@ -32,6 +32,7 @@ public sealed class HistorieLeser(BiberDbContext db, IEinstellungen einstellunge
         [nameof(Beleg.Seitenanzahl)] = "Seitenanzahl",
         [nameof(Beleg.DuplikatVonId)] = "Dublette von",
         [nameof(Beleg.Bankverbindungen)] = "Bankverbindung",
+        [nameof(Beleg.AbZuschlaege)] = "Rabatte und Zuschläge",
         [nameof(Beleg.AufgeteiltAusBelegId)] = "Aufgeteilt aus",
         [nameof(Beleg.BezugBelegId)] = "Bezieht sich auf",
         [nameof(Beleg.SkontoProzent)] = "Skonto (%)",

@@ -1809,6 +1809,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AbZuschlagDto: {
+            istZuschlag: boolean;
+            /** Format: decimal */
+            betrag: number;
+            /** Format: decimal */
+            prozent?: number | null;
+            /** Format: decimal */
+            basis?: number | null;
+            grund?: string | null;
+            /** Format: decimal */
+            steuersatz?: number | null;
+        };
         AktionErgebnisDto: {
             erfolg: boolean;
             meldung: string;
@@ -2061,6 +2073,7 @@ export interface components {
             steuer?: number | null;
             steuerzeilen: components["schemas"]["SteuerzeileDto"][];
             positionen: components["schemas"]["PositionDto"][];
+            abZuschlaege: components["schemas"]["AbZuschlagDto"][];
             befunde: components["schemas"]["PruefBefundDto"][];
             dateien: components["schemas"]["BelegDateiDto"][];
             extraktion: components["schemas"]["ExtraktionDto"];

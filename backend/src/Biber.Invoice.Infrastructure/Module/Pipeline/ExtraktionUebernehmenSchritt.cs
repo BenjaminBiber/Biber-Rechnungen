@@ -41,6 +41,7 @@ public sealed class ExtraktionUebernehmenSchritt(TimeProvider zeit) : IPipelineS
         beleg.Steuer = e.Steuer;
         beleg.Brutto = e.Brutto;
         beleg.Volltext = e.Volltext;
+        beleg.AbZuschlaege = [.. e.AbZuschlaege];
 
         // Skonto gibt es nur auf Rechnungen; ohne strukturierte Angabe wird es aus dem Volltext gelesen.
         var skonto = e.Belegart == Belegart.Rechnung ? e.Skonto ?? SkontoErkenner.AusText(e.Volltext) : null;

@@ -29,6 +29,30 @@ public sealed class ERechnungParserTests
     }
 
     [Fact]
+    public void Rabatt_auf_Belegebene_wird_gelesen()
+    {
+        var e = Lesen("rabatt.xml");
+
+        e.AbZuschlaege.ShouldBe(
+            [new AbZuschlag(IstZuschlag: false, 347.03m, Prozent: 3m, Basis: 11567.50m, Grund: "Projektrabatt", Steuersatz: 19m)]);
+        e.Positionen.Sum(p => p.Gesamt).ShouldBe(11567.50m);
+        e.Netto.ShouldBe(11220.47m);
+    }
+
+    [Fact]
+    public void Zuschlag_auf_Belegebene_wird_aus_UBL_gelesen()
+    {
+        var e = Lesen("zuschlag-ubl.xml");
+
+        e.AbZuschlaege.ShouldBe(
+            [new AbZuschlag(IstZuschlag: true, 100.30m, Prozent: 8.5m, Basis: 1180m, Grund: "Dieselzuschlag", Steuersatz: 19m)]);
+    }
+
+    [Fact]
+    public void Ohne_Ab_und_Zuschlaege_bleibt_die_Liste_leer() =>
+        Lesen("xrechnung-cii.xml").AbZuschlaege.ShouldBeEmpty();
+
+    [Fact]
     public void XRechnung_CII_liefert_alle_Felder()
     {
         var e = Lesen("xrechnung-cii.xml");

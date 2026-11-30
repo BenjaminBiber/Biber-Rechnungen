@@ -54,6 +54,8 @@ public sealed class SchemaTests(ApiFabrik fabrik)
             Steuersatz = 19m,
             ArtikelId = artikel.Id,
         });
+        beleg.AbZuschlaege =
+            [new AbZuschlag(IstZuschlag: false, 3m, Prozent: 3m, Basis: 100m, Grund: "Projektrabatt", Steuersatz: 19m)];
         beleg.Tags.Add(new BelegTag { TagId = tag.Id, GesetztAm = Jetzt, GesetztVonId = benutzer.Id });
         beleg.Befunde.Add(new PruefBefund
         {
@@ -83,6 +85,8 @@ public sealed class SchemaTests(ApiFabrik fabrik)
         geladen.Steuerzeilen.ShouldHaveSingleItem().Satz.ShouldBe(19m);
         geladen.Positionen.ShouldHaveSingleItem().Einzelpreis.ShouldBe(0.0125m);
         geladen.Positionen[0].Artikel!.Name.ShouldBe("Toner TN-2420");
+        geladen.AbZuschlaege.ShouldBe(
+            [new AbZuschlag(IstZuschlag: false, 3m, Prozent: 3m, Basis: 100m, Grund: "Projektrabatt", Steuersatz: 19m)]);
         geladen.Tags.ShouldHaveSingleItem().Tag!.Name.ShouldBe(tag.Name);
         geladen.Befunde.ShouldHaveSingleItem().Pruefung.ShouldBe(PruefungArt.NettoSteuerBrutto);
 

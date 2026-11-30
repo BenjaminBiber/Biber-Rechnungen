@@ -25,6 +25,25 @@ public sealed class ExtraktionUebernehmenSchrittTests
     }
 
     [Fact]
+    public async Task Ab_und_Zuschlaege_werden_uebernommen_und_ersetzen_die_bisherigen()
+    {
+        var rabatt = new AbZuschlag(IstZuschlag: false, 347.03m, Prozent: 3m, Basis: 11567.50m, Grund: "Projektrabatt");
+        var fracht = new AbZuschlag(IstZuschlag: true, 25m, Grund: "Fracht");
+        var kontext = new VerarbeitungsKontext
+        {
+            Vorgang = new ImportVorgang { Id = Guid.NewGuid() },
+            Beleg = new Beleg { AbZuschlaege = [new AbZuschlag(IstZuschlag: false, 1m)] },
+            DateiPfad = "beleg.pdf",
+            Dateiname = "beleg.pdf",
+            Extraktion = new ExtraktionsErgebnis { Belegart = Belegart.Rechnung, AbZuschlaege = [rabatt, fracht] },
+        };
+
+        await new ExtraktionUebernehmenSchritt(TimeProvider.System).AusfuehrenAsync(kontext, CancellationToken.None);
+
+        kontext.Beleg.AbZuschlaege.ShouldBe([rabatt, fracht]);
+    }
+
+    [Fact]
     public async Task Ohne_Faelligkeitsdatum_gilt_die_Frist_aus_dem_Volltext()
     {
         var beleg = await UebernehmenAsync(new ExtraktionsErgebnis
