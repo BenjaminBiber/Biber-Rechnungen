@@ -75,6 +75,7 @@ public sealed record BelegDetailDto(
     decimal? Steuer,
     SteuerzeileDto[] Steuerzeilen,
     PositionDto[] Positionen,
+    AbZuschlagDto[] AbZuschlaege,
     PruefBefundDto[] Befunde,
     BelegDateiDto[] Dateien,
     ExtraktionDto Extraktion,
@@ -124,6 +125,20 @@ public sealed record PositionDto(
     Guid? StammartikelId,
     decimal? Grundpreis,
     string? GrundpreisEinheit);
+
+/// <summary>
+/// Ab- oder Zuschlag auf Belegebene (Rabatt, Fracht-, Dieselzuschlag); liegt zwischen der Summe der Positionen und dem
+/// Netto. <see cref="Betrag"/> ist immer positiv, die Richtung steht in <see cref="IstZuschlag"/>.
+/// </summary>
+/// <param name="Prozent">Prozentsatz, wenn der Beleg ihn nennt; dann bezieht er sich auf <see cref="Basis"/>.</param>
+/// <param name="Grund">Grund laut Beleg, z. B. „Projektrabatt“.</param>
+public sealed record AbZuschlagDto(
+    bool IstZuschlag,
+    decimal Betrag,
+    decimal? Prozent,
+    decimal? Basis,
+    string? Grund,
+    decimal? Steuersatz);
 
 public sealed record PruefBefundDto(PruefungArt Pruefung, string Name, PruefErgebnis Ergebnis, string Detail);
 

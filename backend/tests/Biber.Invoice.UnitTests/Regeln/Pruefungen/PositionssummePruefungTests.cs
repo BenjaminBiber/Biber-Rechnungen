@@ -1,4 +1,5 @@
 using Biber.Invoice.Contracts.Dto.Einstellungen;
+using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Infrastructure.Module.Pruefungen.Regeln;
 
@@ -39,6 +40,39 @@ public sealed class PositionssummePruefungTests
         var wert = _pruefung.Pruefen(PruefDaten.Eingabe(beleg));
 
         wert.ShouldBe(PruefBefundWert.Fehler("Positionen 219,85 € statt 221,85 € · Differenz 2,00 €, Toleranz 0,02 €"));
+    }
+
+    [Fact]
+    public void Rabatt_auf_Belegebene_wird_von_der_Summe_abgezogen()
+    {
+        var beleg = PruefDaten.Beleg();
+        beleg.Netto = 211.85m;
+        beleg.AbZuschlaege = [new AbZuschlag(IstZuschlag: false, 10m, Grund: "Projektrabatt")];
+
+        _pruefung.Pruefen(PruefDaten.Eingabe(beleg))
+            .ShouldBe(PruefBefundWert.Ok("Positionen 221,85 € − Projektrabatt 10,00 € = Netto 211,85 €"));
+    }
+
+    [Fact]
+    public void Zuschlag_wird_addiert_und_Ab_und_Zuschlaege_ohne_Grund_heissen_Rabatt_und_Zuschlag()
+    {
+        var beleg = PruefDaten.Beleg();
+        beleg.Netto = 216.85m;
+        beleg.AbZuschlaege = [new AbZuschlag(IstZuschlag: false, 10m), new AbZuschlag(IstZuschlag: true, 5m)];
+
+        _pruefung.Pruefen(PruefDaten.Eingabe(beleg))
+            .ShouldBe(PruefBefundWert.Ok("Positionen 221,85 € − Rabatt 10,00 € + Zuschlag 5,00 € = Netto 216,85 €"));
+    }
+
+    [Fact]
+    public void Abweichung_trotz_Rabatt_nennt_die_bereinigte_Summe()
+    {
+        var beleg = PruefDaten.Beleg();
+        beleg.Netto = 200m;
+        beleg.AbZuschlaege = [new AbZuschlag(IstZuschlag: false, 10m, Grund: "Projektrabatt")];
+
+        _pruefung.Pruefen(PruefDaten.Eingabe(beleg)).ShouldBe(PruefBefundWert.Fehler(
+            "Positionen 221,85 € − Projektrabatt 10,00 € = 211,85 € statt 200,00 € · Differenz 11,85 €, Toleranz 0,02 €"));
     }
 
     [Fact]

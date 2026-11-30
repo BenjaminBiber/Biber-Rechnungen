@@ -2,7 +2,10 @@ using Biber.Invoice.Domain.Enums;
 
 namespace Biber.Invoice.Infrastructure.Module.Pruefungen.Regeln;
 
-/// <summary>1. Die Summe der Positionen entspricht dem Netto, ersatzweise dem Brutto (Positionen mit Bruttopreisen).</summary>
+/// <summary>
+/// 1. Die Summe der Positionen entspricht dem Netto, ersatzweise dem Brutto (Positionen mit Bruttopreisen). Ab- und
+/// Zuschläge auf Belegebene (Rabatte, Fracht) liegen zwischen beiden und werden vor dem Vergleich mit dem Netto verrechnet.
+/// </summary>
 public sealed class PositionssummePruefung : IPruefung
 {
     public PruefungArt Art => PruefungArt.Positionssumme;
@@ -24,10 +27,15 @@ public sealed class PositionssummePruefung : IPruefung
         }
 
         var summe = betraege.Sum();
+        var abZuschlaege = e.Beleg.AbZuschlaege;
+        var bereinigt = summe + abZuschlaege.Sum(a => a.Wirkung);
+        // „Positionen 221,85 € − Projektrabatt 10,00 € + Fracht 5,00 €“
+        var rechnung = $"Positionen {PruefFormat.Euro(summe)}"
+            + string.Concat(abZuschlaege.Select(a => $" {(a.IstZuschlag ? "+" : "−")} {a.Bezeichnung} {PruefFormat.Euro(a.Betrag)}"));
         var toleranz = e.Einstellungen.SummenToleranz;
-        if (netto is { } n && Math.Abs(summe - n) <= toleranz)
+        if (netto is { } n && Math.Abs(bereinigt - n) <= toleranz)
         {
-            return PruefBefundWert.Ok($"Positionen {PruefFormat.Euro(summe)} = Netto {PruefFormat.Euro(n)}");
+            return PruefBefundWert.Ok($"{rechnung} = Netto {PruefFormat.Euro(n)}");
         }
 
         if (brutto is { } b && Math.Abs(summe - b) <= toleranz)
@@ -35,9 +43,13 @@ public sealed class PositionssummePruefung : IPruefung
             return PruefBefundWert.Ok($"Positionen {PruefFormat.Euro(summe)} = Brutto {PruefFormat.Euro(b)}");
         }
 
+        // Ohne Netto wird die reine Positionssumme mit dem Brutto verglichen; Ab- und Zuschläge sind netto angegeben.
+        var (ist, links) = netto is not null && abZuschlaege.Count > 0
+            ? (bereinigt, $"{rechnung} = {PruefFormat.Euro(bereinigt)}")
+            : (summe, $"Positionen {PruefFormat.Euro(summe)}");
         var soll = netto ?? brutto!.Value;
         return PruefBefundWert.Fehler(
-            $"Positionen {PruefFormat.Euro(summe)} statt {PruefFormat.Euro(soll)} · "
-            + $"Differenz {PruefFormat.Euro(Math.Abs(summe - soll))}, Toleranz {PruefFormat.Euro(toleranz)}");
+            $"{links} statt {PruefFormat.Euro(soll)} · "
+            + $"Differenz {PruefFormat.Euro(Math.Abs(ist - soll))}, Toleranz {PruefFormat.Euro(toleranz)}");
     }
 }

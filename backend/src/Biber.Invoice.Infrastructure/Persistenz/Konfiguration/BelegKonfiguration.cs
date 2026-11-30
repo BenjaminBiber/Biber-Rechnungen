@@ -25,6 +25,7 @@ public sealed class BelegKonfiguration : IEntityTypeConfiguration<Beleg>
         builder.Property(b => b.Waehrung).HasMaxLength(3).HasDefaultValue("EUR");
         builder.Property(b => b.DiKonfidenz).HasPrecision(5, 4);
         builder.Property(b => b.Bankverbindungen).AlsJsonb();
+        builder.Property(b => b.AbZuschlaege).AlsJsonb().HasDefaultValueSql("'[]'::jsonb");
         builder.Property(b => b.LoeschGrund).HasMaxLength(30);
         builder.Property(b => b.LoeschBemerkung).HasMaxLength(2000);
 

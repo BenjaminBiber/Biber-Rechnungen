@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { db } from '@/mocks/db'
 import { szenario } from '@/mocks/szenarien'
 import { anfragenMitschneiden, b2, kopfGeladen, renderBelegDetail } from '../testHilfe'
 import { gesamtVorschlag } from './PositionenTab'
@@ -31,6 +32,57 @@ describe('Tab Positionen', () => {
     await waitFor(() => expect(vergleich()).toHaveTextContent(/Summe Positionen 219,85\s€/))
     expect(vergleich()).toHaveTextContent(/Netto laut Beleg 221,85\s€ · Differenz 2,00\s€ \(Toleranz 0,02\s€\)/)
     expect(vergleich()).toHaveAttribute('data-abweichung', 'true')
+    expect(vergleich()).toHaveClass('bg-orange-flaeche')
+    expect(screen.queryByRole('rowgroup', { name: 'Ab- und Zuschläge' })).not.toBeInTheDocument()
+  })
+
+  it('zeigt Rabatt und Zuschlag unter den Positionen und verrechnet sie mit dem Netto', async () => {
+    db.belege = db.belege.map((b) =>
+      b.id === b2
+        ? {
+            ...b,
+            netto: 214.84,
+            abZuschlaege: [
+              { istZuschlag: false, betrag: 6.6, prozent: 3, basis: 219.85, grund: 'Projektrabatt', steuersatz: 19 },
+              { istZuschlag: true, betrag: 1.59, prozent: null, basis: null, grund: null, steuersatz: null },
+            ],
+          }
+        : b,
+    )
+    await oeffnen()
+
+    const abZu = within(screen.getByRole('rowgroup', { name: 'Ab- und Zuschläge' })).getAllByRole('row')
+    expect(abZu).toHaveLength(2)
+    expect(abZu[0]).toHaveTextContent('Projektrabatt')
+    expect(abZu[0]).toHaveTextContent(/3 % von 219,85\s€/)
+    expect(abZu[0]).toHaveTextContent('−6,60')
+    expect(abZu[1]).toHaveTextContent('Zuschlag')
+    expect(abZu[1]).toHaveTextContent('+1,59')
+
+    await waitFor(() =>
+      expect(vergleich()).toHaveTextContent(
+        /Summe Positionen 219,85\s€ − Projektrabatt 6,60\s€ \+ Zuschlag 1,59\s€ = 214,84\s€/,
+      ),
+    )
+    expect(vergleich()).toHaveTextContent(/Netto laut Beleg 214,84\s€ · Differenz 0,00\s€/)
+    expect(vergleich()).toHaveClass('bg-gruen-flaeche')
+  })
+
+  it('misst die Differenz trotz Rabatt an der bereinigten Summe', async () => {
+    db.belege = db.belege.map((b) =>
+      b.id === b2
+        ? {
+            ...b,
+            abZuschlaege: [
+              { istZuschlag: false, betrag: 6.6, prozent: null, basis: null, grund: null, steuersatz: null },
+            ],
+          }
+        : b,
+    )
+    await oeffnen()
+
+    await waitFor(() => expect(vergleich()).toHaveTextContent(/− Rabatt 6,60\s€ = 213,25\s€/))
+    expect(vergleich()).toHaveTextContent(/Netto laut Beleg 221,85\s€ · Differenz 8,60\s€/)
     expect(vergleich()).toHaveClass('bg-orange-flaeche')
   })
 

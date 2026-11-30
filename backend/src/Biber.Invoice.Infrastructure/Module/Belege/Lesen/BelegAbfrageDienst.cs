@@ -153,6 +153,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
                     p.Artikel?.StammartikelId,
                     p.Grundpreis,
                     p.GrundpreisEinheit))],
+            [.. beleg.AbZuschlaege.Select(a => new AbZuschlagDto(a.IstZuschlag, a.Betrag, a.Prozent, a.Basis, a.Grund, a.Steuersatz))],
             [.. beleg.Befunde
                 .OrderBy(f => f.Ergebnis switch
                 {

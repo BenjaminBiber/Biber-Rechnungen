@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { usePositionenErsetzen } from '@/api/belege'
 import { useEinstellungen } from '@/api/einstellungen'
-import type { BelegDetail, Position, PositionAendern } from '@/api/typen'
+import type { AbZuschlag, BelegDetail, Position, PositionAendern } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { MerkmalChips } from '@/components/MerkmalChips'
 import { useToast } from '@/components/toast'
@@ -97,6 +97,23 @@ function grundpreisText(p: Position): string {
   return p.grundpreisEinheit ? `${formatEuro(p.grundpreis)}/${p.grundpreisEinheit}` : formatEuro(p.grundpreis)
 }
 
+/** Grund laut Beleg, ohne Grund „Rabatt“ bzw. „Zuschlag“. */
+function bezeichnung(a: AbZuschlag): string {
+  return a.grund || (a.istZuschlag ? 'Zuschlag' : 'Rabatt')
+}
+
+/** „+“ für einen Zuschlag, „−“ (Minuszeichen) für einen Abschlag. */
+function vorzeichen(a: AbZuschlag): string {
+  return a.istZuschlag ? '+' : '−'
+}
+
+/** „3 % von 11.567,50 €“; leer ohne Prozentsatz. */
+function prozentText(a: AbZuschlag): string {
+  if (typeof a.prozent !== 'number') return ''
+  const prozent = `${formatZahl(a.prozent)} %`
+  return typeof a.basis === 'number' ? `${prozent} von ${formatEuro(a.basis)}` : prozent
+}
+
 /** Tab „Positionen“: Tabelle, Summenvergleich mit dem Netto und (mit Bearbeiten-Recht) Bearbeitung aller Zeilen. */
 export function PositionenTab({ beleg, darfBearbeiten }: { beleg: BelegDetail; darfBearbeiten: boolean }) {
   const toast = useToast()
@@ -107,9 +124,12 @@ export function PositionenTab({ beleg, darfBearbeiten }: { beleg: BelegDetail; d
   const [bearbeitet, setBearbeitet] = useState<{ index: number; entwurf: Entwurf; fehler?: string } | null>(null)
   const geaendert = JSON.stringify(zeilen.map(alsAenderung)) !== JSON.stringify(beleg.positionen.map(alsAenderung))
 
+  // Ab- und Zuschläge auf Belegebene liegen zwischen der Summe der Positionen und dem Netto.
+  const abZuschlaege = beleg.abZuschlaege
   const summe = runden(zeilen.reduce((s, p) => s + p.gesamt, 0))
+  const bereinigt = runden(abZuschlaege.reduce((s, a) => s + (a.istZuschlag ? a.betrag : -a.betrag), summe))
   const netto = beleg.netto ?? null
-  const differenz = netto === null ? null : runden(Math.abs(netto - summe))
+  const differenz = netto === null ? null : runden(Math.abs(netto - bereinigt))
   const abweichung = differenz !== null && differenz > toleranz + 1e-9
 
   function feldAendern(feld: Textfeld, wert: string) {
@@ -268,6 +288,30 @@ export function PositionenTab({ beleg, darfBearbeiten }: { beleg: BelegDetail; d
               </tr>
             ))}
           </tbody>
+          {abZuschlaege.length > 0 && (
+            <tfoot aria-label="Ab- und Zuschläge">
+              {abZuschlaege.map((a, index) => (
+                <tr key={index}>
+                  <td />
+                  <td>
+                    {bezeichnung(a)}
+                    {prozentText(a) && (
+                      <span className="gedaempft ml-2 text-xs whitespace-nowrap">{prozentText(a)}</span>
+                    )}
+                  </td>
+                  <td />
+                  <td />
+                  <td className="num font-medium">
+                    {vorzeichen(a)}
+                    {formatZahl(a.betrag, 2)}
+                  </td>
+                  <td colSpan={darfBearbeiten ? 3 : 2} className="gedaempft text-xs">
+                    {typeof a.steuersatz === 'number' ? `USt ${formatZahl(a.steuersatz)} %` : ''}
+                  </td>
+                </tr>
+              ))}
+            </tfoot>
+          )}
         </table>
       </div>
 
@@ -280,6 +324,18 @@ export function PositionenTab({ beleg, darfBearbeiten }: { beleg: BelegDetail; d
       >
         <span>
           Summe Positionen <strong>{formatEuro(summe)}</strong>
+          {abZuschlaege.map((a, index) => (
+            <Fragment key={index}>
+              {` ${vorzeichen(a)} ${bezeichnung(a)} `}
+              <strong>{formatEuro(a.betrag)}</strong>
+            </Fragment>
+          ))}
+          {abZuschlaege.length > 0 && (
+            <>
+              {' = '}
+              <strong>{formatEuro(bereinigt)}</strong>
+            </>
+          )}
           {netto !== null && (
             <>
               {' '}

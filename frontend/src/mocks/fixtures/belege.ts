@@ -653,6 +653,7 @@ function baueBeleg(zeile: Zeile): BelegDetail {
     steuer,
     steuerzeilen: [{ satz: 19, netto: zeile.netto, steuer, stimmt: true }],
     positionen: positionen[zeile.schluessel] ?? [position(1, zeile.titel, 1, null, zeile.netto, zeile.netto)],
+    abZuschlaege: [],
     befunde: befunde(zeile, istERechnung),
     dateien: dateien(zeile, nr, korrespondent.name),
     extraktion: {

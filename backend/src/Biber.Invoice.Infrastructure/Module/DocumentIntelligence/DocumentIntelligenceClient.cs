@@ -24,6 +24,9 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
     /// <summary>Felder, deren Konfidenz gemittelt wird; fehlende Felder zählen als 0.</summary>
     private static readonly string[] KonfidenzFelder = ["InvoiceId", "InvoiceDate", "InvoiceTotal", "VendorName"];
 
+    /// <summary>Rundungsspielraum, mit dem ein Gesamtrabatt die Beträge erklären muss.</summary>
+    private const decimal RabattToleranz = 0.02m;
+
     private readonly AzureDi.DocumentIntelligenceClient? _client;
     private readonly AzureDi.DocumentIntelligenceAdministrationClient? _verwaltung;
     private readonly TimeSpan _timeout;
@@ -99,6 +102,11 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
         IReadOnlyDictionary<string, AzureDi.DocumentField>? felder = ergebnis.Documents.FirstOrDefault()?.Fields;
 
         var konfidenz = KonfidenzFelder.Average(name => (decimal)(Feld(felder, name)?.Confidence ?? 0f));
+        var positionen = Positionen(Feld(felder, "Items"), ergebnis.Content ?? "", PositionsSpalten.Aus(ergebnis.Tables));
+        var steuer = Betrag(Feld(felder, "TotalTax"));
+        var brutto = Betrag(Feld(felder, "InvoiceTotal"));
+        var (netto, rabatt) = NettoUndRabatt(
+            Betrag(Feld(felder, "SubTotal")), Betrag(Feld(felder, "TotalDiscount")), steuer, brutto, positionen);
 
         return new ExtraktionsErgebnis
         {
@@ -113,11 +121,12 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             Waehrung = Feld(felder, "InvoiceTotal")?.ValueCurrency?.CurrencyCode
                 ?? Feld(felder, "SubTotal")?.ValueCurrency?.CurrencyCode
                 ?? "EUR",
-            Netto = Betrag(Feld(felder, "SubTotal")),
-            Steuer = Betrag(Feld(felder, "TotalTax")),
-            Brutto = Betrag(Feld(felder, "InvoiceTotal")),
+            Netto = netto,
+            Steuer = steuer,
+            Brutto = brutto,
             Steuerzeilen = Steuerzeilen(Feld(felder, "TaxDetails")),
-            Positionen = Positionen(Feld(felder, "Items"), ergebnis.Content ?? "", PositionsSpalten.Aus(ergebnis.Tables)),
+            Positionen = positionen,
+            AbZuschlaege = rabatt is { } r ? [new AbZuschlag(IstZuschlag: false, r)] : [],
             Aussteller = Partei(
                 Text(Feld(felder, "VendorName")),
                 Feld(felder, "VendorAddress"),
@@ -128,6 +137,29 @@ public sealed partial class DocumentIntelligenceClient : IDocumentIntelligenceCl
             Konfidenz = Math.Round(konfidenz, 4),
             Seiten = ergebnis.Pages?.Count ?? 0,
         };
+    }
+
+    /// <summary>
+    /// Netto und Gesamtrabatt (<c>TotalDiscount</c>). Der Rabatt zählt nur, wenn er die Beträge erklärt – sonst ist er
+    /// meist ein falsch gelesener Skontobetrag und fällt weg:
+    /// Positionen − Rabatt = SubTotal (SubTotal ist das Netto) oder SubTotal − Rabatt + Steuer = Brutto (SubTotal ist die
+    /// Zwischensumme vor dem Rabatt; das Netto ist dann SubTotal − Rabatt).
+    /// </summary>
+    private static (decimal? Netto, decimal? Rabatt) NettoUndRabatt(
+        decimal? zwischensumme, decimal? rabatt, decimal? steuer, decimal? brutto, IReadOnlyList<ExtrahiertePosition> positionen)
+    {
+        if (zwischensumme is not { } z || rabatt is not { } r || r <= 0m)
+        {
+            return (zwischensumme, null);
+        }
+
+        var summe = positionen.Count > 0 ? positionen.Sum(p => p.Gesamt ?? 0m) : (decimal?)null;
+        if (summe is { } s && Math.Abs(s - r - z) <= RabattToleranz)
+        {
+            return (z, r);
+        }
+
+        return steuer is { } st && brutto is { } b && Math.Abs(z - r + st - b) <= RabattToleranz ? (z - r, r) : (z, null);
     }
 
     private static bool IstVoruebergehend(Exception ex, CancellationToken ct) => ex switch

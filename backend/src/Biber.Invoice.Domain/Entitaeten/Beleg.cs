@@ -38,6 +38,12 @@ public class Beleg
     /// <summary>Bankverbindungen des Ausstellers, wie sie auf dem Beleg stehen (IBAN ohne Leerzeichen, groß).</summary>
     public List<Bankverbindung> Bankverbindungen { get; set; } = [];
 
+    /// <summary>
+    /// Ab- und Zuschläge auf Belegebene (Rabatte, Fracht-, Dieselzuschläge), wie sie auf dem Beleg stehen.
+    /// Netto = Summe der Positionen + Summe ihrer <see cref="AbZuschlag.Wirkung"/>.
+    /// </summary>
+    public List<AbZuschlag> AbZuschlaege { get; set; } = [];
+
     /// <summary>Skonto in Prozent des Bruttobetrags, z. B. 2,00; <c>null</c> = kein Skonto bekannt.</summary>
     public decimal? SkontoProzent { get; set; }
 

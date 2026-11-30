@@ -288,6 +288,13 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AbZuschlaege")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ab_zuschlaege")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<Guid?>("AufgeteiltAusBelegId")
                         .HasColumnType("uuid")
                         .HasColumnName("aufgeteilt_aus_beleg_id");

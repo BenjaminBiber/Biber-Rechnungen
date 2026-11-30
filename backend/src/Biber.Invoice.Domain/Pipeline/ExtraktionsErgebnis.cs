@@ -1,3 +1,4 @@
+using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 
 namespace Biber.Invoice.Domain.Pipeline;
@@ -19,6 +20,10 @@ public sealed record ExtraktionsErgebnis
     public decimal? Brutto { get; init; }
     public IReadOnlyList<ExtrahierteSteuerzeile> Steuerzeilen { get; init; } = [];
     public IReadOnlyList<ExtrahiertePosition> Positionen { get; init; } = [];
+
+    /// <summary>Ab- und Zuschläge auf Belegebene (Rabatte, Fracht-, Dieselzuschläge); Netto = Positionen + deren Wirkung.</summary>
+    public IReadOnlyList<AbZuschlag> AbZuschlaege { get; init; } = [];
+
     public ExtrahiertePartei? Aussteller { get; init; }
     public ExtrahiertePartei? Empfaenger { get; init; }
     public string? Volltext { get; init; }
