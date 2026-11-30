@@ -1581,6 +1581,10 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                         .HasColumnType("boolean")
                         .HasColumnName("ist_inbox");
 
+                    b.Property<bool>("IstLastschriftTag")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ist_lastschrift_tag");
+
                     b.Property<bool>("IstSystem")
                         .HasColumnType("boolean")
                         .HasColumnName("ist_system");
@@ -1610,6 +1614,7 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                             Id = new Guid("b0000000-0000-0000-0000-000000000001"),
                             Farbe = "orange",
                             IstInbox = false,
+                            IstLastschriftTag = false,
                             IstSystem = true,
                             IstZahlungsTag = false,
                             Name = "zu prüfen"
@@ -1619,6 +1624,7 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                             Id = new Guid("b0000000-0000-0000-0000-000000000002"),
                             Farbe = "blau",
                             IstInbox = true,
+                            IstLastschriftTag = false,
                             IstSystem = false,
                             IstZahlungsTag = false,
                             Name = "Inbox"
