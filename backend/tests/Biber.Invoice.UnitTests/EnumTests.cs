@@ -17,7 +17,7 @@ public sealed class EnumTests
         { "ImportStatus", ["Angenommen", "InVerarbeitung", "Wartet", "Pausiert", "Fertig", "Dublette", "OhneBeleg", "Abgelehnt", "Fehler", "Aussortiert"] },
         { "ExtraktionsQuelle", ["XRechnung", "ZUGFeRD", "DocumentIntelligence", "Manuell"] },
         { "ErkanntesFormat", ["Unbekannt", "XRechnungXml", "ZugferdPdf", "Pdf", "Bild"] },
-        { "DateiRolle", ["Original", "EingebettetesXml", "Visualisierung", "Vorschau"] },
+        { "DateiRolle", ["Original", "EingebettetesXml", "Visualisierung", "Vorschau", "DiAnalyse"] },
         { "LogoQuelle", ["Keine", "Upload", "Pdf", "Favicon"] },
         { "MatchingAlgorithmus", ["Keiner", "EinWort", "AlleWoerter", "Exakt", "Regex", "Unscharf", "Auto"] },
         { "PruefungArt", ["Positionssumme", "NettoSteuerBrutto", "Pflichtfelder", "Datum", "Paragraph14", "Dublette", "NeuerKorrespondent", "Konfidenz", "Kosit", "Bankverbindung", "UstIdNr"] },

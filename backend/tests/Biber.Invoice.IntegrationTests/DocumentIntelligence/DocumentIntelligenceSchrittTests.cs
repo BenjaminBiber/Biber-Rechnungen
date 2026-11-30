@@ -225,4 +225,33 @@ public sealed class DocumentIntelligenceSchrittTests(ApiFabrik fabrik) : IAsyncL
         (await f.VorgangAsync(vorgang.Id)).Status.ShouldBe(ImportStatus.Fertig);
         (await f.VerbrauchAsync(Januar)).ShouldBe(1);
     }
+
+    [Fact]
+    public async Task Rohantwort_wird_als_DI_Analyse_abgelegt()
+    {
+        var di = new FakeDiClient { Rohantwort = """{"modelId":"prebuilt-invoice"}"""u8.ToArray() };
+        var f = fabrik.MitDi(di);
+
+        var vorgang = await f.ImportiereAsync("rechnung.pdf", DiTestHilfen.Pdf);
+
+        vorgang.Status.ShouldBe(ImportStatus.Fertig);
+        var id = vorgang.BelegId!.Value;
+        var datei = (await f.DateienAsync(id, DateiRolle.DiAnalyse)).ShouldHaveSingleItem();
+        datei.Pfad.ShouldBe(DiAnalyseAblage.RelativerPfad(id));
+        DiAnalyseAblage.Entpacken(File.ReadAllBytes(Path.Combine(f.DatenOrdner, datei.Pfad))).ShouldBe(di.Rohantwort);
+    }
+
+    [Fact]
+    public async Task Ablagefehler_laesst_die_Extraktion_durchlaufen()
+    {
+        var di = new FakeDiClient { Rohantwort = "{}"u8.ToArray() };
+        var f = fabrik.MitDi(di).MitDatenOrdner(fabrik.BlockierterDatenOrdner());
+
+        var vorgang = await f.ImportiereAsync("rechnung.pdf", DiTestHilfen.Pdf);
+
+        vorgang.Status.ShouldBe(ImportStatus.Fertig);
+        var id = vorgang.BelegId!.Value;
+        (await f.BelegAsync(id)).Rechnungsnummer.ShouldBe("RE-2026-0815");
+        (await f.DateienAsync(id, DateiRolle.DiAnalyse)).ShouldBeEmpty();
+    }
 }

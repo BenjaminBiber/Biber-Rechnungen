@@ -6,4 +6,7 @@ public enum DateiRolle
     EingebettetesXml,
     Visualisierung,
     Vorschau,
+
+    /// <summary>Rohantwort von Document Intelligence (gzip, abgeleitet; Einsicht in die Erkennung).</summary>
+    DiAnalyse,
 }

@@ -13,6 +13,7 @@ public sealed class DocumentIntelligenceModul : IDienstModul
         dienste.Configure<DocumentIntelligenceOptionen>(konfiguration.GetSection(DocumentIntelligenceOptionen.Abschnitt));
         dienste.AddSingleton<IDocumentIntelligenceClient, DocumentIntelligenceClient>();
         dienste.AddScoped<DiVerbrauchsZaehler>();
+        dienste.AddScoped<DiAnalyseAblage>();
         dienste.AddScoped<IPipelineSchritt, DocumentIntelligenceSchritt>();
         dienste.AddScoped<IWiederkehrenderJob, DiMonatswechselJob>();
     }
