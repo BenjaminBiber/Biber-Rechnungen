@@ -551,6 +551,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/belege/{id}/erechnung-inhalt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inhalt der gespeicherten E-Rechnungs-XML als Baum, beschriftet mit den Begriffen aus EN 16931 */
+        get: operations["getBelegeERechnungInhalt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ansichten": {
         parameters: {
             query?: never;
@@ -2412,6 +2429,45 @@ export interface components {
             /** Format: uuid */
             duplikatVonId?: string | null;
         };
+        ERechnungAnhangDto: {
+            /** Format: int64 */
+            bytes: number;
+            dateiname?: string | null;
+            mimeType?: string | null;
+        };
+        ERechnungAttributDto: {
+            name: string;
+            wert: string;
+            begriffe: components["schemas"]["ERechnungBegriffDto"][];
+        };
+        ERechnungBegriffDto: {
+            id: string;
+            bezeichnung: string;
+        };
+        /** @enum {string} */
+        ERechnungBeschriftung: "Vollstaendig" | "PruefdienstNichtErreichbar" | "NichtUnterstuetzt";
+        ERechnungInhaltDto: {
+            syntax: components["schemas"]["ERechnungSyntax"];
+            profil?: string | null;
+            datei: string;
+            rolle: components["schemas"]["DateiRolle"];
+            beschriftung: components["schemas"]["ERechnungBeschriftung"];
+            /** Format: int32 */
+            elemente: number;
+            wurzel: components["schemas"]["ERechnungKnotenDto"];
+        };
+        ERechnungKnotenDto: {
+            pfad: string;
+            name: string;
+            wert?: string | null;
+            attribute: components["schemas"]["ERechnungAttributDto"][];
+            begriffe: components["schemas"]["ERechnungBegriffDto"][];
+            verwendetFuer?: string | null;
+            anhang?: components["schemas"]["ERechnungAnhangDto"] | null;
+            kinder: components["schemas"]["ERechnungKnotenDto"][];
+        };
+        /** @enum {string} */
+        ERechnungSyntax: "Cii" | "UblRechnung" | "UblGutschrift" | "Unbekannt";
         EinstellungenDto: {
             allgemein: components["schemas"]["AllgemeinEinstellungen"];
             ust: components["schemas"]["UstEinstellungen"];
@@ -4322,6 +4378,50 @@ export interface operations {
             401: components["responses"]["NichtAngemeldet"];
             403: components["responses"]["KeinRecht"];
             404: components["responses"]["NichtGefunden"];
+        };
+    };
+    getBelegeERechnungInhalt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ERechnungInhaltDto"];
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            404: components["responses"]["NichtGefunden"];
+            /** @description Die XML-Datei ist nicht lesbar */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        type?: string;
+                        title?: string;
+                        /** Format: int32 */
+                        status?: number;
+                        detail?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
         };
     };
     getAnsichtenListe: {
