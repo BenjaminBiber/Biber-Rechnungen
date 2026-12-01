@@ -18,6 +18,13 @@ public class Tag
     /// </summary>
     public bool IstLastschriftTag { get; set; }
 
+    /// <summary>
+    /// Markiert Rechnungen mit Skonto. Höchstens ein Tag trägt die Eigenschaft; die Migration <c>SkontoTag</c> legt ihn
+    /// an. Der Tag folgt der Skonto-Angabe des Belegs: Die Pipeline setzt ihn, wenn sie Skonto erkennt, die manuelle
+    /// Skonto-Bearbeitung setzt oder entfernt ihn. Kein Matching nötig, aber möglich.
+    /// </summary>
+    public bool IstSkontoTag { get; set; }
+
     public bool IstSystem { get; set; }
     public Matching Matching { get; set; } = new();
 }

@@ -15,8 +15,8 @@ public sealed class TagKonfiguration : IEntityTypeConfiguration<Tag>
         builder.HasIndex(t => t.Name).IsUnique();
 
         builder.HasData(
-            new { Id = SystemIds.TagZuPruefen, Name = "zu prüfen", Farbe = "orange", IstInbox = false, IstZahlungsTag = false, IstLastschriftTag = false, IstSystem = true },
-            new { Id = SystemIds.TagInbox, Name = "Inbox", Farbe = "blau", IstInbox = true, IstZahlungsTag = false, IstLastschriftTag = false, IstSystem = false });
+            new { Id = SystemIds.TagZuPruefen, Name = "zu prüfen", Farbe = "orange", IstInbox = false, IstZahlungsTag = false, IstLastschriftTag = false, IstSkontoTag = false, IstSystem = true },
+            new { Id = SystemIds.TagInbox, Name = "Inbox", Farbe = "blau", IstInbox = true, IstZahlungsTag = false, IstLastschriftTag = false, IstSkontoTag = false, IstSystem = false });
         builder.MitMatching().HasData(
             new { TagId = SystemIds.TagZuPruefen, Algorithmus = MatchingAlgorithmus.Keiner, GrossKlein = false },
             new { TagId = SystemIds.TagInbox, Algorithmus = MatchingAlgorithmus.Keiner, GrossKlein = false });

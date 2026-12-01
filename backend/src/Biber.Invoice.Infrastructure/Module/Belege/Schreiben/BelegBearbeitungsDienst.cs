@@ -26,6 +26,7 @@ public sealed class BelegBearbeitungsDienst(
     IPruefDienst pruefDienst,
     IVerarbeitungsStarter starter,
     IEnumerable<IPipelineSchritt> schritte,
+    IZuordnungsDienst zuordnung,
     IAktuellerBenutzer benutzer,
     TimeProvider zeit,
     ILogger<BelegBearbeitungsDienst> log) : IBelegBearbeitungsDienst
@@ -105,6 +106,7 @@ public sealed class BelegBearbeitungsDienst(
         }
 
         beleg.SkontoBetrag = SkontoErkenner.Betrag(beleg.Brutto, beleg.SkontoProzent);
+        await zuordnung.SkontoTagAbgleichenAsync(beleg, entfernen: true, ct);
 
         db.Steuerzeilen.RemoveRange(beleg.Steuerzeilen);
         beleg.Steuerzeilen = [.. (aenderung.Steuerzeilen ?? []).Select(z => new Steuerzeile
@@ -411,6 +413,7 @@ public sealed class BelegBearbeitungsDienst(
         beleg.SkontoProzent = skonto.Prozent;
         beleg.SkontoBis = skonto.Prozent is null ? null : skonto.Bis;
         beleg.SkontoBetrag = SkontoErkenner.Betrag(beleg.Brutto, beleg.SkontoProzent);
+        await zuordnung.SkontoTagAbgleichenAsync(beleg, entfernen: true, ct);
         await db.SaveChangesAsync(ct);
         return await abfrage.AbrufenAsync(id, ct);
     }

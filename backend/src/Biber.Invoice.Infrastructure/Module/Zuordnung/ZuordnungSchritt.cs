@@ -5,7 +5,8 @@ namespace Biber.Invoice.Infrastructure.Module.Zuordnung;
 
 /// <summary>
 /// Schritt 7: Kategorie und Tags über Default-Kategorie und Matching-Regeln. Meldet die E-Rechnung die Zahlungsart
-/// Lastschrift, setzt der Schritt zusätzlich den Lastschrift-Tag, unabhängig vom Text.
+/// Lastschrift, setzt der Schritt zusätzlich den Lastschrift-Tag, unabhängig vom Text. Hat „Daten übernehmen“ Skonto
+/// erkannt, kommt der Skonto-Tag dazu; wie alle Tags der Zuordnung wird er hier nie entfernt.
 /// </summary>
 public sealed class ZuordnungSchritt(IZuordnungsDienst zuordnung) : IPipelineSchritt
 {
@@ -20,6 +21,8 @@ public sealed class ZuordnungSchritt(IZuordnungsDienst zuordnung) : IPipelineSch
         {
             await zuordnung.LastschriftTagSetzenAsync(kontext.Beleg, ct);
         }
+
+        await zuordnung.SkontoTagAbgleichenAsync(kontext.Beleg, entfernen: false, ct);
 
         return SchrittErgebnis.Weiter;
     }
