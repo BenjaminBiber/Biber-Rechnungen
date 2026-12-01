@@ -5,11 +5,13 @@ import { DashboardKarte } from './gemeinsam'
 
 /** „Offen & überfällig“: zwei Summenfelder, laufende Lastschriften und die offenen Belege nach Fälligkeit. */
 export function OffenKarte({
+  titel = 'Offen & überfällig',
   offen,
   ueberfaellig,
   wirdEingezogen,
   eintraege,
 }: {
+  titel?: string
   offen: DashboardKennzahl
   ueberfaellig: DashboardKennzahl
   wirdEingezogen: DashboardKennzahl
@@ -17,7 +19,7 @@ export function OffenKarte({
 }) {
   return (
     <DashboardKarte
-      titel="Offen & überfällig"
+      titel={titel}
       zusatz={
         <Link to="/belege" search={{ ansicht: 'Offen' } as never}>
           Alle offenen

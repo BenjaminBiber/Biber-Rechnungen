@@ -1,34 +1,54 @@
-import { useDashboard } from '@/api/dashboard'
+import { useDashboards } from '@/api/dashboards'
+import type { DashboardDefinition } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { Seitenkopf } from '@/components/Seitenkopf'
-import { LadeBereich, SkelettKarte, SkelettKennzahlen, SkelettListe } from '@/components/ui/skelett'
+import { LadeBereich, SkelettKarte, SkelettKennzahlen } from '@/components/ui/skelett'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { type DashboardZeitraum } from './gemeinsam'
-import { Kennzahlen } from './Kennzahlen'
-import { KostenProMonat } from './KostenProMonat'
-import { OffenKarte } from './OffenKarte'
-import { PreisaenderungenKarte } from './PreisaenderungenKarte'
-import { SkontoKarte } from './SkontoKarte'
-import { SystemKarte } from './SystemKarte'
-import { TopKorrespondenten } from './TopKorrespondenten'
-import { VorsteuerKarte } from './VorsteuerKarte'
-import { ZuPruefenKarte } from './ZuPruefenKarte'
+import { Raster } from './raster/Raster'
 
 const zeitraeume: DashboardZeitraum[] = ['Monat', 'Quartal', 'Jahr']
 
-/** Dashboard mit Zeitraum- und Jahreswahl; `onWahl` schreibt die Auswahl in die URL. */
+export type DashboardWahl = { zeitraum?: DashboardZeitraum; jahr?: number; dashboard?: string }
+
+/** Das gewählte Dashboard; eine unbekannte oder fehlende ID fällt auf das erste zurück. */
+export function gewaehltesDashboard(
+  dashboards: readonly DashboardDefinition[],
+  id: string | undefined,
+): DashboardDefinition | undefined {
+  return dashboards.find((d) => d.id === id) ?? dashboards[0]
+}
+
+/** Hinweis, wenn beim Lesen der Definition Kacheln übersprungen wurden (z. B. nach einem Update). */
+export function UebersprungeneKacheln({ anzahl }: { anzahl: number }) {
+  if (anzahl === 0) return null
+  return (
+    <p role="status" className="gedaempft m-0 flex items-center gap-1.5 text-sm">
+      <Icon name="info" />
+      {anzahl === 1
+        ? 'Eine Kachel konnte nicht gelesen werden und wird nicht angezeigt.'
+        : `${anzahl} Kacheln konnten nicht gelesen werden und werden nicht angezeigt.`}
+    </p>
+  )
+}
+
+/** Gespeicherte Dashboards als Reiter mit Zeitraum- und Jahreswahl; `onWahl` schreibt die Auswahl in die URL. */
 export function DashboardSeite({
   zeitraum,
   jahr,
+  dashboardId,
   onWahl,
   heute = new Date(),
 }: {
   zeitraum: DashboardZeitraum
   jahr: number
-  onWahl: (wahl: { zeitraum?: DashboardZeitraum; jahr?: number }) => void
+  dashboardId?: string
+  onWahl: (wahl: DashboardWahl) => void
   heute?: Date
 }) {
-  const dashboard = useDashboard({ zeitraum, jahr })
+  const dashboards = useDashboards()
   const jahre = Array.from({ length: 5 }, (_, i) => heute.getFullYear() - i)
+  const aktiv = dashboards.data && gewaehltesDashboard(dashboards.data, dashboardId)
 
   return (
     <main className="seite flex flex-col gap-5">
@@ -66,36 +86,21 @@ export function DashboardSeite({
         }
       />
 
-      {dashboard.isPending && (
+      {dashboards.isPending && (
         <LadeBereich label="Dashboard wird geladen" className="flex flex-col gap-5">
           <SkelettKennzahlen anzahl={6} hoehe={104} className="sm:grid-cols-3 md:grid-cols-3 2xl:grid-cols-6" />
-          <div className="flex flex-wrap gap-5">
-            <SkelettKarte hoehe={240} className="flex-[2_1_480px]" />
-            <SkelettKarte className="flex-[1_1_300px]">
-              <SkelettListe zeilen={5} kompakt label={null} />
-            </SkelettKarte>
-          </div>
-          <div
-            className="grid gap-5"
-            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}
-          >
-            {Array.from({ length: 3 }, (_, i) => (
-              <SkelettKarte key={i}>
-                <SkelettListe zeilen={4} symbol={false} label={null} />
-              </SkelettKarte>
-            ))}
-          </div>
+          <SkelettKarte hoehe={280} />
         </LadeBereich>
       )}
 
-      {dashboard.isError && (
+      {dashboards.isError && !dashboards.data && (
         <div role="alert" className="karte flex flex-col items-start gap-3 p-5">
           <p className="m-0 text-sm text-[var(--color-rot-text)]">Das Dashboard konnte nicht geladen werden.</p>
           <button
             type="button"
             className="btn"
-            onClick={() => void dashboard.refetch()}
-            aria-busy={dashboard.isFetching || undefined}
+            onClick={() => void dashboards.refetch()}
+            aria-busy={dashboards.isFetching || undefined}
           >
             <Icon name="refresh" />
             Erneut versuchen
@@ -103,31 +108,25 @@ export function DashboardSeite({
         </div>
       )}
 
-      {dashboard.data && (
-        // Beim Wechsel von Zeitraum oder Jahr bleiben die alten Zahlen stehen, bis die neuen da sind.
-        <>
-          <Kennzahlen daten={dashboard.data} zeitraum={zeitraum} jahr={jahr} heute={heute} />
-          <div className="flex flex-wrap gap-5">
-            <KostenProMonat monate={dashboard.data.kostenProMonat} jahr={jahr} />
-            <TopKorrespondenten eintraege={dashboard.data.topKorrespondenten} jahr={jahr} />
-          </div>
-          <div
-            className="grid gap-5"
-            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}
-          >
-            <ZuPruefenKarte anzahl={dashboard.data.zuPruefen.anzahl} eintraege={dashboard.data.zuPruefenListe} />
-            <OffenKarte
-              offen={dashboard.data.offen}
-              ueberfaellig={dashboard.data.ueberfaellig}
-              wirdEingezogen={dashboard.data.wirdEingezogen}
-              eintraege={dashboard.data.offeneBelege}
-            />
-            <SkontoKarte skonto={dashboard.data.skonto} heute={heute} />
-            <SystemKarte />
-            <PreisaenderungenKarte eintraege={dashboard.data.preisaenderungen} />
-            <VorsteuerKarte vorsteuer={dashboard.data.vorsteuer} jahr={jahr} />
-          </div>
-        </>
+      {aktiv && (
+        <Tabs value={aktiv.id} onValueChange={(id) => onWahl({ dashboard: id })} className="flex flex-col gap-4">
+          <TabsList aria-label="Dashboards">
+            {dashboards.data.map((d) => (
+              <TabsTrigger key={d.id} value={d.id}>
+                {d.name}
+                {d.istMobil && <Icon name="smartphone" label="auf dem Handy" className="text-[16px]" />}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={aktiv.id} className="flex flex-col gap-4">
+            <UebersprungeneKacheln anzahl={aktiv.uebersprungeneKacheln} />
+            {aktiv.kacheln.length === 0 ? (
+              <p className="gedaempft m-0 text-sm">Dieses Dashboard hat noch keine Kacheln.</p>
+            ) : (
+              <Raster dashboard={aktiv} umgebung={{ zeitraum, jahr, heute }} />
+            )}
+          </TabsContent>
+        </Tabs>
       )}
     </main>
   )

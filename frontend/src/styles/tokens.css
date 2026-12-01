@@ -55,6 +55,16 @@
   --color-lila-flaeche: #f0eafb;
   --color-lila-text: #5b2ea6;
 
+  /* Diagrammreihen der Dashboard-Kacheln (Zeilen ohne eigene Farbe), in dieser Reihenfolge vergeben */
+  --color-diagramm-1: #2f2d86;
+  --color-diagramm-2: #0e8a93;
+  --color-diagramm-3: #d0761c;
+  --color-diagramm-4: #7a4fc4;
+  --color-diagramm-5: #2b8a4b;
+  --color-diagramm-6: #c2416b;
+  --color-diagramm-7: #8a6d1f;
+  --color-diagramm-8: #5b6577;
+
   /* Gefährliche Aktionen */
   --color-gefahr: #b42318;
   --color-gefahr-hover: #941d14;
@@ -123,6 +133,15 @@
   --color-petrol-text: #7dd3d9;
   --color-lila-flaeche: #2d2142;
   --color-lila-text: #c8b1f2;
+
+  --color-diagramm-1: #8f8de6;
+  --color-diagramm-2: #4fc3cb;
+  --color-diagramm-3: #f0a35c;
+  --color-diagramm-4: #b393ee;
+  --color-diagramm-5: #6cc78d;
+  --color-diagramm-6: #ef86a8;
+  --color-diagramm-7: #d6b759;
+  --color-diagramm-8: #9aa2b1;
 
   --color-gefahr: #d0453a;
   --color-gefahr-hover: #b42318;
