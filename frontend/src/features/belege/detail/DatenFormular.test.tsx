@@ -59,6 +59,38 @@ describe('Tab „Daten“', () => {
     expect(status()).toHaveTextContent('Änderungen werden automatisch gespeichert')
   })
 
+  it('bearbeitet einen neuen Korrespondenten direkt aus dem Beleg', async () => {
+    db.korrespondenten = db.korrespondenten.map((k) =>
+      // Ohne Bankverbindung: die Demo-IBAN der Fixture besteht die Prüfziffer im Formular nicht.
+      k.id === korrespondentIds.bueroweltKraemer ? { ...k, istNeu: true, bankverbindungen: [] } : k,
+    )
+    const { anfragen } = anfragenMitschneiden()
+    const { nutzer } = await oeffneDaten()
+
+    await waitFor(() => expect(feld('Korrespondent')).toHaveTextContent('neu'))
+    await nutzer.click(within(formular()).getByRole('button', { name: 'Neuen Korrespondenten bearbeiten' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Korrespondent bearbeiten' })
+    const name = await within(dialog).findByLabelText('Name')
+    expect(name).toHaveValue('Bürowelt Krämer KG')
+    await nutzer.clear(within(dialog).getByLabelText('Website'))
+    await nutzer.type(within(dialog).getByLabelText('Website'), 'www.buerowelt-kraemer.de')
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const gesendet = (await anfragen()).filter((a) => a.methode === 'PUT')
+    expect(gesendet).toHaveLength(1)
+    expect(gesendet[0].body).toMatchObject({ name: 'Bürowelt Krämer KG', website: 'www.buerowelt-kraemer.de' })
+    // Gespeichert = geprüft: kein „neu“ und kein Bearbeiten-Link mehr.
+    await waitFor(() =>
+      expect(within(formular()).queryByRole('button', { name: 'Neuen Korrespondenten bearbeiten' })).toBeNull(),
+    )
+  })
+
+  it('bietet bei einem bekannten Korrespondenten kein Bearbeiten an', async () => {
+    await oeffneDaten()
+    expect(within(formular()).queryByRole('button', { name: 'Neuen Korrespondenten bearbeiten' })).toBeNull()
+  })
+
   it('zeigt bei einem Beleg „zu prüfen“ die ausgelesene IBAN mit Bank, BIC und Abgleich', async () => {
     await oeffneDaten()
     expect(feld('IBAN laut Beleg')).toHaveValue('DE12 6805 0101 0012 3456 78')

@@ -33,6 +33,49 @@ public sealed class GrundpreisRechnerTests
         ergebnis.ShouldBe(new Grundpreis((decimal)preis, grundeinheit));
     }
 
+    /// <summary>Regression #15: Abmessungen im Text machen aus einer Stück-Position keinen Meterpreis.</summary>
+    [Theory]
+    [InlineData("Ordner A4, 8 cm Rückenbreite, blau", "Stück")]
+    [InlineData("LED-Panel 62,5 x 62,5 cm UGR < 19", "Stk.")]
+    [InlineData("Akustik-Pendelleuchte Ø 90 cm, anthrazit", "Stk.")]
+    [InlineData("Kabeltrommel 50 m", "St")]
+    [InlineData("Schraube 4x40 mm", "Stck.")]
+    [InlineData("Dübel 6 mm", "stk")]
+    [InlineData("Rohr 2 m", "C62")]
+    [InlineData("Winkel 30 mm", "pcs")]
+    public void Stueck_Einheit_mit_Laenge_im_Text_bleibt_Stueckpreis(string text, string einheit)
+    {
+        GrundpreisRechner.Berechnen(text, 4, einheit, 2.50m).ShouldBe(new Grundpreis(2.50m, "Stück"));
+    }
+
+    [Theory]
+    [InlineData("Haftnotizen 76 × 76 mm, gelb", "XPK")]
+    [InlineData("Gelschreiber 0,5 mm, schwarz", "XPK")]
+    [InlineData("LED-Panel 62,5 x 62,5 cm", null)]
+    [InlineData("Leuchte Ø 90 cm", null)]
+    [InlineData("Schraube 4x40 mm", null)]
+    public void Abmessungen_ergeben_keinen_Meterpreis(string text, string? einheit)
+    {
+        GrundpreisRechner.Berechnen(text, 1, einheit, 6.49m).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("Kabel NYM-J 3x1,5", 50, "m", 0.80, 0.80, "m")]
+    [InlineData("Kabel NYM-J 3x1,5", 50, "Meter", 0.80, 0.80, "m")]
+    [InlineData("Sockelleiste", 12, "lfm", 3.10, 3.10, "m")]
+    [InlineData("Kabel 3 x 1,5 mm² 50 m", 1, null, 40.00, 0.80, "m")]
+    [InlineData("Duplex-Klebeband 5 m", 1, null, 4.00, 0.80, "m")]
+    [InlineData("Mehl Type 405", 2, "Kilogramm", 0.89, 0.89, "kg")]
+    [InlineData("Kugelschreiber", 10, "Stk", 0.99, 0.99, "Stück")]
+    [InlineData("Kugelschreiber", 10, "Stck", 0.99, 0.99, "Stück")]
+    [InlineData("Kugelschreiber", 10, "ST", 0.99, 0.99, "Stück")]
+    [InlineData("Kugelschreiber", 10, "Stk. ", 0.99, 0.99, "Stück")]
+    public void Uebliche_Schreibweisen_der_Einheit(string text, double menge, string? einheit, double einzelpreis, double preis, string grundeinheit)
+    {
+        GrundpreisRechner.Berechnen(text, (decimal)menge, einheit, (decimal)einzelpreis)
+            .ShouldBe(new Grundpreis((decimal)preis, grundeinheit));
+    }
+
     [Theory]
     [InlineData("Beratung", 2, "Std")]
     [InlineData("Kopierpapier A4 80 g/m²", 1, null)]

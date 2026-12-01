@@ -11,17 +11,11 @@ namespace Biber.Invoice.Infrastructure.Module.KorrespondentZuordnung;
 /// <summary>
 /// Schritt 4: Ordnet dem Beleg den Aussteller als Korrespondenten zu – Rangfolge USt-IdNr., IBAN, Name/Alias,
 /// Matching-Regel – und legt sonst einen neuen, ungeprüften Korrespondenten an. Beim Treffer werden fehlende
-/// Angaben ergänzt, nie überschrieben; eine weitere IBAN wird nicht automatisch übernommen.
+/// Angaben ergänzt, nie überschrieben; eine weitere IBAN wird nicht automatisch übernommen. E-Mail und Website
+/// werden, wenn die Extraktion sie nicht liefert, im Volltext gesucht (<see cref="KontaktErkenner"/>).
 /// </summary>
 public sealed class KorrespondentZuordnungSchritt(BiberDbContext db, TimeProvider zeit) : IPipelineSchritt
 {
-    private static readonly HashSet<string> FreemailDomains =
-    [
-        "gmail.com", "googlemail.com", "gmx.de", "gmx.net", "gmx.at", "web.de", "outlook.com", "outlook.de",
-        "hotmail.com", "hotmail.de", "live.com", "live.de", "t-online.de", "yahoo.com", "yahoo.de", "icloud.com",
-        "me.com", "aol.com", "freenet.de", "posteo.de", "mailbox.org", "proton.me", "protonmail.com",
-    ];
-
     public int Reihenfolge => SchrittReihenfolge.Korrespondent;
 
     public string Name => "Korrespondent";
@@ -39,6 +33,8 @@ public sealed class KorrespondentZuordnungSchritt(BiberDbContext db, TimeProvide
         {
             return SchrittErgebnis.Weiter;
         }
+
+        aussteller = MitKontaktAusVolltext(aussteller, kontext.Extraktion!);
 
         var alle = await db.Korrespondenten.OrderBy(k => k.ErstelltAm).ThenBy(k => k.Id).ToListAsync(ct);
         var (treffer, erkennung) = Suchen(alle, aussteller, kontext.Extraktion!.Volltext);
@@ -102,14 +98,31 @@ public sealed class KorrespondentZuordnungSchritt(BiberDbContext db, TimeProvide
                 Ort = Leer(aussteller.Ort),
                 Land = Leer(aussteller.Land),
             },
-            Email = Leer(aussteller.Email),
-            Website = Leer(aussteller.Website),
             IstLieferant = true,
             Geprueft = false,
             ErstelltAm = zeit.GetUtcNow(),
         };
         Ergaenzen(korrespondent, aussteller, kontext.Vorgang.MailAbsender, istNeu: true);
         return korrespondent;
+    }
+
+    /// <summary>
+    /// Ergänzt E-Mail und Website des Ausstellers aus dem Volltext, wenn die Extraktion sie nicht liefert
+    /// (Document Intelligence hat keine Felder dafür, E-Rechnungen keine Website).
+    /// </summary>
+    private static ExtrahiertePartei MitKontaktAusVolltext(ExtrahiertePartei aussteller, ExtraktionsErgebnis extraktion)
+    {
+        if (!string.IsNullOrWhiteSpace(aussteller.Email) && !string.IsNullOrWhiteSpace(aussteller.Website))
+        {
+            return aussteller;
+        }
+
+        var erkannt = KontaktErkenner.Erkennen(extraktion.Volltext, aussteller.Name, extraktion.Empfaenger);
+        return aussteller with
+        {
+            Email = string.IsNullOrWhiteSpace(aussteller.Email) ? erkannt.Email : aussteller.Email,
+            Website = string.IsNullOrWhiteSpace(aussteller.Website) ? erkannt.Website : aussteller.Website,
+        };
     }
 
     /// <summary>
@@ -130,6 +143,16 @@ public sealed class KorrespondentZuordnungSchritt(BiberDbContext db, TimeProvide
 
         BankverbindungenAbgleich.Ergaenzen(
             korrespondent, aussteller.Bankverbindungen, neueUebernehmen: istNeu || korrespondent.Bankverbindungen.Count == 0);
+
+        if (string.IsNullOrWhiteSpace(korrespondent.Email))
+        {
+            korrespondent.Email = Leer(aussteller.Email);
+        }
+
+        if (string.IsNullOrWhiteSpace(korrespondent.Website))
+        {
+            korrespondent.Website = Leer(aussteller.Website);
+        }
 
         if (string.IsNullOrWhiteSpace(korrespondent.Domain))
         {
@@ -161,7 +184,7 @@ public sealed class KorrespondentZuordnungSchritt(BiberDbContext db, TimeProvide
         }
 
         var domain = adresse[(at + 1)..].Trim().TrimEnd('>').Trim().ToLowerInvariant();
-        return domain.Length == 0 || FreemailDomains.Contains(domain) ? null : domain;
+        return domain.Length == 0 || KontaktErkenner.FreemailDomains.Contains(domain) ? null : domain;
     }
 
     private static bool HatAngaben(ExtrahiertePartei p) =>

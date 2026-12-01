@@ -178,6 +178,7 @@ export function Massenaktionen() {
             />
             <KategorieAuswahl
               wert={null}
+              neuAnlegenErlaubt
               onAendern={(kategorieId) =>
                 kategorieId &&
                 ausfuehren({ aktion: 'KategorieSetzen', kategorieId }, (n) => `Kategorie bei ${belegenText(n)} gesetzt`)

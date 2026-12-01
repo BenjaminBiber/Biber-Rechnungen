@@ -223,6 +223,36 @@ public sealed class KorrespondentZuordnungTests(ApiFabrik fabrik)
     }
 
     [Fact]
+    public async Task Email_und_Website_kommen_aus_dem_Volltext()
+    {
+        var kern = Eindeutig();
+        var volltext = $"Rechnung\nKontakt: info@werkstatt-{kern}.de · www.werkstatt-{kern}.de\nZahlbar per PayPal: zahlung@paypal.com";
+
+        var (beleg, _) = await AusfuehrenAsync(Partei($"Werkstatt {kern} GmbH"), volltext);
+
+        var k = await KorrespondentAsync(beleg.KorrespondentId!.Value);
+        k.Email.ShouldBe($"info@werkstatt-{kern}.de");
+        k.Website.ShouldBe($"https://www.werkstatt-{kern}.de");
+        k.Domain.ShouldBe($"werkstatt-{kern}.de");
+    }
+
+    [Fact]
+    public async Task Ergaenzt_fehlende_Email_und_Website_beim_Treffer_ohne_zu_ueberschreiben()
+    {
+        var kern = Eindeutig();
+        var mitEmail = Testdaten.Korrespondent($"Bestand {kern}");
+        mitEmail.Email = "alt@bestand.example";
+        await fabrik.SpeichernAsync(mitEmail);
+
+        var (beleg, _) = await AusfuehrenAsync(Partei($"Bestand {kern}"), $"neu@bestand-{kern}.de · https://bestand-{kern}.de");
+
+        beleg.KorrespondentId.ShouldBe(mitEmail.Id);
+        var k = await KorrespondentAsync(mitEmail.Id);
+        k.Email.ShouldBe("alt@bestand.example");
+        k.Website.ShouldBe($"https://bestand-{kern}.de");
+    }
+
+    [Fact]
     public async Task Zweiter_Lauf_legt_keinen_zweiten_Korrespondenten_an()
     {
         var name = $"Einmalig {Eindeutig()} GmbH";
