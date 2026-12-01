@@ -9,6 +9,7 @@ using Biber.Invoice.Contracts.Dto.Korrespondenten;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Regeln;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
 using Biber.Invoice.Infrastructure.Module.Banken;
 using Biber.Invoice.Infrastructure.Module.FachlicheDublette.Domain.Regeln;
 using Biber.Invoice.Infrastructure.Module.Skonto;
@@ -33,7 +34,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
 
     public async Task<BelegListeDto> SuchenAsync(BelegFilterDto filter, CancellationToken ct)
     {
-        var heute = Heute();
+        var heute = await HeuteAsync(ct);
         var modus = await ModusAsync(ct);
         var gefiltert = Filtern(filter, heute, modus);
         var seite = Math.Max(1, filter.Seite);
@@ -52,7 +53,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
 
     public async Task<BelegZaehlerDto> ZaehlerAsync(CancellationToken ct)
     {
-        var heute = Heute();
+        var heute = await HeuteAsync(ct);
         var basis = db.Belege.AsNoTracking().Grundmenge().OhneDubletten();
         var inbox = basis.NurInbox();
         var zuPruefen = basis.NurZuPruefen();
@@ -89,7 +90,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             return null;
         }
 
-        var heute = Heute();
+        var heute = await HeuteAsync(ct);
         var modus = await ModusAsync(ct);
         var kopf = Eintrag(await db.Belege.AsNoTracking().Where(b => b.Id == id).Select(Projektion).FirstAsync(ct), heute, modus);
         var toleranz = (await einstellungen.LesenAsync<PruefEinstellungen>(ct)).SummenToleranz;
@@ -238,7 +239,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
     public async Task<BelegNachbarnDto> NachbarnAsync(Guid id, BelegFilterDto filter, CancellationToken ct)
     {
         await SicherstellenAsync(id, ct);
-        var ids = await Sortieren(Filtern(filter, Heute(), await ModusAsync(ct)), filter).Select(b => b.Id).ToListAsync(ct);
+        var ids = await Sortieren(Filtern(filter, await HeuteAsync(ct), await ModusAsync(ct)), filter).Select(b => b.Id).ToListAsync(ct);
         var index = ids.IndexOf(id);
         if (index < 0)
         {
@@ -294,7 +295,7 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             LIMIT {anzahl}
             """).ToListAsync(ct);
 
-        var heute = Heute();
+        var heute = await HeuteAsync(ct);
         var modus = await ModusAsync(ct);
         var zeilen = await db.Belege.AsNoTracking().Where(b => ids.Contains(b.Id)).Select(Projektion).ToListAsync(ct);
         return [.. zeilen.OrderBy(z => ids.IndexOf(z.Id)).Select(z => Eintrag(z, heute, modus))];
@@ -415,7 +416,8 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
         }
     }
 
-    private DateOnly Heute() => DateOnly.FromDateTime(zeit.GetUtcNow().UtcDateTime);
+    private async Task<DateOnly> HeuteAsync(CancellationToken ct) =>
+        AuswertungsZeit.Heute(zeit, (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).Zeitzone);
 
     private async Task<LastschriftModus> ModusAsync(CancellationToken ct) =>
         (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
@@ -424,26 +426,8 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
     {
         var abfrage = db.Belege.AsNoTracking().Grundmenge().MitAnsicht(filter.Ansicht, heute);
         abfrage = Suchen(abfrage, filter.Suche, filter.Suchfeld);
-
-        foreach (var tagId in filter.TagIds.Distinct())
-        {
-            abfrage = abfrage.Where(b => b.Tags.Any(t => t.TagId == tagId));
-        }
-
-        if (filter.KorrespondentIds.Length > 0)
-        {
-            var korrespondentIds = filter.KorrespondentIds;
-            abfrage = abfrage.Where(b => b.KorrespondentId != null && korrespondentIds.Contains(b.KorrespondentId.Value));
-        }
-
-        if (filter.KategorieIds.Length > 0)
-        {
-            var kategorieIds = filter.KategorieIds;
-            // Eine Oberkategorie schließt ihre Unterkategorien ein.
-            abfrage = abfrage.Where(b => b.KategorieId != null
-                && (kategorieIds.Contains(b.KategorieId.Value)
-                    || (b.Kategorie!.ElternId != null && kategorieIds.Contains(b.Kategorie.ElternId.Value))));
-        }
+        abfrage = abfrage.MitStammdatenFilter(filter.TagIds, filter.KorrespondentIds, filter.KategorieIds);
+        abfrage = abfrage.MitRichtung(filter.Richtung).MitBelegarten(filter.Belegarten);
 
         if (filter.Von is { } von)
         {

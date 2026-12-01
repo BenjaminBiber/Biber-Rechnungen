@@ -3,7 +3,7 @@ import { useIsFetching } from '@tanstack/react-query'
 import { belegeKeys } from '@/api/belege'
 import { useKorrespondenten } from '@/api/korrespondenten'
 import { useKategorien } from '@/api/tags'
-import type { ImportQuelle, Zahlstatus } from '@/api/typen'
+import type { Belegart, ImportQuelle, Richtung, Zahlstatus } from '@/api/typen'
 import { BetragAuswahl } from '@/components/auswahl/BetragAuswahl'
 import { Option, Suchfeld, useListenNavigation } from '@/components/auswahl/gemeinsam'
 import { TagAuswahl } from '@/components/auswahl/TagAuswahl'
@@ -14,6 +14,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -23,10 +24,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { kategorieBaum } from '@/lib/kategorien'
 import { filterWert, useNamen, type Namen } from './filterWerte'
 import {
+  belegartText,
+  belegartWerte,
   filterZurueckgesetzt,
   quelleIcon,
   quellenWerte,
   quelleText,
+  richtungText,
+  richtungWerte,
   zahlstatusText,
   zahlstatusWerte,
   type BelegeSuche,
@@ -35,7 +40,8 @@ import {
 
 export const SUCHE_ENTPRELLT_MS = 300
 
-type LeistenFilter = 'tags' | 'korrespondent' | 'kategorie' | 'datum' | 'betrag' | 'zahlstatus' | 'herkunft'
+type LeistenFilter =
+  'tags' | 'korrespondent' | 'kategorie' | 'datum' | 'betrag' | 'zahlstatus' | 'herkunft' | 'belegart'
 
 /** Filter der Leiste in der Reihenfolge des Menüs „Filter hinzufügen“. */
 const leistenFilter: LeistenFilter[] = [
@@ -46,6 +52,7 @@ const leistenFilter: LeistenFilter[] = [
   'betrag',
   'zahlstatus',
   'herkunft',
+  'belegart',
 ]
 
 const filterInfo: Record<LeistenFilter, { titel: string; icon: string }> = {
@@ -56,6 +63,7 @@ const filterInfo: Record<LeistenFilter, { titel: string; icon: string }> = {
   betrag: { titel: 'Betrag', icon: 'euro' },
   zahlstatus: { titel: 'Zahlstatus', icon: 'paid' },
   herkunft: { titel: 'Herkunft', icon: 'input' },
+  belegart: { titel: 'Belegart', icon: 'receipt_long' },
 }
 
 /** Kurztext des gesetzten Werts („Hostwerk Süd GmbH“, „2 gewählt“, „Netto ab 200 €“ …), leer wenn nicht gesetzt. */
@@ -85,6 +93,8 @@ function ohneFilter(art: LeistenFilter): Partial<BelegeSuche> {
       return { zahlstatus: undefined }
     case 'herkunft':
       return { quellen: undefined }
+    case 'belegart':
+      return { richtung: undefined, belegarten: undefined }
   }
 }
 
@@ -187,6 +197,45 @@ export function Filterleiste({ zustand, heute = new Date() }: { zustand: ListenZ
                 >
                   <Icon name={quelleIcon[q]} />
                   {quelleText[q]}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )
+      case 'belegart':
+        // Ein Menü für Richtung (Auswahl) und Belegarten (Mehrfachauswahl); es bleibt beim Wählen offen.
+        return (
+          <DropdownMenu defaultOpen={anfangsOffen}>
+            <DropdownMenuTrigger asChild>{ausloeser}</DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuLabel>Richtung</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={suche.richtung ?? ''}
+                onValueChange={(wert) => setze({ richtung: (wert || undefined) as Richtung | undefined })}
+              >
+                <DropdownMenuRadioItem value="" onSelect={(e) => e.preventDefault()}>
+                  Alle
+                </DropdownMenuRadioItem>
+                {richtungWerte.map((r) => (
+                  <DropdownMenuRadioItem key={r} value={r} onSelect={(e) => e.preventDefault()}>
+                    {richtungText[r]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Belegart</DropdownMenuLabel>
+              {belegartWerte.map((b) => (
+                <DropdownMenuCheckboxItem
+                  key={b}
+                  checked={suche.belegarten?.includes(b) ?? false}
+                  onSelect={(e) => e.preventDefault()}
+                  onCheckedChange={(an) => {
+                    const alt = suche.belegarten ?? []
+                    const liste: Belegart[] = an ? [...alt, b] : alt.filter((x) => x !== b)
+                    setze({ belegarten: liste.length ? liste : undefined })
+                  }}
+                >
+                  {belegartText[b]}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>

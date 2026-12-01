@@ -49,10 +49,7 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
             jahr = heute.Year;
         }
 
-        // Stichtag: heute im laufenden Jahr, sonst das Ende (vergangen) bzw. der Anfang (künftig) des Jahres.
-        var stichtag = jahr == heute.Year ? heute
-            : jahr < heute.Year ? new DateOnly(jahr, 12, 31)
-            : new DateOnly(jahr, 1, 1);
+        var stichtag = AuswertungsZeit.Stichtag(jahr, heute);
 
         var tage = await TagesSummenAsync(new DateOnly(jahr - 1, 1, 1), new DateOnly(jahr, 12, 31), ct);
         var kategorien = await db.Kategorien.AsNoTracking().ToDictionaryAsync(k => k.Id, ct);
@@ -156,17 +153,8 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
             && b.Brutto != null
             && b.Rechnungsdatum != null);
 
-    private async Task<DateOnly> HeuteAsync(CancellationToken ct)
-    {
-        var allgemein = await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct);
-        var jetzt = zeit.GetUtcNow();
-        if (TimeZoneInfo.TryFindSystemTimeZoneById(allgemein.Zeitzone, out var zone))
-        {
-            jetzt = TimeZoneInfo.ConvertTime(jetzt, zone);
-        }
-
-        return DateOnly.FromDateTime(jetzt.DateTime);
-    }
+    private async Task<DateOnly> HeuteAsync(CancellationToken ct) =>
+        AuswertungsZeit.Heute(zeit, (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).Zeitzone);
 
     /// <summary>Summen je Rechnungsdatum und Kategorie – Grundlage für Kacheln, Monatswerte und Vorsteuer.</summary>
     private async Task<List<TagesSumme>> TagesSummenAsync(DateOnly von, DateOnly bis, CancellationToken ct) =>
@@ -446,7 +434,7 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
         return new DiVerbrauchDto($"{monat:yyyy-MM}", seiten, di.Monatslimit, prozent, wartend > 0, wartend);
     }
 
-    private static LogoDto Logo(Korrespondent k)
+    internal static LogoDto Logo(Korrespondent k)
     {
         var initialen = string.Concat(
             k.Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)

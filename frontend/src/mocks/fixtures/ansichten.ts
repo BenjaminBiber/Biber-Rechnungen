@@ -15,6 +15,8 @@ export const standardFilter: BelegFilter = {
   betragBis: null,
   betragArt: 'Brutto',
   zahlstatus: null,
+  richtung: null,
+  belegarten: [],
   quellen: [],
   dublettenAusschliessen: true,
   sortierung: 'Rechnungsdatum',

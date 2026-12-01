@@ -66,6 +66,30 @@ public sealed class ZahlstatusRegelTests
             _ => ZahlstatusRegel.IstOffen(z, l, d).ShouldBe(offen));
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("2026-11-23", true)]
+    [InlineData("2026-12-01", true)]
+    [InlineData("2026-11-22", false)]
+    public void OffenNichtUeberfaellig_schliesst_ueberfaellige_aus(string? faellig, bool erwartet)
+    {
+        var beleg = new Beleg { Faelligkeitsdatum = faellig is null ? null : DateOnly.Parse(faellig) };
+
+        ZahlstatusRegel.OffenNichtUeberfaellig(new DateOnly(2026, 11, 23)).Compile()(beleg).ShouldBe(erwartet);
+    }
+
+    [Fact]
+    public void OffenNichtUeberfaellig_gilt_nicht_fuer_Dubletten_und_getaggte_Belege()
+    {
+        var regel = ZahlstatusRegel.OffenNichtUeberfaellig(new DateOnly(2026, 11, 23)).Compile();
+
+        regel(new Beleg { DuplikatVonId = Guid.NewGuid() }).ShouldBeFalse();
+        regel(MitTag(new Tag { IstZahlungsTag = true })).ShouldBeFalse();
+        regel(MitTag(new Tag { IstLastschriftTag = true })).ShouldBeFalse();
+    }
+
+    private static Beleg MitTag(Tag tag) => new() { Tags = [new BelegTag { Tag = tag }] };
+
     private static DateOnly? Faellig(int? tage) => tage is { } t ? Heute.AddDays(t) : null;
 
     private static Beleg Beleg(bool zahlungsTag, bool lastschriftTag, DateOnly? faellig, bool dublette)

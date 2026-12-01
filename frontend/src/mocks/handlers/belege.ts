@@ -166,6 +166,8 @@ export function filtereBelege(parameter: URLSearchParams): BelegDetail[] {
   const betragBis = zahl(parameter, 'betragBis')
   const betragArt = parameter.get('betragArt') ?? 'Brutto'
   const zahlstatus = parameter.get('zahlstatus') as Zahlstatus | null
+  const richtung = parameter.get('richtung')
+  const belegarten = parameter.getAll('belegarten')
   const ohneDubletten = wahr(parameter, 'dublettenAusschliessen') ?? true
   const sortierung = (parameter.get('sortierung') ?? 'Rechnungsdatum') as BelegSortierung
   const absteigend = wahr(parameter, 'absteigend') ?? true
@@ -189,6 +191,9 @@ export function filtereBelege(parameter: URLSearchParams): BelegDetail[] {
     if (betragVon !== undefined && betrag < betragVon) return false
     if (betragBis !== undefined && betrag > betragBis) return false
     if (zahlstatus && !passtZumZahlstatus(b, zahlstatus)) return false
+    // `BelegDetailDto` hat keine Richtung; im Mock ist jeder Beleg eingehend (wie jeder verarbeitete Beleg im Backend).
+    if (richtung && richtung !== 'Eingang') return false
+    if (belegarten.length && !belegarten.includes(b.belegart)) return false
     if (ohneDubletten && b.istDublette) return false
     return true
   })

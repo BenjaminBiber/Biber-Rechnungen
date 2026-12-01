@@ -8,6 +8,7 @@ using Biber.Invoice.Contracts.Dto.Korrespondenten;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Regeln;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
 using Biber.Invoice.Infrastructure.Module.Banken;
 using Biber.Invoice.Infrastructure.Module.Skonto;
 using Biber.Invoice.Infrastructure.Persistenz;
@@ -84,7 +85,7 @@ public sealed class KorrespondentDienst(BiberDbContext db, IEinstellungen einste
             return null;
         }
 
-        var heute = DateOnly.FromDateTime(zeit.GetUtcNow().UtcDateTime);
+        var heute = AuswertungsZeit.Heute(zeit, (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).Zeitzone);
         var belege = await BelegZeilen(db.Belege.Where(b => b.KorrespondentId == id)).ToListAsync(ct);
 
         var imJahr = belege.Where(b => b.Rechnungsdatum?.Year == jahr).ToList();

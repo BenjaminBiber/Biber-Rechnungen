@@ -28,6 +28,8 @@ public static class BelegFilterLeser
             BetragBis = Betrag(query, "betragBis", fehler),
             BetragArt = EnumWert(query, "betragArt", standard.BetragArt, fehler),
             Zahlstatus = Text(query, "zahlstatus") is null ? null : EnumWert(query, "zahlstatus", Zahlstatus.Offen, fehler),
+            Richtung = Text(query, "richtung") is null ? null : EnumWert(query, "richtung", Richtung.Eingang, fehler),
+            Belegarten = [.. Werte(query, "belegarten").Select(w => EnumAus<Belegart>("belegarten", w, fehler)).OfType<Belegart>()],
             Quellen = [.. Werte(query, "quellen").Select(w => EnumAus<ImportQuelle>("quellen", w, fehler)).OfType<ImportQuelle>()],
             DublettenAusschliessen = Bool(query, "dublettenAusschliessen", standard.DublettenAusschliessen, fehler),
             Sortierung = EnumWert(query, "sortierung", standard.Sortierung, fehler),

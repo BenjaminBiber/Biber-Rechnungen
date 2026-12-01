@@ -1,0 +1,2200 @@
+# Dashboard-Baukasten – Umsetzungsplan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Das fest verdrahtete Dashboard wird ein Baukasten: Admins legen benannte Dashboards an und konfigurieren
+je Kachel Kennzahl, Gruppierung, Zeitraum, Filter und Anzeigeart.
+
+**Architecture:** Eine generische Abfrage-Engine (`AuswertungsAbfrage`) rechnet Auswertungs-Kacheln; die heutigen
+Spezialkarten leben als Fertigkacheln weiter. Dashboards liegen als jsonb in einer Tabelle, die Anzeige holt die
+Daten je Kachel per GET, der Editor die Vorschau per POST. Die Lieferung läuft in fünf Phasen, jede für sich
+lauffähig. Dieser Plan beschreibt Phase 1 im Detail und die Phasen 2–5 als Gliederung; deren Details kommen in
+diese Datei, wenn sie anstehen.
+
+**Tech Stack:** .NET 10 Minimal APIs, EF Core + Npgsql (Postgres 17, snake_case, Enums als Text), xUnit + Shouldly,
+Testcontainers + Respawn; React 19 + TypeScript, Vite, TanStack Router/Query, openapi-fetch, Vitest, MSW.
+
+Spec: `docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md` ·
+Tickets: MCA-0112 (Phase 1) bis MCA-0116 (Phase 5)
+
+## Global Constraints
+
+- **Grundmenge der Engine:** immer `Status == Fertig` und `DuplikatVonId == null`.
+- **Richtung:** Vorgabe `Eingang`; `null` = beide Richtungen.
+- **Beträge:** Ist Kennzahl oder Nebenkennzahl ein Betrag (alles außer `Anzahl`), zählen nur Belege mit
+  `Waehrung == "EUR" && Brutto != null`.
+- **Zeit:** Zeitbasis ist immer `Rechnungsdatum`. Ein Zeitraum ungleich `Gesamt` oder eine Zeit-Gruppierung
+  (`Monat`, `Quartal`, `Jahr`) schließt Belege ohne Rechnungsdatum aus.
+- **Gutschriften negativ:** `b.Belegart == Belegart.Gutschrift ? -Math.Abs(x) : x` für Brutto, Netto und Steuer
+  (wie `AuswertungsDienst.KostenAsync`).
+- **Stichtag:** im laufenden Jahr heute, in einem vergangenen Jahr der 31.12., in einem künftigen der 1.1.
+  „Heute" kommt aus `AuswertungsZeit.Heute(zeit, AllgemeinEinstellungen.Zeitzone)`.
+- **Änderung in Prozent:** `vorjahr == 0 ? null : Math.Round((summe - vorjahr) / Math.Abs(vorjahr) * 100, 1, MidpointRounding.AwayFromZero)`.
+- **Durchschnitt:** `anzahl == 0 ? 0 : Math.Round(brutto / anzahl, 2, MidpointRounding.AwayFromZero)`.
+- **Besondere Schlüssel:** `ohne` (leere Gruppe), `sonstige` (Top-N-Rest), `gesamt` (Gruppierung `Keine`).
+- **Texte:** „Ohne Kategorie", „Ohne Korrespondent", „Ohne Tag", „Sonstige", „Gesamt", „Überfällig",
+  „Wird eingezogen". Farbe der leeren Kategorie: `#9AA1AD`.
+- **Zahlstatus** steht ausschließlich in `Domain/Regeln/ZahlstatusRegel.cs`.
+- **Kompatibilität Anzeige ↔ Gruppierung** steht ausschließlich in `KachelRegeln`; `docs/api/kachel-regeln.json` ist
+  der Abgleich fürs Frontend.
+- Deutsche Bezeichner. DTOs als `sealed record` unter `Contracts/Dto`. Routen als Konstanten in `ApiRouten`.
+  Neue Enum-Werte nur anhängen. `TreatWarningsAsErrors` ist an.
+- Jeder Endpunkt: genau eine Richtlinie, ein Eintrag in `tests/Biber.Invoice.UnitTests/Vertrag/ApiEndpunkte.cs`.
+  Nach einer Vertragsänderung (aus dem Repo-Wurzelordner):
+  `BIBER_OPENAPI_SCHREIBEN=1 dotnet test backend/tests/Biber.Invoice.UnitTests --filter OpenApiVertragTests`
+  (PowerShell: `$env:BIBER_OPENAPI_SCHREIBEN = '1'; dotnet test …; Remove-Item Env:BIBER_OPENAPI_SCHREIBEN`).
+- `OpenApiVertragTests.Jedes_Objekt_Schema_hat_einen_gleichnamigen_Record_und_umgekehrt` verlangt, dass jeder Record
+  unter `Contracts/Dto` im Vertrag vorkommt. **Von Task 1 bis Task 6 ist dieser Test rot** („Records ohne Schema");
+  Task 6 trägt den Endpunkt ein und erzeugt den Vertrag neu. Bis dahin Unit-Tests mit `--filter` ausführen.
+  Deshalb legt Phase 1 nur die DTOs an, die der Endpunkt aus Phase 1 benutzt (keine Kachel-/Dashboard-Records).
+- `frontend/src/api/schema.test.ts` und die beiden `abdeckung.test.ts` sind von Task 6 bis Task 7 rot; Task 7
+  erzeugt `schema.d.ts` neu und ergänzt Hook und MSW-Handler.
+- Integrationstests brauchen Docker (Testcontainers). Einstellungen werden zwischengespeichert und überleben den
+  Datenbank-Reset der Tests.
+- Läuft `Biber.Invoice.Api` gerade in der IDE, sperrt sie `backend/src/Biber.Invoice.Api/bin/Debug`. Dann den
+  Solution-Build und die Integrationstests mit `--artifacts-path <Ordner außerhalb des Repos>` ausführen; die
+  laufende Sitzung nicht beenden.
+- **Commits nur nach Ansage des Nutzers.** Jede Task endet mit dem Abhaken des Board-Schritts
+  (`nexus board step MCA-0112 <n> --by claude`) und nennt eine Commit-Nachricht für später.
+- Nicht anfassen: `backend/src/Biber.Invoice.Api/appsettings.Development.json` (lokale Änderung des Nutzers) und
+  der Ordner `tools/`.
+
+---
+
+## Phase 1 – Abfrage-Engine (MCA-0112)
+
+Sichtbar ist nach dieser Phase noch nichts. Ergebnis: `POST /api/auswertung/abfrage` liefert für jede zulässige
+Kachel-Definition das Ergebnis; Gleichwertigkeitstests belegen, dass die künftigen Standard-Kacheln dieselben
+Zahlen liefern wie das heutige `DashboardDto`.
+
+### Dateien
+
+| Datei | Aufgabe |
+| --- | --- |
+| `backend/src/Biber.Invoice.Contracts/Dto/Auswertung/DashboardBaukastenDtos.cs` (neu) | Enums und DTOs der Abfrage |
+| `backend/src/Biber.Invoice.Contracts/Dienste/IAuswertungsAbfrage.cs` (neu) | Schnittstelle der Engine |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsZeit.cs` (neu) | „Heute", Stichtag, Zeitraum auflösen, Schlüssel und Namen von Zeitabschnitten |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/KachelRegeln.cs` (neu) | Zulässige Kombinationen, Prüfung, JSON-Abbild |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsAbfrage.cs` (neu) | Engine |
+| `backend/src/Biber.Invoice.Domain/Regeln/ZahlstatusRegel.cs` | neuer Ausdruck `OffenNichtUeberfaellig` |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Belege/Lesen/BelegAbfragen.cs` | `MitRichtung`, `MitBelegarten`, `MitStammdatenFilter` |
+| `backend/src/Biber.Invoice.Contracts/Dto/Belege/BelegFilterDto.cs`, `Api/Module/Belege/BelegFilterLeser.cs` | Filter `Richtung`, `Belegarten` |
+| `backend/src/Biber.Invoice.Api/Module/Auswertung/AuswertungEndpunkte.cs`, `Contracts/ApiRouten.cs` | Endpunkt |
+| `docs/api/openapi.json`, `docs/api/kachel-regeln.json` | Verträge |
+| `frontend/src/api/auswertung.ts`, `src/mocks/handlers/auswertung.ts`, `src/features/dashboard/regeln.ts` (neu) | Frontend-Minimum |
+
+### Task 1: Verträge und Zeitauflösung
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Contracts/Dto/Auswertung/DashboardBaukastenDtos.cs`
+- Create: `backend/src/Biber.Invoice.Contracts/Dienste/IAuswertungsAbfrage.cs`
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsZeit.cs`
+- Test: `backend/tests/Biber.Invoice.UnitTests/Auswertung/AuswertungsZeitTests.cs`
+
+**Interfaces:**
+
+- Consumes: `Domain.Enums.Richtung`, `Belegart`, `Zahlstatus`; `Contracts.Dto.Belege.BelegAnsicht`; `Contracts.Dto.LogoDto`.
+- Produces: alle Enums und DTOs unten; `IAuswertungsAbfrage.AbfragenAsync`; `AuswertungsZeit.Heute`, `.Stichtag`,
+  `.Aufloesen`, `.MonatSchluessel`, `.QuartalSchluessel`, `.MonatName`, `.MonatKurz`; Record `AufgeloesterZeitraum`.
+
+- [ ] **Step 1: DTO-Datei anlegen**
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Domain.Enums;
+
+namespace Biber.Invoice.Contracts.Dto.Auswertung;
+
+public enum AuswertungKennzahl
+{
+    Brutto,
+    Netto,
+    Steuer,
+    Anzahl,
+    DurchschnittBrutto,
+}
+
+public enum AuswertungGruppierung
+{
+    Keine,
+    Monat,
+    Quartal,
+    Jahr,
+    Kategorie,
+    Oberkategorie,
+    Korrespondent,
+    Tag,
+    Zahlstatus,
+    Belegart,
+}
+
+/// <summary><see cref="Dashboard"/> folgt dem Umschalter im Seitenkopf; alle anderen beziehen sich auf den Stichtag.</summary>
+public enum AuswertungZeitraum
+{
+    Dashboard,
+    Monat,
+    Quartal,
+    Jahr,
+    JahrBisStichtag,
+    Letzte12Monate,
+    Vorjahr,
+    Gesamt,
+}
+
+public enum AuswertungAnzeige
+{
+    Zahl,
+    Balken,
+    Linie,
+    Ring,
+    Rangliste,
+    Tabelle,
+}
+
+/// <summary>Umschalter im Seitenkopf des Dashboards.</summary>
+public enum DashboardZeitraum
+{
+    Monat,
+    Quartal,
+    Jahr,
+}
+
+/// <summary>Filter einer Auswertungs-Kachel. <see cref="Richtung"/> <c>null</c> = beide Richtungen.</summary>
+public sealed record AuswertungFilterDto
+{
+    public Richtung? Richtung { get; init; } = Domain.Enums.Richtung.Eingang;
+    public Belegart[] Belegarten { get; init; } = [];
+    public BelegAnsicht Ansicht { get; init; } = BelegAnsicht.Alle;
+    public Zahlstatus? Zahlstatus { get; init; }
+    public Guid[] KategorieIds { get; init; } = [];
+    public Guid[] KorrespondentIds { get; init; } = [];
+    public Guid[] TagIds { get; init; } = [];
+}
+
+/// <summary>Definition einer Auswertungs-Kachel: Kennzahl × Gruppierung × Zeitraum × Filter × Anzeigeart.</summary>
+public sealed record AuswertungKachelDto
+{
+    public AuswertungKennzahl Kennzahl { get; init; } = AuswertungKennzahl.Brutto;
+    public AuswertungKennzahl? Nebenkennzahl { get; init; }
+    public AuswertungGruppierung Gruppierung { get; init; } = AuswertungGruppierung.Keine;
+    public AuswertungGruppierung? Unterteilung { get; init; }
+    public AuswertungZeitraum Zeitraum { get; init; } = AuswertungZeitraum.Dashboard;
+    public bool VergleichVorjahr { get; init; }
+    public int? Limit { get; init; }
+    public bool LeereGruppeAusblenden { get; init; }
+    public AuswertungFilterDto Filter { get; init; } = new();
+    public AuswertungAnzeige Anzeige { get; init; } = AuswertungAnzeige.Zahl;
+}
+
+/// <summary>Abfrage einer Kachel; <see cref="Zeitraum"/> und <see cref="Jahr"/> sind die Wahl im Seitenkopf.</summary>
+public sealed record AuswertungAbfrageDto
+{
+    public AuswertungKachelDto Kachel { get; init; } = new();
+    public DashboardZeitraum Zeitraum { get; init; } = DashboardZeitraum.Monat;
+
+    /// <summary><c>null</c> = laufendes Jahr.</summary>
+    public int? Jahr { get; init; }
+}
+
+/// <summary>
+/// Ergebnis einer Auswertung. <see cref="Summe"/> ist die Kennzahl über die ganze Menge (auch bei
+/// <see cref="Mehrfachzuordnung"/>, wo die Zeilen zusammen mehr ergeben).
+/// </summary>
+public sealed record AuswertungErgebnisDto(
+    AuswertungsZeitraumDto Zeitraum,
+    AuswertungZeileDto[] Zeilen,
+    decimal Summe,
+    decimal? SummeVorjahr,
+    decimal? AenderungProzent,
+    int AnzahlBelege,
+    bool Mehrfachzuordnung,
+    string[] Hinweise);
+
+/// <summary>Vom Server aufgelöster Zeitraum; <c>null</c>-Grenzen bei „Gesamt".</summary>
+public sealed record AuswertungsZeitraumDto(DateOnly? Von, DateOnly? Bis, string Bezeichnung, string? Vergleichsbezeichnung);
+
+/// <summary>
+/// Zeile einer Auswertung. <see cref="Schluessel"/> ist <c>yyyy-MM</c>, <c>yyyy-Qn</c>, <c>yyyy</c>, eine ID, ein
+/// Enum-Name oder <c>ohne</c>/<c>sonstige</c>/<c>gesamt</c>. <see cref="Farbe"/> gibt es nur für Kategorien.
+/// </summary>
+public sealed record AuswertungZeileDto(
+    string Schluessel,
+    string Bezeichnung,
+    Guid? Id,
+    string? Farbe,
+    LogoDto? Logo,
+    decimal Wert,
+    decimal? Nebenwert,
+    decimal? Vorjahr,
+    int AnzahlBelege,
+    AuswertungTeilDto[] Teile);
+
+/// <summary>Anteil einer Unterteilung an einer Zeile.</summary>
+public sealed record AuswertungTeilDto(string Schluessel, string Bezeichnung, Guid? Id, string? Farbe, decimal Wert);
+```
+
+- [ ] **Step 2: Schnittstelle anlegen**
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+
+namespace Biber.Invoice.Contracts.Dienste;
+
+/// <summary>Rechnet eine Auswertungs-Kachel. Die Definition muss <c>KachelRegeln.Pruefen</c> bestehen.</summary>
+public interface IAuswertungsAbfrage
+{
+    Task<AuswertungErgebnisDto> AbfragenAsync(AuswertungAbfrageDto abfrage, CancellationToken ct);
+}
+```
+
+- [ ] **Step 3: Fehlschlagende Tests schreiben** (`AuswertungsZeitTests.cs`)
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+
+namespace Biber.Invoice.UnitTests.Auswertung;
+
+public sealed class AuswertungsZeitTests
+{
+    private static readonly DateOnly Heute = new(2026, 11, 23);
+
+    [Fact]
+    public void Heute_richtet_sich_nach_der_Zeitzone()
+    {
+        var zeit = new Uhr(new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.Zero));
+
+        AuswertungsZeit.Heute(zeit, "Europe/Berlin").ShouldBe(new DateOnly(2027, 1, 1));
+        AuswertungsZeit.Heute(zeit, "gibt/es-nicht").ShouldBe(new DateOnly(2026, 12, 31));
+    }
+
+    [Theory]
+    [InlineData(2026, "2026-11-23")]
+    [InlineData(2025, "2025-12-31")]
+    [InlineData(2027, "2027-01-01")]
+    public void Stichtag(int jahr, string erwartet) =>
+        AuswertungsZeit.Stichtag(jahr, Heute).ShouldBe(DateOnly.Parse(erwartet));
+
+    public static TheoryData<AuswertungZeitraum, string?, string?, string, string?, string?, string?> Faelle => new()
+    {
+        { AuswertungZeitraum.Monat, "2026-11-01", "2026-11-30", "November 2026", "2025-11-01", "2025-11-30", "Nov 2025" },
+        { AuswertungZeitraum.Quartal, "2026-10-01", "2026-12-31", "Q4 2026", "2025-10-01", "2025-12-31", "Q4 2025" },
+        { AuswertungZeitraum.Jahr, "2026-01-01", "2026-12-31", "2026", "2025-01-01", "2025-12-31", "2025" },
+        { AuswertungZeitraum.JahrBisStichtag, "2026-01-01", "2026-11-23", "Jan–Nov 2026", "2025-01-01", "2025-11-23", "Jan–Nov 2025" },
+        { AuswertungZeitraum.Letzte12Monate, "2025-12-01", "2026-11-30", "Dez 2025 – Nov 2026", "2024-12-01", "2025-11-30", "Dez 2024 – Nov 2025" },
+        { AuswertungZeitraum.Vorjahr, "2025-01-01", "2025-12-31", "2025", "2024-01-01", "2024-12-31", "2024" },
+        { AuswertungZeitraum.Gesamt, null, null, "Gesamt", null, null, null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Faelle))]
+    public void Aufloesen_im_laufenden_Jahr(
+        AuswertungZeitraum zeitraum, string? von, string? bis, string bezeichnung, string? vergleichVon, string? vergleichBis, string? vergleich)
+    {
+        var ergebnis = AuswertungsZeit.Aufloesen(zeitraum, DashboardZeitraum.Monat, 2026, Heute);
+
+        ergebnis.ShouldBe(new AufgeloesterZeitraum(Datum(von), Datum(bis), bezeichnung, Datum(vergleichVon), Datum(vergleichBis), vergleich));
+    }
+
+    [Fact]
+    public void Dashboard_folgt_dem_Umschalter()
+    {
+        AuswertungsZeit.Aufloesen(AuswertungZeitraum.Dashboard, DashboardZeitraum.Quartal, 2026, Heute)
+            .ShouldBe(AuswertungsZeit.Aufloesen(AuswertungZeitraum.Quartal, DashboardZeitraum.Monat, 2026, Heute));
+        AuswertungsZeit.Aufloesen(AuswertungZeitraum.Dashboard, DashboardZeitraum.Jahr, 2026, Heute).Bezeichnung.ShouldBe("2026");
+    }
+
+    [Fact]
+    public void Vergangenes_Jahr_nimmt_den_Dezember()
+    {
+        AuswertungsZeit.Aufloesen(AuswertungZeitraum.Monat, DashboardZeitraum.Monat, 2025, Heute)
+            .ShouldBe(new AufgeloesterZeitraum(new(2025, 12, 1), new(2025, 12, 31), "Dezember 2025", new(2024, 12, 1), new(2024, 12, 31), "Dez 2024"));
+        AuswertungsZeit.Aufloesen(AuswertungZeitraum.JahrBisStichtag, DashboardZeitraum.Monat, 2025, Heute)
+            .ShouldBe(new AufgeloesterZeitraum(new(2025, 1, 1), new(2025, 12, 31), "Jan–Dez 2025", new(2024, 1, 1), new(2024, 12, 31), "Jan–Dez 2024"));
+    }
+
+    [Fact]
+    public void Jahr_bis_Stichtag_im_Januar_nennt_nur_den_Januar()
+    {
+        var ergebnis = AuswertungsZeit.Aufloesen(AuswertungZeitraum.JahrBisStichtag, DashboardZeitraum.Monat, 2026, new DateOnly(2026, 1, 9));
+
+        ergebnis.Bezeichnung.ShouldBe("Jan 2026");
+        ergebnis.Vergleichsbezeichnung.ShouldBe("Jan 2025");
+    }
+
+    [Fact]
+    public void Vergleichsmonat_im_Schaltjahr_ist_der_ganze_Februar()
+    {
+        var ergebnis = AuswertungsZeit.Aufloesen(AuswertungZeitraum.Monat, DashboardZeitraum.Monat, 2025, new DateOnly(2025, 2, 10));
+
+        ergebnis.VergleichVon.ShouldBe(new DateOnly(2024, 2, 1));
+        ergebnis.VergleichBis.ShouldBe(new DateOnly(2024, 2, 29));
+    }
+
+    [Fact]
+    public void Schluessel_und_Namen()
+    {
+        AuswertungsZeit.MonatSchluessel(2026, 3).ShouldBe("2026-03");
+        AuswertungsZeit.QuartalSchluessel(2026, 11).ShouldBe("2026-Q4");
+        AuswertungsZeit.MonatName(2026, 3).ShouldBe("März 2026");
+        AuswertungsZeit.MonatKurz(3).ShouldBe("Mär");
+    }
+
+    private static DateOnly? Datum(string? wert) => wert is null ? null : DateOnly.Parse(wert);
+
+    private sealed class Uhr(DateTimeOffset jetzt) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => jetzt;
+    }
+}
+```
+
+Das Unit-Test-Projekt hat keine Test-Uhr (die `FesteZeit` liegt im Integrationstest-Projekt); die kleine Klasse
+`Uhr` oben reicht, ein neues Paket ist nicht nötig.
+
+- [ ] **Step 4: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter AuswertungsZeitTests`
+Expected: Build-Fehler „AuswertungsZeit existiert nicht".
+
+- [ ] **Step 5: `AuswertungsZeit` umsetzen**
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+
+namespace Biber.Invoice.Infrastructure.Module.Auswertung;
+
+/// <summary>Von/Bis sind <c>null</c> bei „Gesamt"; die Vergleichsfelder fehlen, wenn es keinen Vorjahresvergleich gibt.</summary>
+public sealed record AufgeloesterZeitraum(
+    DateOnly? Von, DateOnly? Bis, string Bezeichnung, DateOnly? VergleichVon, DateOnly? VergleichBis, string? Vergleichsbezeichnung);
+
+/// <summary>
+/// Die einzige Stelle für „heute", Stichtag und Zeiträume der Auswertungen. Dashboard, Belegliste und
+/// Abfrage-Engine nutzen sie, damit alle dieselben Tage meinen.
+/// </summary>
+public static class AuswertungsZeit
+{
+    private static readonly string[] Monatsnamen =
+        ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+    private static readonly string[] Monatskurz =
+        ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+
+    /// <summary>Heutiges Datum in der Zeitzone der Einstellungen; unbekannte Zone = UTC.</summary>
+    public static DateOnly Heute(TimeProvider zeit, string zeitzone)
+    {
+        var jetzt = zeit.GetUtcNow();
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(zeitzone, out var zone))
+        {
+            jetzt = TimeZoneInfo.ConvertTime(jetzt, zone);
+        }
+
+        return DateOnly.FromDateTime(jetzt.DateTime);
+    }
+
+    /// <summary>Heute im laufenden Jahr, sonst das Ende (vergangen) bzw. der Anfang (künftig) des Jahres.</summary>
+    public static DateOnly Stichtag(int jahr, DateOnly heute) =>
+        jahr == heute.Year ? heute
+        : jahr < heute.Year ? new DateOnly(jahr, 12, 31)
+        : new DateOnly(jahr, 1, 1);
+
+    public static AufgeloesterZeitraum Aufloesen(AuswertungZeitraum zeitraum, DashboardZeitraum dashboard, int jahr, DateOnly heute)
+    {
+        if (zeitraum == AuswertungZeitraum.Dashboard)
+        {
+            zeitraum = dashboard switch
+            {
+                DashboardZeitraum.Quartal => AuswertungZeitraum.Quartal,
+                DashboardZeitraum.Jahr => AuswertungZeitraum.Jahr,
+                _ => AuswertungZeitraum.Monat,
+            };
+        }
+
+        var stichtag = Stichtag(jahr, heute);
+        switch (zeitraum)
+        {
+            case AuswertungZeitraum.Monat:
+            {
+                var (von, bis) = Monat(stichtag.Year, stichtag.Month);
+                var (vonVorjahr, bisVorjahr) = Monat(stichtag.Year - 1, stichtag.Month);
+                return new(von, bis, MonatName(stichtag.Year, stichtag.Month), vonVorjahr, bisVorjahr,
+                    $"{MonatKurz(stichtag.Month)} {stichtag.Year - 1}");
+            }
+
+            case AuswertungZeitraum.Quartal:
+            {
+                var nummer = (stichtag.Month - 1) / 3 + 1;
+                var von = new DateOnly(stichtag.Year, (nummer - 1) * 3 + 1, 1);
+                return new(von, von.AddMonths(3).AddDays(-1), $"Q{nummer} {stichtag.Year}",
+                    von.AddYears(-1), von.AddYears(-1).AddMonths(3).AddDays(-1), $"Q{nummer} {stichtag.Year - 1}");
+            }
+
+            case AuswertungZeitraum.Jahr:
+                return GanzesJahr(stichtag.Year);
+
+            case AuswertungZeitraum.Vorjahr:
+                return GanzesJahr(stichtag.Year - 1);
+
+            case AuswertungZeitraum.JahrBisStichtag:
+            {
+                var bereich = stichtag.Month == 1 ? "Jan" : $"Jan–{MonatKurz(stichtag.Month)}";
+                return new(new DateOnly(stichtag.Year, 1, 1), stichtag, $"{bereich} {stichtag.Year}",
+                    new DateOnly(stichtag.Year - 1, 1, 1), stichtag.AddYears(-1), $"{bereich} {stichtag.Year - 1}");
+            }
+
+            case AuswertungZeitraum.Letzte12Monate:
+            {
+                var bis = Monat(stichtag.Year, stichtag.Month).Bis;
+                var von = new DateOnly(stichtag.Year, stichtag.Month, 1).AddMonths(-11);
+                var vonVorjahr = von.AddYears(-1);
+                var bisVorjahr = Monat(stichtag.Year - 1, stichtag.Month).Bis;
+                return new(von, bis, Spanne(von, bis), vonVorjahr, bisVorjahr, Spanne(vonVorjahr, bisVorjahr));
+            }
+
+            default:
+                return new(null, null, "Gesamt", null, null, null);
+        }
+    }
+
+    public static string MonatSchluessel(int jahr, int monat) => $"{jahr:D4}-{monat:D2}";
+
+    public static string QuartalSchluessel(int jahr, int monat) => $"{jahr:D4}-Q{(monat - 1) / 3 + 1}";
+
+    public static string MonatName(int jahr, int monat) => $"{Monatsnamen[monat - 1]} {jahr}";
+
+    public static string MonatKurz(int monat) => Monatskurz[monat - 1];
+
+    private static (DateOnly Von, DateOnly Bis) Monat(int jahr, int monat)
+    {
+        var von = new DateOnly(jahr, monat, 1);
+        return (von, von.AddMonths(1).AddDays(-1));
+    }
+
+    private static AufgeloesterZeitraum GanzesJahr(int jahr) =>
+        new(new DateOnly(jahr, 1, 1), new DateOnly(jahr, 12, 31), $"{jahr}",
+            new DateOnly(jahr - 1, 1, 1), new DateOnly(jahr - 1, 12, 31), $"{jahr - 1}");
+
+    private static string Spanne(DateOnly von, DateOnly bis) =>
+        $"{MonatKurz(von.Month)} {von.Year} – {MonatKurz(bis.Month)} {bis.Year}";
+}
+```
+
+- [ ] **Step 6: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter AuswertungsZeitTests`
+Expected: alle bestanden.
+
+- [ ] **Step 7: `AuswertungsDienst` auf den Helfer umstellen**
+
+In `AuswertungsDienst.cs`: `HeuteAsync` gibt `AuswertungsZeit.Heute(zeit, allgemein.Zeitzone)` zurück, der Stichtag in
+`DashboardAsync` wird `AuswertungsZeit.Stichtag(jahr, heute)`. Das Verhalten bleibt gleich.
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter AuswertungTests`
+Expected: alle bestanden (unverändert).
+
+- [ ] **Step 8: Board**
+
+`nexus board step MCA-0112 1 --by claude` und `nexus board step MCA-0112 2 --by claude`.
+Commit-Nachricht für später: „Auswertung: Verträge der Abfrage und gemeinsame Zeitauflösung".
+
+### Task 2: Kachel-Regeln
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/KachelRegeln.cs`
+- Create: `docs/api/kachel-regeln.json` (vom Test geschrieben)
+- Test: `backend/tests/Biber.Invoice.UnitTests/Auswertung/KachelRegelnTests.cs`
+
+**Interfaces:**
+
+- Consumes: Enums und `AuswertungKachelDto` aus Task 1.
+- Produces:
+  - `KachelRegeln.LimitMinimum = 1`, `LimitMaximum = 50`, `MaxFilterIds = 50`
+  - `bool KachelRegeln.IstZeitachse(AuswertungGruppierung)`, `bool KachelRegeln.IstBetrag(AuswertungKennzahl)`
+  - `IReadOnlyList<AuswertungGruppierung> KachelRegeln.ErlaubteGruppierungen(AuswertungAnzeige)`
+  - `IReadOnlyList<AuswertungGruppierung> KachelRegeln.Unterteilungen` (Kategorie, Oberkategorie, Korrespondent, Zahlstatus, Belegart)
+  - `Dictionary<string, string[]> KachelRegeln.Pruefen(AuswertungKachelDto)` – leer = gültig; Schlüssel sind die
+    Feldnamen in camelCase (`anzeige`, `gruppierung`, `unterteilung`, `nebenkennzahl`, `vergleichVorjahr`, `limit`,
+    `kennzahl`, `zeitraum`, `filter`)
+  - `string KachelRegeln.AlsJson()` – Inhalt von `docs/api/kachel-regeln.json` (LF, zwei Leerzeichen, Zeilenende am Schluss)
+
+**Regeln:**
+
+| Anzeigeart | erlaubte Gruppierung |
+| --- | --- |
+| Zahl | nur `Keine` |
+| Linie | nur `Monat`, `Quartal`, `Jahr` |
+| Ring | `Kategorie`, `Oberkategorie`, `Korrespondent`, `Zahlstatus`, `Belegart`; Kennzahl nicht `DurchschnittBrutto` |
+| Rangliste | `Kategorie`, `Oberkategorie`, `Korrespondent`, `Tag`, `Zahlstatus`, `Belegart` |
+| Balken | alles außer `Keine` |
+| Tabelle | alles |
+
+- Unterteilung: nur Anzeige `Balken` oder `Tabelle`; nur die Dimensionen aus `Unterteilungen`; ungleich der
+  Gruppierung; Gruppierung weder `Keine` noch `Tag`; Kennzahl nicht `DurchschnittBrutto`.
+- Nebenkennzahl ungleich Kennzahl.
+- Vergleich Vorjahr nicht beim Zeitraum `Gesamt`.
+- Limit nur bei Gruppierung ungleich `Keine` und ohne Zeitachse; Wert 1–50.
+- Je Filterliste höchstens 50 IDs.
+- Jeder Enum-Wert muss definiert sein (`Enum.IsDefined`), auch im Filter.
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben**
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+using Biber.Invoice.UnitTests.Vertrag;
+using A = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungAnzeige;
+using G = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungGruppierung;
+using K = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungKennzahl;
+
+namespace Biber.Invoice.UnitTests.Auswertung;
+
+public sealed class KachelRegelnTests
+{
+    [Theory]
+    [InlineData(A.Zahl, G.Keine)]
+    [InlineData(A.Linie, G.Monat)]
+    [InlineData(A.Linie, G.Quartal)]
+    [InlineData(A.Linie, G.Jahr)]
+    [InlineData(A.Ring, G.Kategorie)]
+    [InlineData(A.Ring, G.Zahlstatus)]
+    [InlineData(A.Rangliste, G.Tag)]
+    [InlineData(A.Rangliste, G.Korrespondent)]
+    [InlineData(A.Balken, G.Monat)]
+    [InlineData(A.Balken, G.Tag)]
+    [InlineData(A.Tabelle, G.Keine)]
+    [InlineData(A.Tabelle, G.Belegart)]
+    public void Zulaessige_Kombination(A anzeige, G gruppierung) =>
+        KachelRegeln.Pruefen(new AuswertungKachelDto { Anzeige = anzeige, Gruppierung = gruppierung }).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData(A.Zahl, G.Monat)]
+    [InlineData(A.Linie, G.Kategorie)]
+    [InlineData(A.Linie, G.Keine)]
+    [InlineData(A.Ring, G.Tag)]
+    [InlineData(A.Ring, G.Monat)]
+    [InlineData(A.Rangliste, G.Monat)]
+    [InlineData(A.Rangliste, G.Keine)]
+    [InlineData(A.Balken, G.Keine)]
+    public void Unzulaessige_Gruppierung_zur_Anzeige(A anzeige, G gruppierung) =>
+        KachelRegeln.Pruefen(new AuswertungKachelDto { Anzeige = anzeige, Gruppierung = gruppierung }).Keys.ShouldBe(["anzeige"]);
+
+    [Fact]
+    public void Ring_nicht_mit_Durchschnitt() =>
+        Fehler(new() { Anzeige = A.Ring, Gruppierung = G.Kategorie, Kennzahl = K.DurchschnittBrutto }).ShouldBe(["anzeige"]);
+
+    [Fact]
+    public void Unterteilung_bei_Balken_und_Tabelle()
+    {
+        Fehler(new() { Anzeige = A.Balken, Gruppierung = G.Monat, Unterteilung = G.Kategorie }).ShouldBeEmpty();
+        Fehler(new() { Anzeige = A.Tabelle, Gruppierung = G.Korrespondent, Unterteilung = G.Zahlstatus }).ShouldBeEmpty();
+        Fehler(new() { Anzeige = A.Linie, Gruppierung = G.Monat, Unterteilung = G.Kategorie }).ShouldBe(["unterteilung"]);
+    }
+
+    [Theory]
+    [InlineData(G.Monat, G.Tag, K.Brutto)]
+    [InlineData(G.Monat, G.Jahr, K.Brutto)]
+    [InlineData(G.Kategorie, G.Kategorie, K.Brutto)]
+    [InlineData(G.Tag, G.Kategorie, K.Brutto)]
+    [InlineData(G.Monat, G.Kategorie, K.DurchschnittBrutto)]
+    public void Unzulaessige_Unterteilung(G gruppierung, G unterteilung, K kennzahl) =>
+        Fehler(new() { Anzeige = A.Balken, Gruppierung = gruppierung, Unterteilung = unterteilung, Kennzahl = kennzahl })
+            .ShouldBe(["unterteilung"]);
+
+    [Fact]
+    public void Unterteilung_ohne_Gruppierung() =>
+        Fehler(new() { Anzeige = A.Tabelle, Gruppierung = G.Keine, Unterteilung = G.Kategorie }).ShouldBe(["unterteilung"]);
+
+    [Fact]
+    public void Nebenkennzahl_ungleich_Kennzahl()
+    {
+        Fehler(new() { Kennzahl = K.Brutto, Nebenkennzahl = K.Anzahl }).ShouldBeEmpty();
+        Fehler(new() { Kennzahl = K.Brutto, Nebenkennzahl = K.Brutto }).ShouldBe(["nebenkennzahl"]);
+    }
+
+    [Fact]
+    public void Vorjahr_nicht_bei_Gesamt()
+    {
+        Fehler(new() { Zeitraum = AuswertungZeitraum.Gesamt, VergleichVorjahr = true }).ShouldBe(["vergleichVorjahr"]);
+        Fehler(new() { Zeitraum = AuswertungZeitraum.Jahr, VergleichVorjahr = true }).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(G.Korrespondent, 1, true)]
+    [InlineData(G.Korrespondent, 50, true)]
+    [InlineData(G.Korrespondent, 0, false)]
+    [InlineData(G.Korrespondent, 51, false)]
+    [InlineData(G.Monat, 5, false)]
+    [InlineData(G.Keine, 5, false)]
+    public void Limit(G gruppierung, int limit, bool gueltig)
+    {
+        var fehler = Fehler(new() { Anzeige = A.Tabelle, Gruppierung = gruppierung, Limit = limit });
+
+        fehler.ShouldBe(gueltig ? [] : ["limit"]);
+    }
+
+    [Fact]
+    public void Zu_viele_Filter_IDs()
+    {
+        var ids = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray();
+
+        Fehler(new() { Filter = new() { KategorieIds = ids } }).ShouldBe(["filter"]);
+    }
+
+    [Fact]
+    public void Unbekannte_Enum_Werte()
+    {
+        Fehler(new() { Anzeige = (A)99 }).ShouldContain("anzeige");
+        Fehler(new() { Kennzahl = (K)99 }).ShouldContain("kennzahl");
+        Fehler(new() { Gruppierung = (G)99, Anzeige = A.Tabelle }).ShouldContain("gruppierung");
+        Fehler(new() { Zeitraum = (AuswertungZeitraum)99 }).ShouldContain("zeitraum");
+        Fehler(new() { Filter = new() { Ansicht = (BelegAnsicht)99 } }).ShouldContain("filter");
+        Fehler(new() { Filter = new() { Belegarten = [(Belegart)99] } }).ShouldContain("filter");
+    }
+
+    [Fact]
+    public void Erlaubte_Gruppierungen_je_Anzeige()
+    {
+        KachelRegeln.ErlaubteGruppierungen(A.Zahl).ShouldBe([G.Keine]);
+        KachelRegeln.ErlaubteGruppierungen(A.Linie).ShouldBe([G.Monat, G.Quartal, G.Jahr]);
+        KachelRegeln.ErlaubteGruppierungen(A.Tabelle).ShouldBe(Enum.GetValues<G>());
+    }
+
+    [Fact]
+    public void Datei_kachel_regeln_json_entspricht_den_Regeln()
+    {
+        var pfad = Path.Combine(VertragsTypen.RepoOrdner(), "docs", "api", "kachel-regeln.json");
+        var erzeugt = KachelRegeln.AlsJson();
+        if (Environment.GetEnvironmentVariable("BIBER_OPENAPI_SCHREIBEN") == "1")
+        {
+            File.WriteAllText(pfad, erzeugt);
+        }
+
+        File.ReadAllText(pfad).ReplaceLineEndings("\n").ShouldBe(
+            erzeugt,
+            "docs/api/kachel-regeln.json ist veraltet – mit BIBER_OPENAPI_SCHREIBEN=1 dotnet test --filter KachelRegelnTests neu erzeugen");
+    }
+
+    private static string[] Fehler(AuswertungKachelDto kachel) => [.. KachelRegeln.Pruefen(kachel).Keys];
+}
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter KachelRegelnTests`
+Expected: Build-Fehler „KachelRegeln existiert nicht".
+
+- [ ] **Step 3: `KachelRegeln` umsetzen**
+
+Statische Klasse nach den Regeln oben. Vorgaben für die Umsetzung:
+
+- Eine Tabelle `Dictionary<AuswertungAnzeige, AuswertungGruppierung[]>` in Enum-Reihenfolge ist die Quelle für
+  `ErlaubteGruppierungen`, `Pruefen` und `AlsJson`.
+- `Pruefen` sammelt je Feld höchstens eine Meldung in deutscher Sprache, z. B.
+  `["anzeige"] = ["Die Anzeigeart „Zahl" passt nicht zur Gruppierung „Monat"."]`. Unbekannte Enum-Werte zuerst
+  prüfen und dann sofort zurückgeben (die Kombinationsregeln setzen definierte Werte voraus).
+- `AlsJson` schreibt mit `System.Text.Json` (`WriteIndented = true`, Zeilenenden `\n`, abschließendes `\n`,
+  `Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping`) dieses Objekt:
+
+```json
+{
+  "anzeigen": {
+    "Zahl": ["Keine"],
+    "Balken": ["Monat", "Quartal", "Jahr", "Kategorie", "Oberkategorie", "Korrespondent", "Tag", "Zahlstatus", "Belegart"],
+    "Linie": ["Monat", "Quartal", "Jahr"],
+    "Ring": ["Kategorie", "Oberkategorie", "Korrespondent", "Zahlstatus", "Belegart"],
+    "Rangliste": ["Kategorie", "Oberkategorie", "Korrespondent", "Tag", "Zahlstatus", "Belegart"],
+    "Tabelle": ["Keine", "Monat", "Quartal", "Jahr", "Kategorie", "Oberkategorie", "Korrespondent", "Tag", "Zahlstatus", "Belegart"]
+  },
+  "zeitachsen": ["Monat", "Quartal", "Jahr"],
+  "ringOhneKennzahlen": ["DurchschnittBrutto"],
+  "unterteilung": {
+    "anzeigen": ["Balken", "Tabelle"],
+    "dimensionen": ["Kategorie", "Oberkategorie", "Korrespondent", "Zahlstatus", "Belegart"],
+    "ohneGruppierungen": ["Keine", "Tag"],
+    "ohneKennzahlen": ["DurchschnittBrutto"]
+  },
+  "ohneVorjahr": ["Gesamt"],
+  "limit": { "minimum": 1, "maximum": 50 },
+  "maxFilterIds": 50
+}
+```
+
+  (Die Arrays stehen in der Datei mehrzeilig, wie `WriteIndented` sie schreibt.)
+
+- [ ] **Step 4: Datei erzeugen und Tests laufen lassen – grün**
+
+Run (PowerShell): `$env:BIBER_OPENAPI_SCHREIBEN = '1'; dotnet test backend/tests/Biber.Invoice.UnitTests --filter KachelRegelnTests; Remove-Item Env:BIBER_OPENAPI_SCHREIBEN`
+Danach ohne Variable: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter KachelRegelnTests`
+Expected: alle bestanden, `docs/api/kachel-regeln.json` existiert.
+
+- [ ] **Step 5: Board**
+
+`nexus board step MCA-0112 3 --by claude`. Commit-Nachricht: „Auswertung: Regeln für zulässige Kachel-Kombinationen".
+
+### Task 3: Belegfilter – gemeinsame Bausteine, Richtung und Belegart, „heute" mit Zeitzone
+
+**Files:**
+
+- Modify: `backend/src/Biber.Invoice.Domain/Regeln/ZahlstatusRegel.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Belege/Lesen/BelegAbfragen.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Belege/Lesen/BelegAbfrageDienst.cs` (`Filtern` Z. 423-481, `Heute()` Z. 418)
+- Modify: `backend/src/Biber.Invoice.Contracts/Dto/Belege/BelegFilterDto.cs`
+- Modify: `backend/src/Biber.Invoice.Api/Module/Belege/BelegFilterLeser.cs`
+- Test: `backend/tests/Biber.Invoice.UnitTests/Regeln/ZahlstatusRegelTests.cs`,
+  `backend/tests/Biber.Invoice.IntegrationTests/Belege/BelegLeseTests.cs`
+
+**Interfaces:**
+
+- Consumes: `AuswertungsZeit.Heute` (Task 1).
+- Produces:
+  - `Expression<Func<Beleg, bool>> ZahlstatusRegel.OffenNichtUeberfaellig(DateOnly heute)`
+  - `IQueryable<Beleg> BelegAbfragen.MitRichtung(this IQueryable<Beleg>, Richtung?)`
+  - `IQueryable<Beleg> BelegAbfragen.MitBelegarten(this IQueryable<Beleg>, IReadOnlyCollection<Belegart>)`
+  - `IQueryable<Beleg> BelegAbfragen.MitStammdatenFilter(this IQueryable<Beleg>, IReadOnlyCollection<Guid> tagIds, IReadOnlyCollection<Guid> korrespondentIds, IReadOnlyCollection<Guid> kategorieIds)`
+  - `BelegFilterDto.Richtung` (`Richtung?`, Vorgabe `null`), `BelegFilterDto.Belegarten` (`Belegart[]`, Vorgabe leer);
+    Query-Parameter `richtung` und `belegarten` (mehrfach)
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben**
+
+In `ZahlstatusRegelTests.cs` (Muster der vorhandenen Ausdrucks-Tests in der Datei übernehmen; die Ausdrücke werden
+dort kompiliert und auf Belege im Speicher angewendet):
+
+```csharp
+[Theory]
+[InlineData(null, true)]
+[InlineData("2026-11-23", true)]
+[InlineData("2026-12-01", true)]
+[InlineData("2026-11-22", false)]
+public void OffenNichtUeberfaellig_schliesst_ueberfaellige_aus(string? faellig, bool erwartet)
+{
+    var beleg = new Beleg { Faelligkeitsdatum = faellig is null ? null : DateOnly.Parse(faellig) };
+
+    ZahlstatusRegel.OffenNichtUeberfaellig(new DateOnly(2026, 11, 23)).Compile()(beleg).ShouldBe(erwartet);
+}
+
+[Fact]
+public void OffenNichtUeberfaellig_gilt_nicht_fuer_Dubletten_und_getaggte_Belege()
+{
+    var regel = ZahlstatusRegel.OffenNichtUeberfaellig(new DateOnly(2026, 11, 23)).Compile();
+
+    regel(new Beleg { DuplikatVonId = Guid.NewGuid() }).ShouldBeFalse();
+    regel(MitTag(new Tag { IstZahlungsTag = true })).ShouldBeFalse();
+    regel(MitTag(new Tag { IstLastschriftTag = true })).ShouldBeFalse();
+}
+
+private static Beleg MitTag(Tag tag) => new() { Tags = [new BelegTag { Tag = tag }] };
+```
+
+In `BelegLeseTests.cs`:
+
+```csharp
+[Fact]
+public async Task Filter_Richtung_und_Belegarten()
+{
+    var eingang = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-EIN");
+    var ausgang = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-AUS");
+    ausgang.Richtung = Richtung.Ausgang;
+    var gutschrift = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-GUT");
+    gutschrift.Belegart = Belegart.Gutschrift;
+    var quittung = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-QUI");
+    quittung.Belegart = Belegart.Quittung;
+    foreach (var beleg in new[] { eingang, ausgang, gutschrift, quittung })
+    {
+        await fabrik.SpeichernAsync(beleg);
+    }
+
+    (await NummernAsync("?suche=RICHTUNG&suchfeld=Rechnungsnummer&richtung=Ausgang")).ShouldBe(["RICHTUNG-AUS"]);
+    (await NummernAsync("?suche=RICHTUNG&suchfeld=Rechnungsnummer&richtung=Eingang"))
+        .ShouldBe(["RICHTUNG-EIN", "RICHTUNG-GUT", "RICHTUNG-QUI"], ignoreOrder: true);
+    (await NummernAsync("?suche=RICHTUNG&suchfeld=Rechnungsnummer&belegarten=Gutschrift&belegarten=Quittung"))
+        .ShouldBe(["RICHTUNG-GUT", "RICHTUNG-QUI"], ignoreOrder: true);
+    (await NummernAsync("?suche=RICHTUNG&suchfeld=Rechnungsnummer")).Length.ShouldBe(4);
+}
+
+[Theory]
+[InlineData("?richtung=Quer")]
+[InlineData("?belegarten=Mahnung")]
+public async Task Filter_Richtung_und_Belegarten_pruefen_die_Werte(string query)
+{
+    var antwort = await fabrik.ErzeugeClient().GetAsync(ApiRouten.Belege.Liste + query);
+
+    antwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+}
+
+private async Task<string?[]> NummernAsync(string query)
+{
+    var liste = await fabrik.ErzeugeClient().GetJsonAsync<BelegListeDto>(ApiRouten.Belege.Liste + query);
+    return [.. liste!.Eintraege.Select(e => e.Rechnungsnummer)];
+}
+```
+
+(Gibt es in `BelegLeseTests` schon einen gleichwertigen Helfer, diesen verwenden statt `NummernAsync`.)
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter ZahlstatusRegelTests`
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter BelegLeseTests`
+Expected: Build-Fehler bzw. die neuen Tests schlagen fehl.
+
+- [ ] **Step 3: Umsetzen**
+
+`ZahlstatusRegel.cs` – neuer Ausdruck, Klassenkommentar um „Offen und nicht überfällig" ergänzen:
+
+```csharp
+/// <summary>Offen und nicht überfällig – die Gruppe „Offen" einer Auswertung nach Zahlstatus.</summary>
+public static Expression<Func<Beleg, bool>> OffenNichtUeberfaellig(DateOnly heute) =>
+    b => b.DuplikatVonId == null
+        && !b.Tags.Any(t => t.Tag!.IstZahlungsTag || t.Tag.IstLastschriftTag)
+        && (b.Faelligkeitsdatum == null || b.Faelligkeitsdatum >= heute);
+```
+
+`BelegAbfragen.cs` – drei Erweiterungen; `MitStammdatenFilter` ist der unveränderte Block aus
+`BelegAbfrageDienst.Filtern` (Tags als UND, Korrespondenten per `Contains`, Kategorien samt Unterkategorien):
+
+```csharp
+public static IQueryable<Beleg> MitRichtung(this IQueryable<Beleg> belege, Richtung? richtung) =>
+    richtung is { } wert ? belege.Where(b => b.Richtung == wert) : belege;
+
+public static IQueryable<Beleg> MitBelegarten(this IQueryable<Beleg> belege, IReadOnlyCollection<Belegart> belegarten) =>
+    belegarten.Count == 0 ? belege : belege.Where(b => belegarten.Contains(b.Belegart));
+
+/// <summary>Tags: der Beleg trägt alle; Korrespondenten: einer davon; Kategorien: eine davon, Oberkategorien samt Unterkategorien.</summary>
+public static IQueryable<Beleg> MitStammdatenFilter(
+    this IQueryable<Beleg> belege,
+    IReadOnlyCollection<Guid> tagIds,
+    IReadOnlyCollection<Guid> korrespondentIds,
+    IReadOnlyCollection<Guid> kategorieIds)
+{
+    foreach (var tagId in tagIds.Distinct())
+    {
+        belege = belege.Where(b => b.Tags.Any(t => t.TagId == tagId));
+    }
+
+    if (korrespondentIds.Count > 0)
+    {
+        belege = belege.Where(b => b.KorrespondentId != null && korrespondentIds.Contains(b.KorrespondentId.Value));
+    }
+
+    if (kategorieIds.Count > 0)
+    {
+        belege = belege.Where(b => b.KategorieId != null
+            && (kategorieIds.Contains(b.KategorieId.Value)
+                || (b.Kategorie!.ElternId != null && kategorieIds.Contains(b.Kategorie.ElternId.Value))));
+    }
+
+    return belege;
+}
+```
+
+`BelegFilterDto.cs` – nach `Zahlstatus` ergänzen:
+
+```csharp
+/// <summary><c>null</c> = beide Richtungen.</summary>
+public Richtung? Richtung { get; init; }
+
+/// <summary>Leer = alle Belegarten.</summary>
+public Belegart[] Belegarten { get; init; } = [];
+```
+
+`BelegFilterLeser.cs` – nach dem Muster von `Zahlstatus` und `Quellen`:
+
+```csharp
+Richtung = Text(query, "richtung") is null ? null : EnumWert(query, "richtung", Richtung.Eingang, fehler),
+Belegarten = [.. Werte(query, "belegarten").Select(w => EnumAus<Belegart>("belegarten", w, fehler)).OfType<Belegart>()],
+```
+
+(Vorlagen sind die Zeilen 30 und 31 der Datei für `Zahlstatus` und `Quellen`.)
+
+`BelegAbfrageDienst.cs`:
+
+- `Filtern`: die drei Blöcke für Tags, Korrespondenten und Kategorien durch
+  `abfrage = abfrage.MitStammdatenFilter(filter.TagIds, filter.KorrespondentIds, filter.KategorieIds);` ersetzen und
+  direkt danach `abfrage = abfrage.MitRichtung(filter.Richtung).MitBelegarten(filter.Belegarten);` einfügen.
+- `Heute()` wird `private async Task<DateOnly> HeuteAsync(CancellationToken ct)` und liefert
+  `AuswertungsZeit.Heute(zeit, (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).Zeitzone)`. Alle fünf
+  Aufrufer (Z. 36, 55, 92, 241, 297) umstellen.
+- `KorrespondentDienst.cs:87` und `SuchDienst.cs:51` rechnen „heute" ebenfalls ohne Zeitzone. Beide auf
+  `AuswertungsZeit.Heute` umstellen, wenn der Dienst `IEinstellungen` schon hat; sonst unverändert lassen und im
+  Board-Kommentar vermerken.
+
+- [ ] **Step 4: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter "ZahlstatusRegelTests|BelegFilter"`
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "BelegLeseTests|LastschriftTests|AuswertungTests"`
+Expected: alle bestanden.
+
+- [ ] **Step 5: Board**
+
+`nexus board step MCA-0112 4 --by claude`. Commit-Nachricht: „Belegfilter: Richtung und Belegart, gemeinsame
+Stammdaten-Filter, heute nach Zeitzone".
+
+### Task 4: Engine – Kennzahlen, Zeiträume, Zeitachsen
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsAbfrage.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungModul.cs`
+  (`dienste.AddScoped<IAuswertungsAbfrage, AuswertungsAbfrage>();`)
+- Modify: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.cs` (nur: Klasse wird `partial`)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.Abfrage.cs` (neu, `partial`)
+
+**Interfaces:**
+
+- Consumes: DTOs und `IAuswertungsAbfrage` (Task 1), `AuswertungsZeit` (Task 1), `KachelRegeln` (Task 2),
+  `BelegAbfragen.MitRichtung/MitBelegarten/MitStammdatenFilter/MitAnsicht/MitZahlstatus` (Task 3).
+- Produces: `AuswertungsAbfrage : IAuswertungsAbfrage` mit den Konstanten `SchluesselOhne = "ohne"`,
+  `SchluesselSonstige = "sonstige"`, `SchluesselGesamt = "gesamt"`. Nach dieser Task rechnet die Engine die
+  Gruppierungen `Keine`, `Monat`, `Quartal`, `Jahr`; alle anderen folgen in Task 5.
+
+Der Bestand der Tests steht in `AuswertungTests.BestandAnlegenAsync` („heute" = 23.11.2026). Die neue Datei ist ein
+zweiter Teil derselben Klasse und benutzt deren Felder und `DashboardAsync`.
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben** (`AuswertungTests.Abfrage.cs`)
+
+```csharp
+using Biber.Invoice.Contracts.Dienste;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.IntegrationTests.Infrastruktur;
+using Microsoft.Extensions.DependencyInjection;
+using G = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungGruppierung;
+using K = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungKennzahl;
+using Z = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungZeitraum;
+
+namespace Biber.Invoice.IntegrationTests.Auswertung;
+
+/// <summary>
+/// Abfrage-Engine gegen denselben Bestand. Die Gleichwertigkeitstests belegen, dass die Standard-Kacheln des
+/// Baukastens dieselben Zahlen liefern wie das feste <see cref="DashboardDto"/>.
+/// </summary>
+public sealed partial class AuswertungTests
+{
+    private static readonly AuswertungFilterDto NurRechnungen = new() { Belegarten = [Belegart.Rechnung] };
+
+    [Fact]
+    public async Task Abfrage_Kosten_des_Monats_entspricht_dem_Dashboard()
+    {
+        var ergebnis = await AbfrageAsync(new() { VergleichVorjahr = true });
+        var dashboard = await DashboardAsync("Monat");
+
+        ergebnis.Zeitraum.ShouldBe(new AuswertungsZeitraumDto(new(2026, 11, 1), new(2026, 11, 30), "November 2026", "Nov 2025"));
+        ergebnis.Summe.ShouldBe(320.00m);
+        ergebnis.SummeVorjahr.ShouldBe(200.00m);
+        ergebnis.AenderungProzent.ShouldBe(60.0m);
+        ergebnis.AnzahlBelege.ShouldBe(4);
+        ergebnis.Mehrfachzuordnung.ShouldBeFalse();
+        ergebnis.Hinweise.ShouldBeEmpty();
+        ergebnis.Zeilen.ShouldBe([new AuswertungZeileDto("gesamt", "Gesamt", null, null, null, 320.00m, null, 200.00m, 4, [])]);
+        Kennzahl(ergebnis).ShouldBe(dashboard.Kosten);
+    }
+
+    [Fact]
+    public async Task Abfrage_Kosten_des_Quartals_und_des_Jahres_entsprechen_dem_Dashboard()
+    {
+        var quartal = await AbfrageAsync(new() { VergleichVorjahr = true }, DashboardZeitraum.Quartal);
+        var jahr = await AbfrageAsync(new() { VergleichVorjahr = true }, DashboardZeitraum.Jahr);
+
+        Kennzahl(quartal).ShouldBe(new DashboardKennzahlDto(5, 720.00m, 140.0m, "Q4 2025", null));
+        Kennzahl(quartal).ShouldBe((await DashboardAsync("Quartal")).Kosten);
+        Kennzahl(jahr).ShouldBe(new DashboardKennzahlDto(9, 2050.00m, 133.0m, "2025", null));
+        Kennzahl(jahr).ShouldBe((await DashboardAsync("Jahr")).Kosten);
+    }
+
+    [Fact]
+    public async Task Abfrage_Jahr_bis_Stichtag_entspricht_dem_Dashboard()
+    {
+        var ergebnis = await AbfrageAsync(new() { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true });
+
+        ergebnis.Zeitraum.ShouldBe(new AuswertungsZeitraumDto(new(2026, 1, 1), new(2026, 11, 23), "Jan–Nov 2026", "Jan–Nov 2025"));
+        Kennzahl(ergebnis).ShouldBe(new DashboardKennzahlDto(8, 1650.00m, 111.5m, "Jan–Nov 2025", null));
+        Kennzahl(ergebnis).ShouldBe((await DashboardAsync("Monat")).KostenJahr);
+    }
+
+    [Fact]
+    public async Task Abfrage_vergangenes_Jahr_nimmt_den_Dezember_als_Stichtag()
+    {
+        var monat = await AbfrageAsync(new() { VergleichVorjahr = true }, jahr: 2025);
+        var jahrBisStichtag = await AbfrageAsync(new() { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true }, jahr: 2025);
+        var dashboard = await DashboardAsync("Monat", 2025);
+
+        monat.SummeVorjahr.ShouldBe(0m);
+        Kennzahl(monat).ShouldBe(new DashboardKennzahlDto(1, 100.00m, null, "Dez 2024", null));
+        Kennzahl(monat).ShouldBe(dashboard.Kosten);
+        Kennzahl(jahrBisStichtag).ShouldBe(new DashboardKennzahlDto(4, 880.00m, null, "Jan–Dez 2024", null));
+        Kennzahl(jahrBisStichtag).ShouldBe(dashboard.KostenJahr);
+    }
+
+    [Fact]
+    public async Task Abfrage_ohne_Vorjahresvergleich_liefert_keine_Vergleichswerte()
+    {
+        var ergebnis = await AbfrageAsync(new());
+
+        ergebnis.SummeVorjahr.ShouldBeNull();
+        ergebnis.AenderungProzent.ShouldBeNull();
+        ergebnis.Zeitraum.Vergleichsbezeichnung.ShouldBeNull();
+        ergebnis.Zeilen[0].Vorjahr.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Abfrage_Offen_Ueberfaellig_und_Wird_eingezogen_entsprechen_dem_Dashboard()
+    {
+        var dashboard = await DashboardAsync("Monat");
+        var offen = await AbfrageAsync(Stand(NurRechnungen with { Ansicht = BelegAnsicht.Offen }));
+        var ueberfaellig = await AbfrageAsync(Stand(NurRechnungen with { Ansicht = BelegAnsicht.Ueberfaellig }));
+        var eingezogen = await AbfrageAsync(Stand(NurRechnungen with { Zahlstatus = Zahlstatus.WirdEingezogen }));
+
+        offen.Zeitraum.ShouldBe(new AuswertungsZeitraumDto(null, null, "Gesamt", null));
+        (offen.Summe, offen.AnzahlBelege, offen.Zeilen[0].Nebenwert).ShouldBe((380.00m, 3, 3m));
+        (offen.AnzahlBelege, (decimal?)offen.Summe).ShouldBe((dashboard.Offen.Anzahl, dashboard.Offen.Betrag));
+        (ueberfaellig.Summe, ueberfaellig.AnzahlBelege).ShouldBe((180.00m, 2));
+        (ueberfaellig.AnzahlBelege, (decimal?)ueberfaellig.Summe).ShouldBe((dashboard.Ueberfaellig.Anzahl, dashboard.Ueberfaellig.Betrag));
+        (eingezogen.Summe, eingezogen.AnzahlBelege).ShouldBe((0m, 0));
+        (eingezogen.AnzahlBelege, (decimal?)eingezogen.Summe).ShouldBe((dashboard.WirdEingezogen.Anzahl, dashboard.WirdEingezogen.Betrag));
+
+        static AuswertungKachelDto Stand(AuswertungFilterDto filter) =>
+            new() { Kennzahl = K.Brutto, Nebenkennzahl = K.Anzahl, Zeitraum = Z.Gesamt, Filter = filter };
+    }
+
+    [Fact]
+    public async Task Abfrage_Inbox_und_zu_pruefen_entsprechen_dem_Dashboard()
+    {
+        var dashboard = await DashboardAsync("Monat");
+        var inbox = await AbfrageAsync(Zaehler(BelegAnsicht.Inbox));
+        var zuPruefen = await AbfrageAsync(Zaehler(BelegAnsicht.ZuPruefen));
+
+        inbox.Summe.ShouldBe(2m);
+        inbox.AnzahlBelege.ShouldBe(dashboard.Inbox.Anzahl);
+        zuPruefen.Summe.ShouldBe(2m);
+        zuPruefen.AnzahlBelege.ShouldBe(dashboard.ZuPruefen.Anzahl);
+
+        // Beide Richtungen, wie die Zähler des Dashboards.
+        static AuswertungKachelDto Zaehler(BelegAnsicht ansicht) =>
+            new() { Kennzahl = K.Anzahl, Zeitraum = Z.Gesamt, Filter = new() { Richtung = null, Ansicht = ansicht } };
+    }
+
+    [Fact]
+    public async Task Abfrage_Anzahl_zaehlt_Fremdwaehrung_nur_ohne_Betrag()
+    {
+        // November 2026: vier EUR-Belege und ein fertiger USD-Beleg; Dublette und unfertiger Beleg zählen nie.
+        (await AbfrageAsync(new() { Kennzahl = K.Anzahl })).Summe.ShouldBe(5m);
+        (await AbfrageAsync(new() { Kennzahl = K.Anzahl, Nebenkennzahl = K.Brutto })).Summe.ShouldBe(4m);
+    }
+
+    [Fact]
+    public async Task Abfrage_Durchschnitt_ist_Summe_durch_Anzahl()
+    {
+        (await AbfrageAsync(new() { Kennzahl = K.DurchschnittBrutto })).Summe.ShouldBe(80.00m);
+    }
+
+    [Fact]
+    public async Task Abfrage_Richtung_Eingang_ist_die_Vorgabe()
+    {
+        var ausgang = Testdaten.Beleg(rechnungsdatum: new DateOnly(2026, 11, 12), brutto: 500m);
+        ausgang.Richtung = Richtung.Ausgang;
+        await fabrik.SpeichernAsync(ausgang);
+
+        (await AbfrageAsync(new())).Summe.ShouldBe(320.00m);
+        (await AbfrageAsync(new() { Filter = new() { Richtung = Richtung.Ausgang } })).Summe.ShouldBe(500.00m);
+        (await AbfrageAsync(new() { Filter = new() { Richtung = null } })).Summe.ShouldBe(820.00m);
+    }
+
+    [Fact]
+    public async Task Abfrage_nach_Monat_mit_Netto_und_Steuer_ist_lueckenlos()
+    {
+        var ergebnis = await AbfrageAsync(new()
+        {
+            Kennzahl = K.Netto,
+            Nebenkennzahl = K.Steuer,
+            Gruppierung = G.Monat,
+            Zeitraum = Z.JahrBisStichtag,
+            Anzeige = AuswertungAnzeige.Tabelle,
+        });
+
+        ergebnis.Zeilen.Select(z => z.Schluessel).ShouldBe(Enumerable.Range(1, 11).Select(m => $"2026-{m:D2}"));
+        ergebnis.Zeilen[0].Bezeichnung.ShouldBe("Januar 2026");
+        ergebnis.Zeilen.Select(z => z.Wert).ShouldBe([50.42m, 16.81m, 840.34m, 0m, 0m, 210.08m, 0m, 0m, 0m, 0m, 268.91m]);
+        ergebnis.Zeilen.Select(z => z.Nebenwert).ShouldBe([9.58m, 3.19m, 159.66m, 0m, 0m, 39.92m, 0m, 0m, 0m, 0m, 51.09m]);
+        ergebnis.Zeilen.Select(z => z.AnzahlBelege).ShouldBe([1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 4]);
+        ergebnis.Summe.ShouldBe(1386.56m);
+        ergebnis.AnzahlBelege.ShouldBe(8);
+    }
+
+    [Fact]
+    public async Task Abfrage_Kosten_pro_Monat_mit_Vorjahr_entspricht_dem_Dashboard()
+    {
+        var ergebnis = await AbfrageAsync(new()
+        {
+            Gruppierung = G.Monat,
+            Zeitraum = Z.Jahr,
+            VergleichVorjahr = true,
+            Anzeige = AuswertungAnzeige.Balken,
+        });
+        var monate = (await DashboardAsync("Monat")).KostenProMonat;
+
+        ergebnis.Zeilen.Select(z => z.Schluessel).ShouldBe(monate.Select(m => m.Monat));
+        ergebnis.Zeilen.Select(z => z.Wert).ShouldBe([60m, 20m, 1000m, 0m, 0m, 250m, 0m, 0m, 0m, 0m, 320m, 400m]);
+        ergebnis.Zeilen.Select(z => z.Wert).ShouldBe(monate.Select(m => m.Summe));
+        ergebnis.Zeilen.Select(z => z.Vorjahr).ShouldBe([0m, 0m, 500m, 0m, 0m, 80m, 0m, 0m, 0m, 0m, 200m, 100m]);
+        ergebnis.Zeilen.Select(z => z.Vorjahr).ShouldBe(monate.Select(m => (decimal?)m.SummeVorjahr));
+        ergebnis.Summe.ShouldBe(2050.00m);
+        ergebnis.SummeVorjahr.ShouldBe(880.00m);
+    }
+
+    [Fact]
+    public async Task Abfrage_nach_Quartal_und_nach_Jahr()
+    {
+        var quartale = await AbfrageAsync(new() { Gruppierung = G.Quartal, Zeitraum = Z.Jahr, Anzeige = AuswertungAnzeige.Balken });
+        var jahre = await AbfrageAsync(new() { Gruppierung = G.Jahr, Zeitraum = Z.Gesamt, Anzeige = AuswertungAnzeige.Balken });
+
+        quartale.Zeilen.Select(z => (z.Schluessel, z.Bezeichnung, z.Wert)).ShouldBe(
+        [
+            ("2026-Q1", "Q1 2026", 1080m),
+            ("2026-Q2", "Q2 2026", 250m),
+            ("2026-Q3", "Q3 2026", 0m),
+            ("2026-Q4", "Q4 2026", 720m),
+        ]);
+        jahre.Zeilen.Select(z => (z.Schluessel, z.Bezeichnung, z.Wert)).ShouldBe([("2025", "2025", 880m), ("2026", "2026", 2050m)]);
+    }
+
+    [Fact]
+    public async Task Abfrage_mit_unzulaessiger_Definition_wirft()
+    {
+        var kachel = new AuswertungKachelDto { Anzeige = AuswertungAnzeige.Zahl, Gruppierung = G.Monat };
+
+        await Should.ThrowAsync<ArgumentException>(() => AbfrageAsync(kachel));
+    }
+
+    private static DashboardKennzahlDto Kennzahl(AuswertungErgebnisDto ergebnis) =>
+        new(ergebnis.AnzahlBelege, ergebnis.Summe, ergebnis.AenderungProzent, ergebnis.Zeitraum.Vergleichsbezeichnung, null);
+
+    private async Task<AuswertungErgebnisDto> AbfrageAsync(
+        AuswertungKachelDto kachel, DashboardZeitraum zeitraum = DashboardZeitraum.Monat, int? jahr = null)
+    {
+        using var scope = fabrik.ErzeugeScope();
+        return await scope.ServiceProvider.GetRequiredService<IAuswertungsAbfrage>()
+            .AbfragenAsync(new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = zeitraum, Jahr = jahr }, CancellationToken.None);
+    }
+}
+```
+
+In `AuswertungTests.cs` nur die Klassenzeile ändern: `public sealed partial class AuswertungTests(ApiFabrik fabrik) : IAsyncLifetime`.
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~AuswertungTests.Abfrage_"`
+Expected: Fehler „Kein Dienst für IAuswertungsAbfrage registriert".
+
+- [ ] **Step 3: Engine umsetzen**
+
+Aufbau von `AuswertungsAbfrage` (Konstruktor wie der Dienst: `BiberDbContext db, IEinstellungen einstellungen, TimeProvider zeit`):
+
+**(1)** `KachelRegeln.Pruefen(abfrage.Kachel)`; bei Fehlern `ArgumentException` mit den Meldungen.
+
+**(2)** `heute` über `AuswertungsZeit.Heute`, `modus` aus `AllgemeinEinstellungen.LastschriftModus`,
+   `jahr = abfrage.Jahr is > 0 ? abfrage.Jahr.Value : heute.Year`,
+   `zeitraum = AuswertungsZeit.Aufloesen(kachel.Zeitraum, abfrage.Zeitraum, jahr, heute)`.
+
+**(3)** Grundmenge:
+
+```csharp
+private IQueryable<Beleg> Grundmenge(AuswertungKachelDto kachel, bool zeitbezug, DateOnly heute, LastschriftModus modus)
+{
+    var filter = kachel.Filter;
+    var belege = db.Belege.AsNoTracking()
+        .Where(b => b.Status == BelegStatus.Fertig && b.DuplikatVonId == null)
+        .MitRichtung(filter.Richtung)
+        .MitBelegarten(filter.Belegarten)
+        .MitAnsicht(filter.Ansicht, heute)
+        .MitZahlstatus(filter.Zahlstatus, modus, heute)
+        .MitStammdatenFilter(filter.TagIds, filter.KorrespondentIds, filter.KategorieIds);
+    if (KachelRegeln.IstBetrag(kachel.Kennzahl) || (kachel.Nebenkennzahl is { } neben && KachelRegeln.IstBetrag(neben)))
+    {
+        belege = belege.Where(b => b.Waehrung == "EUR" && b.Brutto != null);
+    }
+
+    return zeitbezug ? belege.Where(b => b.Rechnungsdatum != null) : belege;
+}
+```
+
+   `zeitbezug = zeitraum.Von != null || KachelRegeln.IstZeitachse(kachel.Gruppierung)`.
+
+**(4)** Zellen: Ein Beleg wird in SQL auf seine Dimensionen und vorzeichenrichtigen Beträge abgebildet, danach nach allen
+   Dimensionen gruppiert und summiert. Alles Weitere geschieht im Speicher.
+
+```csharp
+private sealed class Zelle
+{
+    public int Jahr { get; init; }
+    public int Monat { get; init; }
+    public Guid? KategorieId { get; init; }
+    public Guid? ElternId { get; init; }
+    public Guid? KorrespondentId { get; init; }
+    public Guid? TagId { get; init; }
+    public Belegart Belegart { get; init; }
+    public decimal Brutto { get; init; }
+    public decimal Netto { get; init; }
+    public decimal Steuer { get; init; }
+}
+
+private sealed record Summe(
+    int Jahr, int Monat, Guid? KategorieId, Guid? ElternId, Guid? KorrespondentId, Guid? TagId, Belegart Belegart,
+    Zahlstatus? Zahlstatus, decimal Brutto, decimal Netto, decimal Steuer, int Anzahl);
+
+private static IQueryable<Zelle> AlsZellen(IQueryable<Beleg> belege) =>
+    belege.Select(b => new Zelle
+    {
+        Jahr = b.Rechnungsdatum == null ? 0 : b.Rechnungsdatum.Value.Year,
+        Monat = b.Rechnungsdatum == null ? 0 : b.Rechnungsdatum.Value.Month,
+        KategorieId = b.KategorieId,
+        ElternId = b.Kategorie!.ElternId,
+        KorrespondentId = b.KorrespondentId,
+        TagId = null,
+        Belegart = b.Belegart,
+        Brutto = b.Belegart == Belegart.Gutschrift ? -Math.Abs(b.Brutto ?? 0) : b.Brutto ?? 0,
+        Netto = b.Belegart == Belegart.Gutschrift ? -Math.Abs(b.Netto ?? 0) : b.Netto ?? 0,
+        Steuer = b.Belegart == Belegart.Gutschrift ? -Math.Abs(b.Steuer ?? 0) : b.Steuer ?? 0,
+    });
+
+private static async Task<List<Summe>> SummierenAsync(IQueryable<Zelle> zellen, Zahlstatus? status, CancellationToken ct)
+{
+    var gruppen = await zellen
+        .GroupBy(z => new { z.Jahr, z.Monat, z.KategorieId, z.ElternId, z.KorrespondentId, z.TagId, z.Belegart })
+        .Select(g => new
+        {
+            g.Key,
+            Brutto = g.Sum(z => z.Brutto),
+            Netto = g.Sum(z => z.Netto),
+            Steuer = g.Sum(z => z.Steuer),
+            Anzahl = g.Count(),
+        })
+        .ToListAsync(ct);
+    return [.. gruppen.Select(g => new Summe(
+        g.Key.Jahr, g.Key.Monat, g.Key.KategorieId, g.Key.ElternId, g.Key.KorrespondentId, g.Key.TagId, g.Key.Belegart,
+        status, g.Brutto, g.Netto, g.Steuer, g.Anzahl))];
+}
+```
+
+   Übersetzt EF die Gruppierung über die Klasse `Zelle` nicht, dieselbe Projektion als anonymen Typ direkt vor das
+   `GroupBy` schreiben (so macht es `AuswertungsDienst.TagesSummenAsync`). Die Zahl der Abfragen bleibt gleich.
+
+**(5)** Laden: je Bereich eine Abfrage – aktueller Bereich `[zeitraum.Von, zeitraum.Bis]` (bei „Gesamt" ohne
+   Datumsfilter) und, wenn `kachel.VergleichVorjahr`, der Bereich `[zeitraum.VergleichVon, zeitraum.VergleichBis]`.
+   Die Vorjahresgrenzen sind taggenau, deshalb zwei Abfragen statt einer.
+**(6)** Kennzahl aus Summen:
+
+```csharp
+private static decimal Wert(AuswertungKennzahl kennzahl, IReadOnlyCollection<Summe> summen)
+{
+    var anzahl = summen.Sum(s => s.Anzahl);
+    return kennzahl switch
+    {
+        AuswertungKennzahl.Netto => summen.Sum(s => s.Netto),
+        AuswertungKennzahl.Steuer => summen.Sum(s => s.Steuer),
+        AuswertungKennzahl.Anzahl => anzahl,
+        AuswertungKennzahl.DurchschnittBrutto =>
+            anzahl == 0 ? 0 : Math.Round(summen.Sum(s => s.Brutto) / anzahl, 2, MidpointRounding.AwayFromZero),
+        _ => summen.Sum(s => s.Brutto),
+    };
+}
+```
+
+**(7)** Ergebnis:
+
+- `Summe`/`AnzahlBelege` über alle Summen des aktuellen Bereichs; `SummeVorjahr` und `AenderungProzent` nur bei
+  `VergleichVorjahr` (sonst `null`); `Zeitraum.Vergleichsbezeichnung` ebenfalls nur dann.
+- Gruppierung `Keine`: genau eine Zeile `("gesamt", "Gesamt", null, null, null, Wert, Nebenwert?, Vorjahr?, Anzahl, [])`.
+- Zeitachsen: Zeilen lückenlos von `zeitraum.Von` bis `zeitraum.Bis`; bei „Gesamt" vom ersten bis zum letzten
+  Abschnitt mit Belegen (keine Belege = keine Zeilen). Schlüssel und Namen aus `AuswertungsZeit`
+  (`MonatSchluessel`/`MonatName`, `QuartalSchluessel`/`"Q{n} {jahr}"`, `"{jahr}"`). `Vorjahr` einer Zeile ist
+  derselbe Abschnitt ein Jahr früher aus dem Vergleichsbereich, `0` wenn dort nichts liegt.
+- Zeilen ohne Belege tragen `Wert = 0`, `Nebenwert = 0` (wenn Nebenkennzahl gesetzt), `AnzahlBelege = 0`.
+- Andere Gruppierungen: in dieser Task `NotSupportedException` – Task 5 ersetzt sie.
+
+`AuswertungModul.Registrieren` um `dienste.AddScoped<IAuswertungsAbfrage, AuswertungsAbfrage>();` ergänzen.
+
+- [ ] **Step 4: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~AuswertungTests"`
+Expected: alle bestanden (alte und neue).
+
+- [ ] **Step 5: Board**
+
+`nexus board comment MCA-0112 "Engine Teil 1 (Kennzahlen, Zeiträume, Zeitachsen) grün; Gleichwertigkeit zu Kosten, KostenJahr, Offen, Überfällig, Wird eingezogen, Inbox, Zu prüfen, Kosten pro Monat belegt." --author claude`
+Commit-Nachricht: „Auswertung: Abfrage-Engine für Kennzahlen und Zeitachsen".
+
+### Task 5: Engine – Stammdaten-Gruppierungen, Unterteilung, Top-N, Tags, Zahlstatus, Hinweise
+
+**Files:**
+
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsAbfrage.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungsDienst.cs`
+  (`Logo(Korrespondent)` von `private static` auf `internal static`)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.Abfrage.cs`
+
+**Interfaces:**
+
+- Consumes: alles aus Task 4; `ZahlstatusRegel.OffenNichtUeberfaellig` (Task 3); `AuswertungsDienst.Logo`,
+  `AuswertungsDienst.OhneKategorie`, `.OhneKategorieFarbe`, `.OhneKorrespondent`.
+- Produces: vollständige Engine für alle Gruppierungen.
+
+- [ ] **Step 1: Fehlschlagende Tests ergänzen** (in `AuswertungTests.Abfrage.cs`)
+
+```csharp
+[Fact]
+public async Task Abfrage_nach_Kategorie()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Kategorie));
+
+    ergebnis.Zeilen.ShouldBe(
+    [
+        new AuswertungZeileDto(_buero.Id.ToString(), "Büro", _buero.Id, "#1F6FEB", null, 1490m, null, null, 5, []),
+        new AuswertungZeileDto(_software.Id.ToString(), "Software", _software.Id, "#7C3AED", null, 510m, null, null, 3, []),
+        new AuswertungZeileDto("ohne", "Ohne Kategorie", null, "#9AA1AD", null, 50m, null, null, 1, []),
+    ]);
+    ergebnis.Summe.ShouldBe(2050m);
+}
+
+[Fact]
+public async Task Abfrage_leere_Gruppe_ausblenden_laesst_die_Summe_unveraendert()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Kategorie) with { LeereGruppeAusblenden = true });
+
+    ergebnis.Zeilen.Select(z => z.Bezeichnung).ShouldBe(["Büro", "Software"]);
+    ergebnis.Summe.ShouldBe(2050m);
+}
+
+[Fact]
+public async Task Abfrage_nach_Kategorie_und_Oberkategorie_mit_Unterkategorie()
+{
+    var druck = Testdaten.Kategorie("Druck", "#0E7490");
+    druck.ElternId = _buero.Id;
+    await fabrik.SpeichernAsync(druck);
+    await fabrik.SpeichernAsync(Testdaten.Beleg(rechnungsdatum: new DateOnly(2026, 11, 12), brutto: 40m, kategorieId: druck.Id));
+
+    var kategorien = await AbfrageAsync(Jahr(G.Kategorie));
+    var oberkategorien = await AbfrageAsync(Jahr(G.Oberkategorie));
+
+    kategorien.Zeilen.Select(z => (z.Bezeichnung, z.Farbe, z.Wert)).ShouldContain(("Büro › Druck", "#0E7490", 40m));
+    kategorien.Zeilen.Single(z => z.Id == _buero.Id).Wert.ShouldBe(1490m);
+    oberkategorien.Zeilen.Select(z => (z.Bezeichnung, z.Wert, z.AnzahlBelege)).ShouldBe(
+    [
+        ("Büro", 1530m, 6),
+        ("Software", 510m, 3),
+        ("Ohne Kategorie", 50m, 1),
+    ]);
+}
+
+[Fact]
+public async Task Abfrage_Top_Korrespondenten_entspricht_dem_Dashboard_plus_Sonstige()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Korrespondent) with { Limit = 5, LeereGruppeAusblenden = true, Anzeige = AuswertungAnzeige.Rangliste });
+    var top = (await DashboardAsync("Monat")).TopKorrespondenten;
+
+    ergebnis.Zeilen.Select(z => (z.Bezeichnung, z.Wert, z.AnzahlBelege)).ShouldBe(
+    [
+        ("Gamma KG", 1000m, 1),
+        ("Epsilon SE", 400m, 1),
+        ("Alpha GmbH", 300m, 2),
+        ("Delta OHG", 250m, 1),
+        ("Zeta UG", 60m, 1),
+        ("Sonstige", 40m, 3),
+    ]);
+    ergebnis.Zeilen.Take(5).Select(z => (z.Id, z.Bezeichnung, z.Wert, z.AnzahlBelege, z.Logo))
+        .ShouldBe(top.Select(t => ((Guid?)t.Korrespondent.Id, t.Korrespondent.Name, t.Summe, t.AnzahlBelege, (Contracts.Dto.LogoDto?)t.Logo)));
+    ergebnis.Zeilen[5].Schluessel.ShouldBe("sonstige");
+    ergebnis.Zeilen[5].Id.ShouldBeNull();
+}
+
+[Fact]
+public async Task Abfrage_nach_Korrespondent_mit_Vorjahr()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Korrespondent) with { VergleichVorjahr = true });
+
+    ergebnis.Zeilen.Single(z => z.Id == _gamma.Id).Vorjahr.ShouldBe(500m);
+    ergebnis.Zeilen.Single(z => z.Id == _alpha.Id).Vorjahr.ShouldBe(300m);
+    ergebnis.Zeilen.Single(z => z.Id == _delta.Id).Vorjahr.ShouldBe(0m);
+}
+
+[Fact]
+public async Task Abfrage_nach_Zahlstatus()
+{
+    var betraege = await AbfrageAsync(Jahr(G.Zahlstatus));
+    var anzahlen = await AbfrageAsync(Jahr(G.Zahlstatus) with { Kennzahl = K.Anzahl });
+
+    betraege.Zeilen.Select(z => (z.Schluessel, z.Bezeichnung, z.Wert, z.AnzahlBelege)).ShouldBe(
+    [
+        ("Bezahlt", "Bezahlt", 1780m, 6),
+        ("Offen", "Offen", 170m, 2),
+        ("Ueberfaellig", "Überfällig", 100m, 1),
+    ]);
+    betraege.Summe.ShouldBe(2050m);
+    // Ohne Betrag zählt auch der überfällige USD-Beleg.
+    anzahlen.Zeilen.Select(z => (z.Schluessel, z.Wert)).ShouldBe([("Bezahlt", 6m), ("Offen", 2m), ("Ueberfaellig", 2m)]);
+}
+
+[Fact]
+public async Task Abfrage_nach_Belegart()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Belegart));
+
+    ergebnis.Zeilen.Select(z => (z.Schluessel, z.Bezeichnung, z.Wert, z.AnzahlBelege))
+        .ShouldBe([("Rechnung", "Rechnung", 2080m, 8), ("Gutschrift", "Gutschrift", -30m, 1)]);
+}
+
+[Fact]
+public async Task Abfrage_nach_Tag_zaehlt_Belege_mehrfach_und_meldet_das()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Tag) with { Kennzahl = K.Anzahl });
+
+    ergebnis.Mehrfachzuordnung.ShouldBeTrue();
+    ergebnis.Zeilen[0].Id.ShouldBe(_bezahlt.Id);
+    ergebnis.Zeilen[0].Wert.ShouldBe(6m);
+    ergebnis.Zeilen.Single(z => z.Id == SystemIds.TagInbox).Wert.ShouldBe(2m);
+    ergebnis.Zeilen.Single(z => z.Id == SystemIds.TagZuPruefen).Wert.ShouldBe(2m);
+    ergebnis.Zeilen.Single(z => z.Schluessel == "ohne").ShouldBe(
+        new AuswertungZeileDto("ohne", "Ohne Tag", null, null, null, 2m, null, null, 2, []));
+    // Zehn Belege, zwölf Zuordnungen: Die Summe zählt jeden Beleg einmal.
+    ergebnis.Summe.ShouldBe(10m);
+    ergebnis.AnzahlBelege.ShouldBe(10);
+}
+
+[Fact]
+public async Task Abfrage_Kosten_pro_Monat_unterteilt_nach_Kategorie_entspricht_dem_Dashboard()
+{
+    var ergebnis = await AbfrageAsync(new()
+    {
+        Gruppierung = G.Monat,
+        Unterteilung = G.Kategorie,
+        Zeitraum = Z.Jahr,
+        Anzeige = AuswertungAnzeige.Balken,
+    });
+    var monate = (await DashboardAsync("Monat")).KostenProMonat;
+
+    ergebnis.Zeilen[10].Teile.ShouldBe(
+    [
+        new AuswertungTeilDto(_software.Id.ToString(), "Software", _software.Id, "#7C3AED", 200m),
+        new AuswertungTeilDto(_buero.Id.ToString(), "Büro", _buero.Id, "#1F6FEB", 70m),
+        new AuswertungTeilDto("ohne", "Ohne Kategorie", null, "#9AA1AD", 50m),
+    ]);
+    ergebnis.Zeilen[3].Teile.ShouldBeEmpty();
+    for (var i = 0; i < 12; i++)
+    {
+        ergebnis.Zeilen[i].Teile.Select(t => (t.Id, t.Farbe, t.Wert))
+            .ShouldBe(monate[i].NachKategorie.Select(k => (k.Kategorie?.Id, (string?)k.Farbe, k.Summe)), monate[i].Monat);
+    }
+}
+
+[Fact]
+public async Task Abfrage_Filter_nach_Stammdaten_und_Zahlstatus()
+{
+    (await AbfrageAsync(Jahr(G.Keine) with { Filter = new() { KategorieIds = [_buero.Id] } })).Summe.ShouldBe(1490m);
+    (await AbfrageAsync(Jahr(G.Keine) with { Filter = new() { KorrespondentIds = [_alpha.Id] } })).Summe.ShouldBe(300m);
+    (await AbfrageAsync(Jahr(G.Keine) with { Filter = new() { TagIds = [_bezahlt.Id] } })).Summe.ShouldBe(1780m);
+    (await AbfrageAsync(Jahr(G.Keine) with { Filter = new() { Zahlstatus = Zahlstatus.Bezahlt } })).Summe.ShouldBe(1780m);
+}
+
+[Fact]
+public async Task Abfrage_meldet_geloeschte_Stammdaten_im_Filter()
+{
+    var ergebnis = await AbfrageAsync(Jahr(G.Keine) with
+    {
+        Filter = new() { KategorieIds = [Guid.NewGuid()], KorrespondentIds = [_alpha.Id, Guid.NewGuid()], TagIds = [Guid.NewGuid()] },
+    });
+
+    ergebnis.Summe.ShouldBe(0m);
+    ergebnis.Hinweise.ShouldBe(
+    [
+        "Eine gefilterte Kategorie gibt es nicht mehr.",
+        "Einen gefilterten Korrespondenten gibt es nicht mehr.",
+        "Einen gefilterten Tag gibt es nicht mehr.",
+    ]);
+}
+
+private static AuswertungKachelDto Jahr(G gruppierung) =>
+    new() { Gruppierung = gruppierung, Zeitraum = Z.Jahr, Anzeige = AuswertungAnzeige.Tabelle };
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~AuswertungTests.Abfrage_"`
+Expected: die neuen Tests scheitern mit `NotSupportedException`.
+
+- [ ] **Step 3: Umsetzen**
+
+Regeln für die Umsetzung (die Tests oben sind verbindlich):
+
+- **Dimension einer Zeile** (gilt gleich für Gruppierung und Unterteilung):
+
+  | Dimension | Schlüssel | Bezeichnung | Id | Farbe | Logo |
+  | --- | --- | --- | --- | --- | --- |
+  | Kategorie | `KategorieId` | `VollerName` („Ober › Unter") | ja | `Kategorie.Farbe` | – |
+  | Oberkategorie | `ElternId ?? KategorieId` | `Name` der Oberkategorie | ja | deren Farbe | – |
+  | Korrespondent | `KorrespondentId` | `Name` | ja | – | `AuswertungsDienst.Logo` |
+  | Tag | `TagId` | `Name` | ja | – | – |
+  | Zahlstatus | Enum-Name | „Offen", „Bezahlt", „Überfällig", „Wird eingezogen" | – | – | – |
+  | Belegart | Enum-Name | Enum-Name | – | – | – |
+
+  Fehlt die ID oder gibt es den Stammsatz nicht mehr: Schlüssel `ohne`, Bezeichnung „Ohne Kategorie" /
+  „Ohne Korrespondent" / „Ohne Tag", bei Kategorien Farbe `#9AA1AD`.
+- **Stammdaten laden:** je benötigter Dimension einmal `AsNoTracking().ToDictionaryAsync` (Kategorien mit `Eltern`
+  für `VollerName`).
+- **Tag-Gruppierung:** Zellen aus `belege.SelectMany(b => b.Tags, (b, t) => new Zelle { …, TagId = t.TagId })` plus
+  Zellen der Belege ohne Tag (`belege.Where(b => !b.Tags.Any())`, `TagId = null`). `Summe`, `AnzahlBelege`,
+  `SummeVorjahr` des Ergebnisses kommen aus einer zusätzlichen Abfrage ohne Tag-Dimension. `Mehrfachzuordnung = true`.
+- **Zahlstatus als Dimension** (Gruppierung oder Unterteilung): die Zellabfrage läuft je Status einmal über
+  `belege.Where(…)` mit `ZahlstatusRegel.Bezahlt(modus, heute)`, `WirdEingezogen(modus, heute)`,
+  `OffenNichtUeberfaellig(heute)` und `Ueberfaellig(heute)`; der Status wird an die Summen geschrieben.
+- **Sortierung** der Zeilen ohne Zeitachse: `Wert` absteigend, dann `Bezeichnung` (`StringComparer.Ordinal`).
+  Gruppen ohne Belege entstehen nicht.
+- **Leere Gruppe ausblenden:** die Zeile `ohne` entfällt vor Sortierung und Limit; `Summe` bleibt unverändert.
+- **Limit N:** die ersten N Zeilen bleiben, der Rest wird eine Zeile
+  `("sonstige", "Sonstige", null, null, null, Kennzahl über den Rest, …)` am Ende; `Teile` der Sonstige-Zeile
+  werden ebenso über den Rest gerechnet.
+- **Vorjahr je Zeile:** bei `VergleichVorjahr` der Wert derselben Gruppe im Vergleichsbereich, sonst `0`; Gruppen,
+  die es nur im Vorjahr gibt, erscheinen nicht.
+- **Unterteilung:** `Teile` je Zeile nach der zweiten Dimension, `Wert` absteigend, dann Bezeichnung. Ohne
+  Unterteilung ist `Teile` leer.
+- **Hinweise:** je Filterliste mit Einträgen eine Zählabfrage; fehlt mindestens eine ID, kommt der Hinweis
+  („Eine gefilterte Kategorie gibt es nicht mehr.", „Einen gefilterten Korrespondenten gibt es nicht mehr.",
+  „Einen gefilterten Tag gibt es nicht mehr.") in dieser Reihenfolge.
+
+- [ ] **Step 4: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~AuswertungTests"`
+Expected: alle bestanden.
+
+- [ ] **Step 5: Board**
+
+`nexus board step MCA-0112 5 --by claude`. Commit-Nachricht: „Auswertung: Gruppierungen, Unterteilung, Top-N und
+Hinweise in der Abfrage-Engine".
+
+### Task 6: Endpunkt und Vertrag
+
+**Files:**
+
+- Modify: `backend/src/Biber.Invoice.Contracts/ApiRouten.cs` (Klasse `Auswertung`, Z. 151-154)
+- Modify: `backend/src/Biber.Invoice.Api/Module/Auswertung/AuswertungEndpunkte.cs`
+- Modify: `backend/tests/Biber.Invoice.UnitTests/Vertrag/ApiEndpunkte.cs` (nach dem Dashboard-Eintrag, Z. 184-188)
+- Modify: `docs/api/openapi.json` (erzeugt)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.Abfrage.cs`
+
+**Interfaces:**
+
+- Consumes: `IAuswertungsAbfrage`, `KachelRegeln.Pruefen`.
+- Produces: `ApiRouten.Auswertung.Abfrage = "/api/auswertung/abfrage"`; `POST` mit Richtlinie `Lesen`, Body
+  `AuswertungAbfrageDto`, Antwort `AuswertungErgebnisDto`, operationId `postAuswertungAbfrage`. Fehler als
+  ValidationProblem mit den Schlüsseln `kachel.<feld>`, `zeitraum`, `jahr`.
+
+- [ ] **Step 1: Fehlschlagende Tests ergänzen**
+
+```csharp
+[Fact]
+public async Task Abfrage_Endpunkt_liefert_das_Ergebnis()
+{
+    var antwort = await fabrik.ErzeugeClient(Rolle.NurLesen).PostJsonAsync(
+        ApiRouten.Auswertung.Abfrage,
+        new AuswertungAbfrageDto { Kachel = new() { VergleichVorjahr = true }, Zeitraum = DashboardZeitraum.Quartal, Jahr = 2026 });
+
+    antwort.StatusCode.ShouldBe(HttpStatusCode.OK);
+    var ergebnis = (await antwort.Content.LesenAsync<AuswertungErgebnisDto>())!;
+    ergebnis.Summe.ShouldBe(720.00m);
+    ergebnis.Zeitraum.Vergleichsbezeichnung.ShouldBe("Q4 2025");
+}
+
+[Fact]
+public async Task Abfrage_Endpunkt_weist_unzulaessige_Definitionen_ab()
+{
+    var client = fabrik.ErzeugeClient();
+    var kombination = new AuswertungAbfrageDto { Kachel = new() { Anzeige = AuswertungAnzeige.Zahl, Gruppierung = G.Monat } };
+    var jahr = new AuswertungAbfrageDto { Jahr = 1800 };
+
+    var ersteAntwort = await client.PostJsonAsync(ApiRouten.Auswertung.Abfrage, kombination);
+    var zweiteAntwort = await client.PostJsonAsync(ApiRouten.Auswertung.Abfrage, jahr);
+
+    ersteAntwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    (await ersteAntwort.Content.ReadAsStringAsync()).ShouldContain("kachel.anzeige");
+    zweiteAntwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    (await zweiteAntwort.Content.ReadAsStringAsync()).ShouldContain("jahr");
+}
+
+[Fact]
+public async Task Abfrage_Endpunkt_verlangt_Anmeldung()
+{
+    var antwort = await fabrik.ErzeugeAnonymenClient().PostJsonAsync(ApiRouten.Auswertung.Abfrage, new AuswertungAbfrageDto());
+
+    antwort.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+}
+```
+
+(`using System.Net;` und `using Biber.Invoice.Contracts;` in der Datei ergänzen.)
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~Abfrage_Endpunkt"`
+Expected: Build-Fehler „ApiRouten.Auswertung.Abfrage existiert nicht".
+
+- [ ] **Step 3: Umsetzen**
+
+`ApiRouten.cs`:
+
+```csharp
+public static class Auswertung
+{
+    public const string Dashboard = "/api/dashboard";
+    /// <summary>POST: Auswertung einer Kachel berechnen (Editor-Vorschau)</summary>
+    public const string Abfrage = "/api/auswertung/abfrage";
+}
+```
+
+`AuswertungEndpunkte.cs` – Registrierung neben dem Dashboard und Handler:
+
+```csharp
+app.MapPost(ApiRouten.Auswertung.Abfrage, AbfrageAsync).RequireAuthorization(Richtlinien.Lesen);
+```
+
+```csharp
+private static async Task<IResult> AbfrageAsync(AuswertungAbfrageDto abfrage, IAuswertungsAbfrage dienst, CancellationToken ct)
+{
+    var fehler = KachelRegeln.Pruefen(abfrage.Kachel).ToDictionary(f => $"kachel.{f.Key}", f => f.Value);
+    if (!Enum.IsDefined(abfrage.Zeitraum))
+    {
+        fehler["zeitraum"] = [$"Erlaubt sind {string.Join(", ", Enum.GetNames<DashboardZeitraum>())}."];
+    }
+
+    if (abfrage.Jahr is < 1900 or > 9998)
+    {
+        fehler["jahr"] = ["Das Jahr liegt außerhalb des gültigen Bereichs."];
+    }
+
+    return fehler.Count > 0
+        ? TypedResults.ValidationProblem(fehler)
+        : TypedResults.Ok(await dienst.AbfragenAsync(abfrage, ct));
+}
+```
+
+`ApiEndpunkte.cs` – nach dem Dashboard-Eintrag. Der Alias `AuswertungRouten` steht seit Task 1 oben in der Datei
+(`using AuswertungRouten = Biber.Invoice.Contracts.ApiRouten.Auswertung;`), weil der Namensraum
+`Biber.Invoice.UnitTests.Auswertung` den Namen `Auswertung` verdeckt:
+
+```csharp
+Post(AuswertungRouten.Abfrage, R.Lesen, "Auswertung einer Kachel berechnen (Editor-Vorschau)") with
+{
+    Body = typeof(AuswertungAbfrageDto),
+    Antwort = typeof(AuswertungErgebnisDto),
+},
+```
+
+- [ ] **Step 4: Vertrag neu erzeugen**
+
+Run (PowerShell): `$env:BIBER_OPENAPI_SCHREIBEN = '1'; dotnet test backend/tests/Biber.Invoice.UnitTests --filter OpenApiVertragTests; Remove-Item Env:BIBER_OPENAPI_SCHREIBEN`
+Expected: `docs/api/openapi.json` enthält `/api/auswertung/abfrage`, die sieben neuen Records, die fünf neuen
+Enums und in `BelegFilterDto` die Felder `richtung` und `belegarten` (auch als Query-Parameter von `GET /api/belege`).
+Kennt `OpenApiErzeuger` einen der Typen nicht (z. B. `Richtung?` als Query-Parameter), den Erzeuger nach dem Muster
+der vorhandenen Enum-Parameter (`Zahlstatus?`, `ImportQuelle[]`) erweitern.
+
+- [ ] **Step 5: Alle Backend-Tests und Format – grün**
+
+Run: `dotnet build backend/Biber.Invoice.sln -warnaserror`
+Run: `dotnet test backend/Biber.Invoice.sln`
+Run: `dotnet format backend/Biber.Invoice.sln --verify-no-changes`
+Expected: Build und Tests grün. `dotnet format` meldet schon auf dem Stand vor dieser Arbeit 24 `WHITESPACE`-Befunde
+in sieben Dateien (unveränderte Zeilen in `BelegAbfragen.cs` Z. 52-58 und `ZahlstatusRegelTests.cs` Z. 41-47,
+`TagsKategorien/TagVerwaltung.cs`, vier Migrationen); sie bleiben stehen. Erwartet ist: kein Befund darüber hinaus.
+
+- [ ] **Step 6: Board**
+
+`nexus board step MCA-0112 6 --by claude`. Commit-Nachricht: „Auswertung: Endpunkt POST /api/auswertung/abfrage".
+
+### Task 7: Frontend-Minimum
+
+**Files:**
+
+- Modify: `frontend/src/api/schema.d.ts` (erzeugt), `frontend/src/api/typen.ts`
+- Create: `frontend/src/api/auswertung.ts`, `frontend/src/api/auswertung.test.ts`
+- Modify: `frontend/src/api/abdeckung.test.ts`
+- Create: `frontend/src/mocks/handlers/auswertung.ts`; Modify: `frontend/src/mocks/handlers.ts`
+- Create: `frontend/src/features/dashboard/regeln.ts`, `frontend/src/features/dashboard/regeln.test.ts`
+- Modify: `frontend/src/features/belege/liste/suche.ts`, `suche.test.ts`, `filterWerte.ts`, `Filterleiste.tsx`,
+  `frontend/src/mocks/handlers/belege.ts`
+
+**Interfaces:**
+
+- Consumes: `docs/api/openapi.json`, `docs/api/kachel-regeln.json`.
+- Produces:
+  - Typen in `typen.ts`: `AuswertungAbfrage`, `AuswertungKachel`, `AuswertungFilter`, `AuswertungErgebnis`,
+    `AuswertungZeile`, `AuswertungTeil`, `AuswertungKennzahl`, `AuswertungGruppierung`, `AuswertungZeitraum`,
+    `AuswertungAnzeige`, `Richtung`
+  - `useAuswertungVorschau(abfrage: AuswertungAbfrage, optionen?: { aktiv?: boolean })` in `api/auswertung.ts`
+  - `regeln.ts`: `erlaubteGruppierungen(anzeige)`, `istZeitachse(gruppierung)`, `unterteilungErlaubt(kachel)`,
+    `limitErlaubt(gruppierung)`, `vorjahrErlaubt(zeitraum)`, `pruefeKachel(kachel): Partial<Record<string, string>>`
+  - `BelegeSuche.richtung?: Richtung`, `BelegeSuche.belegarten?: Belegart[]`
+
+- [ ] **Step 1: Schema erzeugen und Typen ergänzen**
+
+Run (in `frontend/`): `npm run gen:api`
+
+`typen.ts` – alphabetisch einsortieren:
+
+```ts
+export type AuswertungAbfrage = S['AuswertungAbfrageDto']
+export type AuswertungAnzeige = S['AuswertungAnzeige']
+export type AuswertungErgebnis = S['AuswertungErgebnisDto']
+export type AuswertungFilter = S['AuswertungFilterDto']
+export type AuswertungGruppierung = S['AuswertungGruppierung']
+export type AuswertungKachel = S['AuswertungKachelDto']
+export type AuswertungKennzahl = S['AuswertungKennzahl']
+export type AuswertungTeil = S['AuswertungTeilDto']
+export type AuswertungZeile = S['AuswertungZeileDto']
+export type AuswertungZeitraum = S['AuswertungZeitraum']
+export type Richtung = S['Richtung']
+```
+
+(`Richtung` nur ergänzen, wenn der Alias noch fehlt.)
+
+- [ ] **Step 2: Fehlschlagende Tests schreiben**
+
+`src/api/auswertung.test.ts`:
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { useAuswertungVorschau } from './auswertung'
+import { erwarteDaten, renderMitQuery } from './testHilfe'
+import type { AuswertungKachel } from './typen'
+
+const kachel: AuswertungKachel = {
+  kennzahl: 'Brutto',
+  nebenkennzahl: null,
+  gruppierung: 'Keine',
+  unterteilung: null,
+  zeitraum: 'Dashboard',
+  vergleichVorjahr: true,
+  limit: null,
+  leereGruppeAusblenden: false,
+  filter: { richtung: 'Eingang', belegarten: [], ansicht: 'Alle', zahlstatus: null, kategorieIds: [], korrespondentIds: [], tagIds: [] },
+  anzeige: 'Zahl',
+}
+
+describe('useAuswertungVorschau', () => {
+  it('liefert die Kennzahl einer Zahl-Kachel', async () => {
+    const { result } = renderMitQuery(() => useAuswertungVorschau({ kachel, zeitraum: 'Monat', jahr: 2026 }))
+    const ergebnis = await erwarteDaten(() => result.current)
+    expect(ergebnis.zeilen).toHaveLength(1)
+    expect(ergebnis.zeilen[0].schluessel).toBe('gesamt')
+    expect(ergebnis.summe).toBeGreaterThan(0)
+  })
+
+  it('liefert zwölf Monate für „Kosten pro Monat“', async () => {
+    const { result } = renderMitQuery(() =>
+      useAuswertungVorschau({
+        kachel: { ...kachel, gruppierung: 'Monat', zeitraum: 'Jahr', anzeige: 'Balken' },
+        zeitraum: 'Monat',
+        jahr: 2026,
+      }),
+    )
+    expect((await erwarteDaten(() => result.current)).zeilen).toHaveLength(12)
+  })
+
+  it('fragt nicht, solange die Vorschau inaktiv ist', () => {
+    const { result } = renderMitQuery(() => useAuswertungVorschau({ kachel, zeitraum: 'Monat', jahr: 2026 }, { aktiv: false }))
+    expect(result.current.fetchStatus).toBe('idle')
+  })
+})
+```
+
+`src/features/dashboard/regeln.test.ts`:
+
+```ts
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { AuswertungKachel } from '@/api/typen'
+import { kachelRegeln, erlaubteGruppierungen, limitErlaubt, pruefeKachel, unterteilungErlaubt, vorjahrErlaubt } from './regeln'
+
+const datei = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../../../../docs/api/kachel-regeln.json'), 'utf8'),
+) as unknown
+
+const basis: AuswertungKachel = {
+  kennzahl: 'Brutto',
+  nebenkennzahl: null,
+  gruppierung: 'Keine',
+  unterteilung: null,
+  zeitraum: 'Dashboard',
+  vergleichVorjahr: false,
+  limit: null,
+  leereGruppeAusblenden: false,
+  filter: { richtung: 'Eingang', belegarten: [], ansicht: 'Alle', zahlstatus: null, kategorieIds: [], korrespondentIds: [], tagIds: [] },
+  anzeige: 'Zahl',
+}
+
+describe('Kachel-Regeln', () => {
+  it('sind deckungsgleich mit docs/api/kachel-regeln.json', () => {
+    expect(kachelRegeln).toEqual(datei)
+  })
+
+  it('erlaubte Gruppierungen je Anzeigeart', () => {
+    expect(erlaubteGruppierungen('Zahl')).toEqual(['Keine'])
+    expect(erlaubteGruppierungen('Linie')).toEqual(['Monat', 'Quartal', 'Jahr'])
+  })
+
+  it('Unterteilung, Limit und Vorjahr', () => {
+    expect(unterteilungErlaubt({ ...basis, anzeige: 'Balken', gruppierung: 'Monat' })).toBe(true)
+    expect(unterteilungErlaubt({ ...basis, anzeige: 'Linie', gruppierung: 'Monat' })).toBe(false)
+    expect(unterteilungErlaubt({ ...basis, anzeige: 'Balken', gruppierung: 'Tag' })).toBe(false)
+    expect(limitErlaubt('Korrespondent')).toBe(true)
+    expect(limitErlaubt('Monat')).toBe(false)
+    expect(limitErlaubt('Keine')).toBe(false)
+    expect(vorjahrErlaubt('Gesamt')).toBe(false)
+    expect(vorjahrErlaubt('Jahr')).toBe(true)
+  })
+
+  it('pruefeKachel meldet dieselben Felder wie das Backend', () => {
+    expect(pruefeKachel(basis)).toEqual({})
+    expect(Object.keys(pruefeKachel({ ...basis, gruppierung: 'Monat' }))).toEqual(['anzeige'])
+    expect(Object.keys(pruefeKachel({ ...basis, anzeige: 'Ring', gruppierung: 'Kategorie', kennzahl: 'DurchschnittBrutto' }))).toEqual(['anzeige'])
+    expect(Object.keys(pruefeKachel({ ...basis, nebenkennzahl: 'Brutto' }))).toEqual(['nebenkennzahl'])
+    expect(Object.keys(pruefeKachel({ ...basis, zeitraum: 'Gesamt', vergleichVorjahr: true }))).toEqual(['vergleichVorjahr'])
+    expect(Object.keys(pruefeKachel({ ...basis, anzeige: 'Tabelle', gruppierung: 'Monat', limit: 5 }))).toEqual(['limit'])
+    expect(Object.keys(pruefeKachel({ ...basis, anzeige: 'Balken', gruppierung: 'Monat', unterteilung: 'Tag' }))).toEqual(['unterteilung'])
+  })
+})
+```
+
+In `suche.test.ts` (Muster der vorhandenen Fälle):
+
+```ts
+it('liest Richtung und Belegarten und verwirft unbekannte Werte', () => {
+  expect(sucheValidieren({ richtung: 'Ausgang', belegarten: ['Gutschrift', 'Mahnung'] })).toEqual({
+    richtung: 'Ausgang',
+    belegarten: ['Gutschrift'],
+  })
+  expect(sucheValidieren({ richtung: 'Quer' })).toEqual({})
+})
+
+it('gibt Richtung und Belegarten an die Abfrage weiter', () => {
+  expect(zuAbfrage({ richtung: 'Eingang', belegarten: ['Rechnung'] })).toMatchObject({
+    richtung: 'Eingang',
+    belegarten: ['Rechnung'],
+  })
+})
+```
+
+- [ ] **Step 3: Tests laufen lassen – rot**
+
+Run (in `frontend/`): `npx vitest run src/api/auswertung.test.ts src/features/dashboard/regeln.test.ts src/features/belege/liste/suche.test.ts`
+Expected: Module fehlen bzw. die neuen Fälle scheitern.
+
+- [ ] **Step 4: Umsetzen**
+
+`src/api/auswertung.ts`:
+
+```ts
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api, daten } from './client'
+import { dashboardKeys } from './dashboard'
+import type { AuswertungAbfrage } from './typen'
+
+export const auswertungKeys = {
+  /** Unter `dashboard`, damit eine Belegänderung auch die Vorschau erneuert. */
+  vorschau: (abfrage: AuswertungAbfrage) => [...dashboardKeys.alle, 'vorschau', abfrage] as const,
+}
+
+/** POST /api/auswertung/abfrage – Ergebnis einer Kachel-Definition (Vorschau im Editor). */
+export function useAuswertungVorschau(abfrage: AuswertungAbfrage, { aktiv = true }: { aktiv?: boolean } = {}) {
+  return useQuery({
+    queryKey: auswertungKeys.vorschau(abfrage),
+    queryFn: ({ signal }) => daten(api.POST('/api/auswertung/abfrage', { body: abfrage, signal })),
+    enabled: aktiv,
+    placeholderData: keepPreviousData,
+  })
+}
+```
+
+`abdeckung.test.ts`: `import * as auswertung from './auswertung'`, Eintrag `auswertung` in `module` und
+`postAuswertungAbfrage: 'auswertung.useAuswertungVorschau'` in `zuordnung`.
+
+`src/mocks/handlers/auswertung.ts` – rechnet aus den Dashboard-Fixtures, damit Vorschau und festes Dashboard im
+Mock dieselben Zahlen zeigen:
+
+```ts
+import { HttpResponse } from 'msw'
+import type { AuswertungAbfrage, AuswertungErgebnis, AuswertungZeile } from '@/api/typen'
+import { db } from '../db'
+import { route, type Route } from './gemeinsam'
+
+const monatsnamen = [
+  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+]
+
+const zeile = (teil: Partial<AuswertungZeile> & Pick<AuswertungZeile, 'schluessel' | 'bezeichnung' | 'wert'>): AuswertungZeile => ({
+  id: null,
+  farbe: null,
+  logo: null,
+  nebenwert: null,
+  vorjahr: null,
+  anzahlBelege: 0,
+  teile: [],
+  ...teil,
+})
+
+/** Vereinfachte Engine des Mocks: Kosten pro Monat, Top-Korrespondenten und die Kosten-Kennzahl des Designs. */
+export function auswertung({ kachel, jahr }: AuswertungAbfrage): AuswertungErgebnis {
+  const dashboard = db.dashboard
+  const jahrText = String(jahr ?? new Date().getFullYear())
+  let zeilen: AuswertungZeile[]
+  if (kachel.gruppierung === 'Monat') {
+    zeilen = dashboard.kostenProMonat.map((m) =>
+      zeile({
+        schluessel: m.monat,
+        bezeichnung: `${monatsnamen[Number(m.monat.slice(5)) - 1]} ${m.monat.slice(0, 4)}`,
+        wert: m.summe,
+        vorjahr: kachel.vergleichVorjahr ? m.summeVorjahr : null,
+        teile: kachel.unterteilung
+          ? m.nachKategorie.map((k) => ({
+              schluessel: k.kategorie?.id ?? 'ohne',
+              bezeichnung: k.kategorie?.name ?? 'Ohne Kategorie',
+              id: k.kategorie?.id ?? null,
+              farbe: k.farbe,
+              wert: k.summe,
+            }))
+          : [],
+      }),
+    )
+  } else if (kachel.gruppierung === 'Korrespondent') {
+    zeilen = dashboard.topKorrespondenten.slice(0, kachel.limit ?? undefined).map((t) =>
+      zeile({
+        schluessel: t.korrespondent.id,
+        bezeichnung: t.korrespondent.name,
+        id: t.korrespondent.id,
+        logo: t.logo,
+        wert: t.summe,
+        anzahlBelege: t.anzahlBelege,
+      }),
+    )
+  } else if (kachel.gruppierung === 'Keine') {
+    zeilen = [zeile({ schluessel: 'gesamt', bezeichnung: 'Gesamt', wert: dashboard.kosten.betrag ?? 0, anzahlBelege: dashboard.kosten.anzahl })]
+  } else {
+    zeilen = []
+  }
+  const summe = zeilen.reduce((s, z) => s + z.wert, 0)
+  return {
+    zeitraum: { von: `${jahrText}-01-01`, bis: `${jahrText}-12-31`, bezeichnung: jahrText, vergleichsbezeichnung: null },
+    zeilen,
+    summe,
+    summeVorjahr: null,
+    aenderungProzent: kachel.vergleichVorjahr ? dashboard.kosten.aenderungProzent : null,
+    anzahlBelege: zeilen.reduce((s, z) => s + z.anzahlBelege, 0),
+    mehrfachzuordnung: kachel.gruppierung === 'Tag',
+    hinweise: [],
+  }
+}
+
+export const auswertungRouten: Route[] = [
+  route('post', '/api/auswertung/abfrage', 'Lesen', async ({ request }) =>
+    HttpResponse.json(auswertung((await request.json()) as AuswertungAbfrage)),
+  ),
+]
+```
+
+In `src/mocks/handlers.ts` `auswertungRouten` importieren und nach `dashboardRouten` einreihen. (Die Signatur des
+Antwort-Rückrufs aus `gemeinsam.ts` übernehmen; `/api/ansichten` in `handlers/belege.ts` ist das Muster für einen
+POST mit Body.)
+
+`src/features/dashboard/regeln.ts` – Spiegel von `KachelRegeln`:
+
+```ts
+import type {
+  AuswertungAnzeige,
+  AuswertungGruppierung,
+  AuswertungKachel,
+  AuswertungKennzahl,
+  AuswertungZeitraum,
+} from '@/api/typen'
+
+/** Spiegel von `KachelRegeln` im Backend; `regeln.test.ts` vergleicht ihn mit `docs/api/kachel-regeln.json`. */
+export const kachelRegeln = {
+  anzeigen: {
+    Zahl: ['Keine'],
+    Balken: ['Monat', 'Quartal', 'Jahr', 'Kategorie', 'Oberkategorie', 'Korrespondent', 'Tag', 'Zahlstatus', 'Belegart'],
+    Linie: ['Monat', 'Quartal', 'Jahr'],
+    Ring: ['Kategorie', 'Oberkategorie', 'Korrespondent', 'Zahlstatus', 'Belegart'],
+    Rangliste: ['Kategorie', 'Oberkategorie', 'Korrespondent', 'Tag', 'Zahlstatus', 'Belegart'],
+    Tabelle: ['Keine', 'Monat', 'Quartal', 'Jahr', 'Kategorie', 'Oberkategorie', 'Korrespondent', 'Tag', 'Zahlstatus', 'Belegart'],
+  },
+  zeitachsen: ['Monat', 'Quartal', 'Jahr'],
+  ringOhneKennzahlen: ['DurchschnittBrutto'],
+  unterteilung: {
+    anzeigen: ['Balken', 'Tabelle'],
+    dimensionen: ['Kategorie', 'Oberkategorie', 'Korrespondent', 'Zahlstatus', 'Belegart'],
+    ohneGruppierungen: ['Keine', 'Tag'],
+    ohneKennzahlen: ['DurchschnittBrutto'],
+  },
+  ohneVorjahr: ['Gesamt'],
+  limit: { minimum: 1, maximum: 50 },
+  maxFilterIds: 50,
+} satisfies {
+  anzeigen: Record<AuswertungAnzeige, AuswertungGruppierung[]>
+  zeitachsen: AuswertungGruppierung[]
+  ringOhneKennzahlen: AuswertungKennzahl[]
+  unterteilung: {
+    anzeigen: AuswertungAnzeige[]
+    dimensionen: AuswertungGruppierung[]
+    ohneGruppierungen: AuswertungGruppierung[]
+    ohneKennzahlen: AuswertungKennzahl[]
+  }
+  ohneVorjahr: AuswertungZeitraum[]
+  limit: { minimum: number; maximum: number }
+  maxFilterIds: number
+}
+
+const r = kachelRegeln
+const enthaelt = <T>(liste: readonly T[], wert: T) => liste.includes(wert)
+
+export const erlaubteGruppierungen = (anzeige: AuswertungAnzeige): AuswertungGruppierung[] => r.anzeigen[anzeige]
+
+export const istZeitachse = (gruppierung: AuswertungGruppierung) => enthaelt(r.zeitachsen, gruppierung)
+
+/** Ob die Kachel überhaupt eine Unterteilung haben darf (unabhängig von der gewählten Dimension). */
+export const unterteilungErlaubt = (kachel: AuswertungKachel) =>
+  enthaelt(r.unterteilung.anzeigen, kachel.anzeige) &&
+  !enthaelt(r.unterteilung.ohneGruppierungen, kachel.gruppierung) &&
+  !enthaelt(r.unterteilung.ohneKennzahlen, kachel.kennzahl)
+
+export const limitErlaubt = (gruppierung: AuswertungGruppierung) => gruppierung !== 'Keine' && !istZeitachse(gruppierung)
+
+export const vorjahrErlaubt = (zeitraum: AuswertungZeitraum) => !enthaelt(r.ohneVorjahr, zeitraum)
+
+/** Meldungen je Feld; leer = zulässig. Dieselben Feldnamen wie `KachelRegeln.Pruefen`. */
+export function pruefeKachel(kachel: AuswertungKachel): Partial<Record<string, string>> {
+  const fehler: Partial<Record<string, string>> = {}
+  if (
+    !enthaelt(r.anzeigen[kachel.anzeige], kachel.gruppierung) ||
+    (kachel.anzeige === 'Ring' && enthaelt(r.ringOhneKennzahlen, kachel.kennzahl))
+  ) {
+    fehler.anzeige = 'Diese Anzeigeart passt nicht zur Gruppierung oder Kennzahl.'
+  }
+  if (
+    kachel.unterteilung &&
+    (!unterteilungErlaubt(kachel) ||
+      !enthaelt(r.unterteilung.dimensionen, kachel.unterteilung) ||
+      kachel.unterteilung === kachel.gruppierung)
+  ) {
+    fehler.unterteilung = 'Diese Unterteilung ist hier nicht möglich.'
+  }
+  if (kachel.nebenkennzahl && kachel.nebenkennzahl === kachel.kennzahl) {
+    fehler.nebenkennzahl = 'Die Nebenkennzahl muss sich von der Kennzahl unterscheiden.'
+  }
+  if (kachel.vergleichVorjahr && !vorjahrErlaubt(kachel.zeitraum)) {
+    fehler.vergleichVorjahr = 'Für „Gesamt“ gibt es keinen Vorjahresvergleich.'
+  }
+  if (
+    kachel.limit != null &&
+    (!limitErlaubt(kachel.gruppierung) || kachel.limit < r.limit.minimum || kachel.limit > r.limit.maximum)
+  ) {
+    fehler.limit = `Das Limit gilt nur für Gruppen ohne Zeitachse und liegt zwischen ${r.limit.minimum} und ${r.limit.maximum}.`
+  }
+  return fehler
+}
+```
+
+Belegliste:
+
+- `suche.ts`: Typ-Importe `Belegart`, `Richtung`; `BelegeSuche` um `richtung?: Richtung` und
+  `belegarten?: Belegart[]` erweitern; Konstanten
+  `export const richtungWerte: Richtung[] = ['Eingang', 'Ausgang']` und
+  `export const belegartWerte: Belegart[] = ['Rechnung', 'Gutschrift', 'Quittung']`; in `sucheValidieren`
+  `richtung: auswahl(richtungWerte, roh.richtung)` und `belegarten: liste(roh.belegarten, belegartWerte)`; in
+  `zuAbfrage` `richtung: suche.richtung` und `belegarten: suche.belegarten`; in `zuFilter`
+  `richtung: suche.richtung ?? null` und `belegarten: suche.belegarten ?? []`; die Gegenrichtung (Filter einer
+  gespeicherten Ansicht → Suche) ebenso ergänzen (TypeScript nennt jede Stelle, die `BelegFilter` vollständig baut).
+- `filterWerte.ts`: `FilterArt` um `'belegart'` erweitern; Kurztext = Richtung („Eingang"/„Ausgang") und
+  Belegarten, mit „, " verbunden; leer, wenn beides fehlt.
+- `Filterleiste.tsx`: neuer Leistenfilter `belegart` (Titel „Belegart", Icon `receipt_long`) nach dem Muster von
+  `herkunft`: ein Auswahlfeld „Richtung" (Alle/Eingang/Ausgang) und drei Kontrollkästchen für die Belegarten;
+  Zurücksetzen löscht `richtung` und `belegarten`.
+- `mocks/handlers/belege.ts` (`filtereBelege`): `richtung` und `belegarten` aus den Parametern lesen und filtern
+  (`b.richtung`, `b.belegart`).
+
+- [ ] **Step 5: Alles im Frontend – grün**
+
+Run (in `frontend/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`
+Expected: alles grün, einschließlich `schema.test.ts` und beider `abdeckung.test.ts`.
+
+- [ ] **Step 6: Board und Abschluss der Phase**
+
+`nexus board step MCA-0112 7 --by claude`, Nachweis als Kommentar (Testläufe mit Zahlen), dann
+`nexus board move MCA-0112 erledigt --acceptance "POST /api/auswertung/abfrage liefert für alle zulässigen Kachel-Definitionen Ergebnisse; Gleichwertigkeitstests zum DashboardDto grün; Vertrag, Hook und MSW-Handler vorhanden" --by claude`.
+Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Abfrage und Belegfilter Richtung/Belegart".
+
+---
+
+## Phase 2 – Persistenz (MCA-0113, Gliederung)
+
+Details kommen in diese Datei, sobald Phase 1 erledigt ist.
+
+1. **Verträge:** Enums `KachelArt`, `FertigKachel`; Records `KachelLayoutDto`, `KachelDto`, `DashboardDefinitionDto`,
+   `DashboardSpeichernDto`, `DashboardReihenfolgeDto`. `KachelRegeln` um Layout-Prüfung (12 Spalten, keine
+   Überlappung, Mindestgröße je Anzeigeart, höchstens 40 Kacheln, eindeutige IDs, Titel ≤ 100 Zeichen) erweitern;
+   `kachel-regeln.json` wächst mit.
+2. **Entität und Migration:** `Dashboard` (Id, Name, Reihenfolge, IstMobil, `int Version` als Concurrency-Token,
+   Definition jsonb `{ "schema": 1, "kacheln": [...] }`, GeaendertAm); eindeutiger Name, Partial-Unique-Index auf
+   `ist_mobil`. Migration `Dashboards`.
+3. **`DashboardsDienst`:** Liste (legt „Überblick" und „Mobil" an, wenn die Tabelle leer ist – `StandardDashboards`
+   baut sie aus den Definitionen, die Phase 1 in den Gleichwertigkeitstests benutzt), Anlegen, Speichern (409 bei
+   alter Version), Löschen (409 beim letzten), Reihenfolge, Audit über `IAuditSchreiber`. Kacheln werden einzeln
+   gelesen; kaputte werden übersprungen und gezählt.
+4. **Endpunkte:** `GET/POST /api/dashboards`, `PUT/DELETE /api/dashboards/{id}`, `PUT /api/dashboards/reihenfolge`
+   (Admin außer GET), `GET /api/dashboards/{id}/kacheln/{kachelId}/daten?zeitraum&jahr` (Lesen).
+5. **Frontend-Minimum:** `api/dashboards.ts` mit Hooks, Fixtures und MSW-Handler, Cache-Regel für die neuen
+   GET-Routen in `pwa/cacheRegeln.ts`.
+
+## Phase 3 – Lesende Darstellung (MCA-0114, Gliederung)
+
+1. Tokens `--color-diagramm-1…8` (hell/dunkel), `texte.ts`, `links.ts` (Kachel/Zeile → Suchparameter der
+   Belegliste). Bekannte Lücke: Die Zeile „Offen" einer Zahlstatus-Gruppierung meint „offen, nicht überfällig"; der
+   Listenfilter `zahlstatus=Offen` zeigt auch überfällige. Der Link trägt deshalb einen Hinweis oder die Liste
+   bekommt einen passenden Filter – Entscheidung in dieser Phase.
+2. Sechs Renderer (`ZahlAnzeige`, `BalkenAnzeige`, `LinieAnzeige`, `RingAnzeige`, `RanglisteAnzeige`,
+   `TabelleAnzeige`) mit gemeinsamer `SrTabelle`; mehr als acht Teile fasst der Renderer zu „Weitere" zusammen.
+3. `KachelHuelle`, `AuswertungKachel`, `FertigKachel` (bestehende Karten, neu `DiVerbrauchKarte`), `Raster`
+   (CSS-Grid, 12 Spalten).
+4. `DashboardSeite` mit Reitern und Suchparameter `dashboard=<id>`; `MobilDashboard`; `routes/_app/index.tsx`.
+5. Alte feste Komponenten und `MobilUebersicht` löschen; Seiten- und e2e-Tests umschreiben.
+
+## Phase 4 – Editor (MCA-0115, Gliederung)
+
+1. Probe: `react-grid-layout` 2.x unter React 19, Tailwind v4 und jsdom. Fällt sie durch: Position und Größe nur
+   über Panel und Knöpfe.
+2. `useDashboardEntwurf` (Reducer, eingefrorene Basis), `EditorLeiste` (Speichern, Verwerfen, Anlegen, Umbenennen,
+   Löschen, „Mobil"-Schalter, `useBlocker`).
+3. `KachelPanel` mit Vorschau (300 ms entprellt über `useAuswertungVorschau`), `KatalogDialog`,
+   Tastatur-Alternative für Position und Größe.
+4. Konflikt-Toast bei 409, e2e-Test des ganzen Ablaufs.
+
+## Phase 5 – Aufräumen (MCA-0116, Gliederung)
+
+1. `docs/design/README.md` ergänzen.
+2. Optional: die ersetzten Felder aus `DashboardDto` entfernen (`Kosten`, `KostenJahr`, `Inbox`, `ZuPruefen`,
+   `KostenProMonat`, `TopKorrespondenten`), wenn keine Fertigkachel und kein MCP-Tool sie mehr braucht.
+
+## Abweichungen vom freigegebenen Gesamtplan
+
+- **Offen/Überfällig ohne Rechnungsdatum:** Das feste Dashboard zählt bei „Offen" nur Belege mit Rechnungsdatum
+  (`KostenBelege`). Die Engine verlangt beim Zeitraum „Gesamt" kein Rechnungsdatum und zeigt damit dieselbe Menge
+  wie die Belegliste. Im Testbestand sind beide Zahlen gleich.
+- **Top-Korrespondenten:** Die Kachel trägt zusätzlich die Zeile „Sonstige" (Regel „Limit ⇒ Rest als Sonstige").
+- **Unterteilung:** zusätzlich zur Spec gilt: nicht bei Gruppierung `Keine` oder `Tag`, und nur die Dimensionen
+  Kategorie, Oberkategorie, Korrespondent, Zahlstatus, Belegart (keine Zeitachse als Unterteilung).
+- **Vergleichsmonat:** Der Vorjahresmonat wird als ganzer Monat gebildet (Februar im Schaltjahr bis zum 29.); das
+  feste Dashboard verschiebt das Monatsende um ein Jahr und verliert dabei den 29. Februar.
+- **Entprellen der Vorschau** wandert vom Hook in den Editor (Phase 4); der Hook aus Phase 1 fragt sofort.
+- **Ausdrückliches `null` im Request:** `{"kachel": null}`, `{"kachel": {"filter": null}}` und eine Filterliste mit
+  `null` überschreiben die Vorgabewerte der Records. Der Endpunkt antwortet darauf mit 400 (`kachel` bzw.
+  `kachel.filter`); die Prüfung des Filters steht in `KachelRegeln.Pruefen` und gilt damit ab Phase 2 auch für
+  gespeicherte Definitionen.

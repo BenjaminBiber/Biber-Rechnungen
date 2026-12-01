@@ -1,11 +1,13 @@
 import type {
   BelegAnsicht,
+  Belegart,
   BelegeAbfrage,
   BelegFilter,
   BelegSortierung,
   BelegSuchfeld,
   BetragArt,
   ImportQuelle,
+  Richtung,
   Zahlstatus,
 } from '@/api/typen'
 
@@ -29,6 +31,9 @@ export type BelegeSuche = {
   betragBis?: number
   betragArt?: BetragArt
   zahlstatus?: Zahlstatus
+  /** Ohne Angabe beide Richtungen. */
+  richtung?: Richtung
+  belegarten?: Belegart[]
   quellen?: ImportQuelle[]
   sortierung?: BelegSortierung
   absteigend?: boolean
@@ -67,6 +72,8 @@ export const sortierungen: BelegSortierung[] = [
 ]
 export const zahlstatusWerte: Zahlstatus[] = ['Offen', 'Bezahlt', 'Ueberfaellig', 'WirdEingezogen']
 export const quellenWerte: ImportQuelle[] = ['Upload', 'Ordner', 'Mail', 'Mcp']
+export const richtungWerte: Richtung[] = ['Eingang', 'Ausgang']
+export const belegartWerte: Belegart[] = ['Rechnung', 'Gutschrift', 'Quittung']
 const suchfelder: BelegSuchfeld[] = ['TitelInhalt', 'Rechnungsnummer']
 const betragArten: BetragArt[] = ['Brutto', 'Netto']
 
@@ -125,6 +132,8 @@ export function sucheValidieren(roh: Record<string, unknown>): BelegeSuche {
     betragBis: zahl(roh.betragBis),
     betragArt: betragArt === 'Brutto' ? undefined : betragArt,
     zahlstatus: auswahl(zahlstatusWerte, roh.zahlstatus),
+    richtung: auswahl(richtungWerte, roh.richtung),
+    belegarten: liste(roh.belegarten, belegartWerte),
     quellen: liste(roh.quellen, quellenWerte),
     sortierung: sortierung === 'Rechnungsdatum' ? undefined : sortierung,
     absteigend: absteigend === false ? false : undefined,
@@ -153,6 +162,8 @@ export function zuAbfrage(suche: BelegeSuche): BelegeAbfrage {
     betragBis: suche.betragBis,
     betragArt: suche.betragVon !== undefined || suche.betragBis !== undefined ? suche.betragArt : undefined,
     zahlstatus: suche.zahlstatus,
+    richtung: suche.richtung,
+    belegarten: suche.belegarten,
     quellen: suche.quellen,
     sortierung: suche.sortierung,
     absteigend: suche.absteigend,
@@ -177,6 +188,8 @@ export function zuFilter(suche: BelegeSuche): BelegFilter {
     betragBis: suche.betragBis ?? null,
     betragArt: suche.betragArt ?? 'Brutto',
     zahlstatus: suche.zahlstatus ?? null,
+    richtung: suche.richtung ?? null,
+    belegarten: suche.belegarten ?? [],
     quellen: suche.quellen ?? [],
     dublettenAusschliessen: true,
     sortierung: suche.sortierung ?? 'Rechnungsdatum',
@@ -202,6 +215,8 @@ export function ausFilter(filter: BelegFilter, darstellung: string): BelegeSuche
     betragBis: filter.betragBis,
     betragArt: filter.betragArt,
     zahlstatus: filter.zahlstatus,
+    richtung: filter.richtung,
+    belegarten: filter.belegarten,
     quellen: filter.quellen,
     sortierung: filter.sortierung,
     absteigend: filter.absteigend,
@@ -249,6 +264,17 @@ export const quelleText: Record<ImportQuelle, string> = {
   Ordner: 'Ordner',
   Mail: 'E-Mail',
   Mcp: 'MCP',
+}
+
+export const richtungText: Record<Richtung, string> = {
+  Eingang: 'Eingang',
+  Ausgang: 'Ausgang',
+}
+
+export const belegartText: Record<Belegart, string> = {
+  Rechnung: 'Rechnung',
+  Gutschrift: 'Gutschrift',
+  Quittung: 'Quittung',
 }
 
 export const quelleIcon: Record<ImportQuelle, string> = {

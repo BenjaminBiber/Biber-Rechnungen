@@ -29,6 +29,14 @@ describe('sucheValidieren', () => {
   it('nimmt „WirdEingezogen“ als Zahlstatus an', () => {
     expect(sucheValidieren({ zahlstatus: 'WirdEingezogen' })).toMatchObject({ zahlstatus: 'WirdEingezogen' })
   })
+
+  it('liest Richtung und Belegarten und verwirft unbekannte Werte', () => {
+    expect(sucheValidieren({ richtung: 'Ausgang', belegarten: ['Gutschrift', 'Mahnung'] })).toEqual({
+      richtung: 'Ausgang',
+      belegarten: ['Gutschrift'],
+    })
+    expect(sucheValidieren({ richtung: 'Quer' })).toEqual({})
+  })
 })
 
 describe('zuAbfrage', () => {
@@ -49,6 +57,13 @@ describe('zuAbfrage', () => {
       betragArt: 'Netto',
     })
   })
+
+  it('gibt Richtung und Belegarten an die Abfrage weiter', () => {
+    expect(zuAbfrage({ richtung: 'Eingang', belegarten: ['Rechnung'] })).toMatchObject({
+      richtung: 'Eingang',
+      belegarten: ['Rechnung'],
+    })
+  })
 })
 
 describe('gespeicherte Ansichten', () => {
@@ -64,6 +79,14 @@ describe('gespeicherte Ansichten', () => {
       seitengroesse: SEITENGROESSE,
     })
     expect(ausFilter(filter, 'klein')).toEqual({ ...suche, darstellung: 'klein' })
+  })
+
+  it('Richtung und Belegarten überstehen den Weg über eine gespeicherte Ansicht', () => {
+    const suche = { richtung: 'Ausgang' as const, belegarten: ['Gutschrift' as const] }
+    const filter = zuFilter(suche)
+    expect(filter).toMatchObject({ richtung: 'Ausgang', belegarten: ['Gutschrift'] })
+    expect(zuFilter({})).toMatchObject({ richtung: null, belegarten: [] })
+    expect(ausFilter(filter, 'tabelle')).toEqual(suche)
   })
 
   it('Filter zurücksetzen behält Darstellung und Sortierung', () => {

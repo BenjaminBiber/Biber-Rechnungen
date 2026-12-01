@@ -1018,6 +1018,25 @@
             }
           },
           {
+            "name": "richtung",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Richtung"
+            }
+          },
+          {
+            "name": "belegarten",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Belegart"
+              }
+            }
+          },
+          {
             "name": "quellen",
             "in": "query",
             "required": false,
@@ -1352,6 +1371,25 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/Zahlstatus"
+            }
+          },
+          {
+            "name": "richtung",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Richtung"
+            }
+          },
+          {
+            "name": "belegarten",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Belegart"
+              }
             }
           },
           {
@@ -4412,6 +4450,47 @@
         }
       }
     },
+    "/api/auswertung/abfrage": {
+      "post": {
+        "tags": [
+          "Auswertung"
+        ],
+        "summary": "Auswertung einer Kachel berechnen (Editor-Vorschau)",
+        "operationId": "postAuswertungAbfrage",
+        "x-richtlinie": "Lesen",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuswertungAbfrageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuswertungErgebnisDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          }
+        }
+      }
+    },
     "/api/system/status": {
       "get": {
         "tags": [
@@ -6460,6 +6539,390 @@
           "seiten"
         ]
       },
+      "AuswertungAbfrageDto": {
+        "type": "object",
+        "properties": {
+          "kachel": {
+            "$ref": "#/components/schemas/AuswertungKachelDto"
+          },
+          "zeitraum": {
+            "$ref": "#/components/schemas/DashboardZeitraum"
+          },
+          "jahr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "required": [
+          "kachel",
+          "zeitraum"
+        ]
+      },
+      "AuswertungAnzeige": {
+        "type": "string",
+        "enum": [
+          "Zahl",
+          "Balken",
+          "Linie",
+          "Ring",
+          "Rangliste",
+          "Tabelle"
+        ]
+      },
+      "AuswertungErgebnisDto": {
+        "type": "object",
+        "properties": {
+          "zeitraum": {
+            "$ref": "#/components/schemas/AuswertungsZeitraumDto"
+          },
+          "zeilen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungZeileDto"
+            }
+          },
+          "summe": {
+            "type": "number",
+            "format": "decimal"
+          },
+          "summeVorjahr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "aenderungProzent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "anzahlBelege": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mehrfachzuordnung": {
+            "type": "boolean"
+          },
+          "hinweise": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "zeitraum",
+          "zeilen",
+          "summe",
+          "anzahlBelege",
+          "mehrfachzuordnung",
+          "hinweise"
+        ]
+      },
+      "AuswertungFilterDto": {
+        "type": "object",
+        "properties": {
+          "richtung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Richtung"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Eingang"
+          },
+          "belegarten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Belegart"
+            }
+          },
+          "ansicht": {
+            "$ref": "#/components/schemas/BelegAnsicht"
+          },
+          "zahlstatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Zahlstatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kategorieIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "korrespondentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "belegarten",
+          "ansicht",
+          "kategorieIds",
+          "korrespondentIds",
+          "tagIds"
+        ]
+      },
+      "AuswertungGruppierung": {
+        "type": "string",
+        "enum": [
+          "Keine",
+          "Monat",
+          "Quartal",
+          "Jahr",
+          "Kategorie",
+          "Oberkategorie",
+          "Korrespondent",
+          "Tag",
+          "Zahlstatus",
+          "Belegart"
+        ]
+      },
+      "AuswertungKachelDto": {
+        "type": "object",
+        "properties": {
+          "kennzahl": {
+            "$ref": "#/components/schemas/AuswertungKennzahl"
+          },
+          "nebenkennzahl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungKennzahl"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gruppierung": {
+            "$ref": "#/components/schemas/AuswertungGruppierung"
+          },
+          "unterteilung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungGruppierung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zeitraum": {
+            "$ref": "#/components/schemas/AuswertungZeitraum"
+          },
+          "vergleichVorjahr": {
+            "type": "boolean",
+            "default": false
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "leereGruppeAusblenden": {
+            "type": "boolean",
+            "default": false
+          },
+          "filter": {
+            "$ref": "#/components/schemas/AuswertungFilterDto"
+          },
+          "anzeige": {
+            "$ref": "#/components/schemas/AuswertungAnzeige"
+          }
+        },
+        "required": [
+          "kennzahl",
+          "gruppierung",
+          "zeitraum",
+          "vergleichVorjahr",
+          "leereGruppeAusblenden",
+          "filter",
+          "anzeige"
+        ]
+      },
+      "AuswertungKennzahl": {
+        "type": "string",
+        "enum": [
+          "Brutto",
+          "Netto",
+          "Steuer",
+          "Anzahl",
+          "DurchschnittBrutto"
+        ]
+      },
+      "AuswertungTeilDto": {
+        "type": "object",
+        "properties": {
+          "schluessel": {
+            "type": "string"
+          },
+          "bezeichnung": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "farbe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wert": {
+            "type": "number",
+            "format": "decimal"
+          }
+        },
+        "required": [
+          "schluessel",
+          "bezeichnung",
+          "wert"
+        ]
+      },
+      "AuswertungZeileDto": {
+        "type": "object",
+        "properties": {
+          "schluessel": {
+            "type": "string"
+          },
+          "bezeichnung": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "farbe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogoDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wert": {
+            "type": "number",
+            "format": "decimal"
+          },
+          "nebenwert": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "vorjahr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "decimal"
+          },
+          "anzahlBelege": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teile": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungTeilDto"
+            }
+          }
+        },
+        "required": [
+          "schluessel",
+          "bezeichnung",
+          "wert",
+          "anzahlBelege",
+          "teile"
+        ]
+      },
+      "AuswertungZeitraum": {
+        "type": "string",
+        "enum": [
+          "Dashboard",
+          "Monat",
+          "Quartal",
+          "Jahr",
+          "JahrBisStichtag",
+          "Letzte12Monate",
+          "Vorjahr",
+          "Gesamt"
+        ]
+      },
+      "AuswertungsZeitraumDto": {
+        "type": "object",
+        "properties": {
+          "von": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "bezeichnung": {
+            "type": "string"
+          },
+          "vergleichsbezeichnung": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bezeichnung"
+        ]
+      },
       "AuthStatusDto": {
         "type": "object",
         "properties": {
@@ -7146,6 +7609,22 @@
               }
             ]
           },
+          "richtung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Richtung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "belegarten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Belegart"
+            }
+          },
           "quellen": {
             "type": "array",
             "items": {
@@ -7181,6 +7660,7 @@
           "korrespondentIds",
           "kategorieIds",
           "betragArt",
+          "belegarten",
           "quellen",
           "dublettenAusschliessen",
           "sortierung",
@@ -7869,6 +8349,14 @@
         },
         "required": [
           "anzahl"
+        ]
+      },
+      "DashboardZeitraum": {
+        "type": "string",
+        "enum": [
+          "Monat",
+          "Quartal",
+          "Jahr"
         ]
       },
       "DateiRolle": {
@@ -10919,6 +11407,13 @@
           "name",
           "email",
           "passwort"
+        ]
+      },
+      "Richtung": {
+        "type": "string",
+        "enum": [
+          "Eingang",
+          "Ausgang"
         ]
       },
       "Rolle": {

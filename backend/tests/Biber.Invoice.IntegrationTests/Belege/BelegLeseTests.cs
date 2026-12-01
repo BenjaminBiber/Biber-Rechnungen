@@ -263,6 +263,39 @@ public sealed class BelegLeseTests(ApiFabrik fabrik) : IAsyncLifetime
         (await client.GetAsync($"{ApiRouten.Belege.Liste}?seitengroesse=200")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Filter_Richtung_und_Belegarten()
+    {
+        var eingang = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-EIN");
+        var ausgang = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-AUS");
+        ausgang.Richtung = Richtung.Ausgang;
+        var gutschrift = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-GUT");
+        gutschrift.Belegart = Belegart.Gutschrift;
+        var quittung = Testdaten.Beleg(rechnungsnummer: "RICHTUNG-QUI");
+        quittung.Belegart = Belegart.Quittung;
+        foreach (var beleg in new[] { eingang, ausgang, gutschrift, quittung })
+        {
+            await fabrik.SpeichernAsync(beleg);
+        }
+
+        (await NummernAsync("suche=RICHTUNG&suchfeld=Rechnungsnummer&richtung=Ausgang")).ShouldBe(["RICHTUNG-AUS"]);
+        (await NummernAsync("suche=RICHTUNG&suchfeld=Rechnungsnummer&richtung=Eingang"))
+            .ShouldBe(["RICHTUNG-EIN", "RICHTUNG-GUT", "RICHTUNG-QUI"], ignoreOrder: true);
+        (await NummernAsync("suche=RICHTUNG&suchfeld=Rechnungsnummer&belegarten=Gutschrift&belegarten=Quittung"))
+            .ShouldBe(["RICHTUNG-GUT", "RICHTUNG-QUI"], ignoreOrder: true);
+        (await NummernAsync("suche=RICHTUNG&suchfeld=Rechnungsnummer")).Length.ShouldBe(4);
+    }
+
+    [Theory]
+    [InlineData("?richtung=Quer")]
+    [InlineData("?belegarten=Mahnung")]
+    public async Task Filter_Richtung_und_Belegarten_pruefen_die_Werte(string query)
+    {
+        var antwort = await fabrik.ErzeugeClient().GetAsync(ApiRouten.Belege.Liste + query);
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     // ---------- Ansichten, Zahlstatus, Dubletten, Zähler ----------
 
     [Fact]
@@ -819,6 +852,9 @@ public sealed class BelegLeseTests(ApiFabrik fabrik) : IAsyncLifetime
     private async Task<BelegListeDto> ListeAsync(string query) =>
         (await fabrik.ErzeugeClient().GetJsonAsync<BelegListeDto>($"{ApiRouten.Belege.Liste}?{query}")).ShouldNotBeNull();
 
+    private async Task<string?[]> NummernAsync(string query) =>
+        [.. (await ListeAsync(query)).Eintraege.Select(e => e.Rechnungsnummer)];
+
     private async Task<BelegZaehlerDto> ZaehlerAsync() =>
         (await fabrik.ErzeugeClient().GetJsonAsync<BelegZaehlerDto>(ApiRouten.Belege.Zaehler)).ShouldNotBeNull();
 
@@ -849,12 +885,13 @@ public sealed class BelegLeseTests(ApiFabrik fabrik) : IAsyncLifetime
     {
         public bool Equals(BelegFilterDto? x, BelegFilterDto? y) =>
             x is not null && y is not null
-            && x with { TagIds = [], KorrespondentIds = [], KategorieIds = [], Quellen = [] }
-                == y with { TagIds = x.TagIds.Length == 0 ? [] : [], KorrespondentIds = [], KategorieIds = [], Quellen = [] }
+            && x with { TagIds = [], KorrespondentIds = [], KategorieIds = [], Quellen = [], Belegarten = [] }
+                == y with { TagIds = x.TagIds.Length == 0 ? [] : [], KorrespondentIds = [], KategorieIds = [], Quellen = [], Belegarten = [] }
                 && x.TagIds.SequenceEqual(y.TagIds)
                 && x.KorrespondentIds.SequenceEqual(y.KorrespondentIds)
                 && x.KategorieIds.SequenceEqual(y.KategorieIds)
-                && x.Quellen.SequenceEqual(y.Quellen);
+                && x.Quellen.SequenceEqual(y.Quellen)
+                && x.Belegarten.SequenceEqual(y.Belegarten);
 
         public int GetHashCode(BelegFilterDto obj) => 0;
     }

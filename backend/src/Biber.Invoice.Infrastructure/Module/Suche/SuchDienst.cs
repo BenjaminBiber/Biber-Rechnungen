@@ -10,6 +10,7 @@ using Biber.Invoice.Contracts.Dto.Sonstiges;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Regeln;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
 using Biber.Invoice.Infrastructure.Module.Skonto;
 using Biber.Invoice.Infrastructure.Persistenz;
 using Biber.Invoice.Infrastructure.Persistenz.Konfiguration;
@@ -48,8 +49,9 @@ public sealed partial class SuchDienst(BiberDbContext db, IEinstellungen einstel
         var woerter = WortRegex().Matches(begriff).Select(m => m.Value).ToArray();
         var praefixText = string.Join(" & ", woerter.Select((w, i) => i == woerter.Length - 1 ? $"{w}:*" : w));
         var hatWoerter = woerter.Length > 0;
-        var heute = DateOnly.FromDateTime(zeit.GetUtcNow().UtcDateTime);
-        var modus = (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
+        var allgemein = await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct);
+        var heute = AuswertungsZeit.Heute(zeit, allgemein.Zeitzone);
+        var modus = allgemein.LastschriftModus;
 
         var zeilen = await db.Belege
             .AsNoTracking()

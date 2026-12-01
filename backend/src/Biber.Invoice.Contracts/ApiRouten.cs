@@ -151,6 +151,8 @@ public static class ApiRouten
     public static class Auswertung
     {
         public const string Dashboard = "/api/dashboard";
+        /// <summary>POST: Auswertung einer Kachel berechnen (Editor-Vorschau)</summary>
+        public const string Abfrage = "/api/auswertung/abfrage";
     }
 
     public static class Export

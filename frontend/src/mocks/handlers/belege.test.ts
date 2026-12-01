@@ -79,6 +79,13 @@ describe('Belege-Handler', () => {
     expect(seite2.eintraege).toHaveLength(5)
   })
 
+  it('filtert nach Richtung und Belegart (alle Beispielbelege sind eingehende Rechnungen)', async () => {
+    expect((await holeJson<BelegListe>('/belege?richtung=Eingang')).gesamt).toBe(12)
+    expect((await holeJson<BelegListe>('/belege?richtung=Ausgang')).gesamt).toBe(0)
+    expect((await holeJson<BelegListe>('/belege?belegarten=Rechnung&belegarten=Gutschrift')).gesamt).toBe(12)
+    expect((await holeJson<BelegListe>('/belege?belegarten=Gutschrift')).gesamt).toBe(0)
+  })
+
   it('Tag hinzufügen und entfernen ändert den Beleg; „zu prüfen“ lässt sich nicht direkt entfernen', async () => {
     expect((await post(`/belege/${belegIds.b9}/tags`, { tagId: tagIds.bez })).status).toBe(204)
     expect((await holeJson<BelegDetail>(`/belege/${belegIds.b9}`)).ueberfaellig).toBe(false)

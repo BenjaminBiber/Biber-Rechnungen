@@ -17,7 +17,7 @@ namespace Biber.Invoice.IntegrationTests.Auswertung;
 /// Alle Erwartungswerte sind von Hand gerechnet (Steuer = Brutto − Brutto/1,19 gerundet, siehe <see cref="Testdaten"/>).
 /// </summary>
 [Collection("Api")]
-public sealed class AuswertungTests(ApiFabrik fabrik) : IAsyncLifetime
+public sealed partial class AuswertungTests(ApiFabrik fabrik) : IAsyncLifetime
 {
     private static readonly DateTimeOffset Heute = new(2026, 11, 23, 10, 0, 0, TimeSpan.Zero);
 
