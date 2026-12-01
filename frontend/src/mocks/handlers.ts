@@ -5,6 +5,7 @@ import { auswertungRouten } from './handlers/auswertung'
 import { belegeRouten } from './handlers/belege'
 import { benutzerRouten } from './handlers/benutzer'
 import { dashboardRouten } from './handlers/dashboard'
+import { dashboardsRouten } from './handlers/dashboards'
 import { einstellungenRouten } from './handlers/einstellungen'
 import { exportRouten } from './handlers/export'
 import { zuHandlern, type Route } from './handlers/gemeinsam'
@@ -29,6 +30,7 @@ export const routen: Route[] = [
   ...artikelRouten,
   ...dashboardRouten,
   ...auswertungRouten,
+  ...dashboardsRouten,
   ...exportRouten,
   ...einstellungenRouten,
   ...systemRouten,

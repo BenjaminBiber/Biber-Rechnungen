@@ -35,4 +35,12 @@ describe('Cache-Regeln des Service Workers', () => {
     expect(wirdZwischengespeichert('GET', '/api/auth/status')).toBe(true)
     expect(apiCaches).toContain(cacheNamen.anmeldung)
   })
+
+  it('holt Dashboards und Kacheldaten zuerst vom Netz (offline der letzte Stand)', () => {
+    expect(istListe('/api/dashboards')).toBe(true)
+    expect(istListe('/api/dashboards/d-1/kacheln/k-1/daten')).toBe(true)
+    expect(istListe('/api/dashboards/d-1')).toBe(false)
+    expect(wirdZwischengespeichert('GET', '/api/dashboards/d-1/kacheln/k-1/daten')).toBe(true)
+    expect(wirdZwischengespeichert('PUT', '/api/dashboards/reihenfolge')).toBe(false)
+  })
 })

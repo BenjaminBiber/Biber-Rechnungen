@@ -54,10 +54,25 @@ Tickets: MCA-0112 (Phase 1) bis MCA-0116 (Phase 5)
 - Läuft `Biber.Invoice.Api` gerade in der IDE, sperrt sie `backend/src/Biber.Invoice.Api/bin/Debug`. Dann den
   Solution-Build und die Integrationstests mit `--artifacts-path <Ordner außerhalb des Repos>` ausführen; die
   laufende Sitzung nicht beenden.
-- **Commits nur nach Ansage des Nutzers.** Jede Task endet mit dem Abhaken des Board-Schritts
-  (`nexus board step MCA-0112 <n> --by claude`) und nennt eine Commit-Nachricht für später.
+- **Je Phase ein Commit, erst nach dem Nachweis der ganzen Phase** (Freigabe des Nutzers vom 01.12.2026: „Phase 2
+  danach auch gleich committen und immer so weiter"). Nicht pushen, kein PR. Jede Task endet mit dem Abhaken des
+  Board-Schritts (`nexus board step MCA-0112 <n> --by claude`); die je Task genannte Commit-Nachricht ist Stoff für
+  den Body des Phasen-Commits.
 - Nicht anfassen: `backend/src/Biber.Invoice.Api/appsettings.Development.json` (lokale Änderung des Nutzers) und
   der Ordner `tools/`.
+- **Ab Phase 2 (MCA-0113):**
+  - Board-Schritt einer Task: `nexus board step MCA-0113 <n> --by claude` mit n = Task-Nummer − 7 (Task 8 → 1,
+    Task 13 → 6).
+  - Läuft `Biber.Invoice.Api` in der IDE, gilt statt eines Ordners außerhalb des Repos
+    `--artifacts-path backend/tests/Biber.Invoice.IntegrationTests/bin/claude-artefakte` (ignoriert über das Muster
+    `bin/` in `.gitignore`, Zeile 8).
+  - Rote Fenster: `OpenApiVertragTests.Jedes_Objekt_Schema_hat_einen_gleichnamigen_Record_und_umgekehrt` ist von
+    Task 8 bis Task 12 rot (neue Records ohne Schema) – Unit-Tests bis dahin mit `--filter`. `frontend/src/api/schema.test.ts`
+    und beide `abdeckung.test.ts` sind von Task 12 (neuer Vertrag) bis Task 13 (`npm run gen:api`, Hooks, Handler) rot.
+  - Ein ausdrückliches `null` im JSON überschreibt Vorgabewerte und füllt auch nicht-nullbare Referenzen positionaler
+    Records mit `null`. Jede Prüfung fängt `null` ab: 400, nie 500.
+  - Records mit Arrays nie als Ganzes vergleichen (Arrays vergleichen per Referenz): Feld für Feld oder über das
+    serialisierte JSON.
 
 ---
 
@@ -2134,25 +2149,2855 @@ Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Abfrage und Bel
 
 ---
 
-## Phase 2 – Persistenz (MCA-0113, Gliederung)
+## Phase 2 – Persistenz (MCA-0113)
 
-Details kommen in diese Datei, sobald Phase 1 erledigt ist.
+Sichtbar ist nach dieser Phase noch nichts; das Frontend zeigt weiter das feste Dashboard. Ergebnis: Dashboards
+liegen in der Tabelle `dashboard`. Der erste `GET /api/dashboards` legt „Überblick" und „Mobil" an, genau eines ist
+mobil. Admins legen an, speichern (409 bei alter Version), löschen (409 beim letzten) und sortieren um; jede Änderung
+schreibt einen Audit-Eintrag. `GET /api/dashboards/{id}/kacheln/{kachelId}/daten` liefert für jede
+Auswertungs-Kachel dasselbe wie `POST /api/auswertung/abfrage`. Kaputte Kacheln werden übersprungen und gezählt,
+nie ein 500. Hooks, Fixtures, MSW-Handler und Cache-Regel stehen bereit.
 
-1. **Verträge:** Enums `KachelArt`, `FertigKachel`; Records `KachelLayoutDto`, `KachelDto`, `DashboardDefinitionDto`,
-   `DashboardSpeichernDto`, `DashboardReihenfolgeDto`. `KachelRegeln` um Layout-Prüfung (12 Spalten, keine
-   Überlappung, Mindestgröße je Anzeigeart, höchstens 40 Kacheln, eindeutige IDs, Titel ≤ 100 Zeichen) erweitern;
-   `kachel-regeln.json` wächst mit.
-2. **Entität und Migration:** `Dashboard` (Id, Name, Reihenfolge, IstMobil, `int Version` als Concurrency-Token,
-   Definition jsonb `{ "schema": 1, "kacheln": [...] }`, GeaendertAm); eindeutiger Name, Partial-Unique-Index auf
-   `ist_mobil`. Migration `Dashboards`.
-3. **`DashboardsDienst`:** Liste (legt „Überblick" und „Mobil" an, wenn die Tabelle leer ist – `StandardDashboards`
-   baut sie aus den Definitionen, die Phase 1 in den Gleichwertigkeitstests benutzt), Anlegen, Speichern (409 bei
-   alter Version), Löschen (409 beim letzten), Reihenfolge, Audit über `IAuditSchreiber`. Kacheln werden einzeln
-   gelesen; kaputte werden übersprungen und gezählt.
-4. **Endpunkte:** `GET/POST /api/dashboards`, `PUT/DELETE /api/dashboards/{id}`, `PUT /api/dashboards/reihenfolge`
-   (Admin außer GET), `GET /api/dashboards/{id}/kacheln/{kachelId}/daten?zeitraum&jahr` (Lesen).
-5. **Frontend-Minimum:** `api/dashboards.ts` mit Hooks, Fixtures und MSW-Handler, Cache-Regel für die neuen
-   GET-Routen in `pwa/cacheRegeln.ts`.
+### Dateien Phase 2
+
+| Datei | Aufgabe |
+| --- | --- |
+| `backend/src/Biber.Invoice.Contracts/Dto/Auswertung/DashboardBaukastenDtos.cs` | Enums `KachelArt`, `FertigKachel`; Records `KachelLayoutDto`, `KachelDto`, `DashboardDefinitionDto`, `DashboardSpeichernDto`, `DashboardReihenfolgeDto` |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/KachelRegeln.cs` | Layout- und Dashboard-Prüfung, Mindestgrößen, JSON-Abbild |
+| `docs/api/kachel-regeln.json`, `frontend/src/features/dashboard/regeln.ts` | Abgleich der Regeln fürs Frontend |
+| `backend/src/Biber.Invoice.Domain/Entitaeten/Dashboard.cs` (neu) | Entität |
+| `backend/src/Biber.Invoice.Infrastructure/Persistenz/Konfiguration/DashboardKonfiguration.cs` (neu), `BiberDbContext.cs`, Migration `Dashboards` | Tabelle, jsonb, Concurrency-Token, Indizes |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardDefinition.cs` (neu) | Gespeicherte Form schreiben, tolerant lesen |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/StandardDashboards.cs` (neu) | „Überblick" und „Mobil" |
+| `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardsDienst.cs`, `DashboardAusgang.cs` (neu) | Lesen, Schreiben, Konflikte, Audit |
+| `backend/src/Biber.Invoice.Api/Module/Auswertung/DashboardEndpunkte.cs` (neu), `Contracts/ApiRouten.cs` | Endpunkte |
+| `docs/api/openapi.json` | Vertrag |
+| `frontend/src/api/dashboards.ts`, `src/mocks/fixtures/dashboards.ts`, `src/mocks/handlers/dashboards.ts` (neu), `src/pwa/cacheRegeln.ts` | Frontend-Minimum |
+
+### Task 8: Verträge und Layout-Regeln
+
+**Files:**
+
+- Modify: `backend/src/Biber.Invoice.Contracts/Dto/Auswertung/DashboardBaukastenDtos.cs` (anhängen nach Z. 131)
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/KachelRegeln.cs` (Konstanten nach Z. 15,
+  Mindestgrößen nach Z. 48, neue Methoden nach `Pruefen` Z. 194, `AlsJson` Z. 197-217, Record am Dateiende)
+- Create: `backend/tests/Biber.Invoice.UnitTests/Auswertung/KachelLayoutRegelnTests.cs`
+- Modify: `docs/api/kachel-regeln.json` (erzeugt)
+- Modify: `frontend/src/features/dashboard/regeln.ts` (Z. 50-64)
+
+**Interfaces:**
+
+- Consumes: `AuswertungKachelDto`, `KachelRegeln.Pruefen`.
+- Produces:
+  - `enum KachelArt { Auswertung, Fertig }`
+  - `enum FertigKachel { ZuPruefenListe, OffenUndUeberfaellig, Skonto, Preisaenderungen, Vorsteuer, AblageUndSicherung, DiVerbrauch }`
+  - `record KachelLayoutDto(int X, int Y, int B, int H)`
+  - `record KachelDto(Guid Id, string Titel, KachelArt Art, KachelLayoutDto Layout, AuswertungKachelDto? Auswertung, FertigKachel? Fertig)`
+  - `record DashboardDefinitionDto(Guid Id, string Name, int Reihenfolge, bool IstMobil, int Version, KachelDto[] Kacheln, int UebersprungeneKacheln)`
+  - `record DashboardSpeichernDto(string Name, bool IstMobil, int Version, KachelDto[] Kacheln)`
+  - `record DashboardReihenfolgeDto(Guid[] Ids)`
+  - `KachelRegeln.Spalten = 12`, `.MaxHoehe = 24`, `.MaxY = 999`, `.MaxKacheln = 40`, `.MaxTitelLaenge = 100`,
+    `.MaxNameLaenge = 100`
+  - `KachelRegeln.FertigMindestgroesse: KachelGroesse`, `KachelRegeln.Mindestgroesse(KachelDto): KachelGroesse`,
+    `KachelRegeln.Ueberlappen(KachelLayoutDto, KachelLayoutDto): bool`
+  - `KachelRegeln.PruefenKachel(KachelDto): Dictionary<string, string[]>` – Schlüssel relativ zur Kachel (`id`,
+    `titel`, `art`, `auswertung`, `auswertung.<feld>`, `fertig`, `layout`)
+  - `KachelRegeln.PruefenDashboard(DashboardSpeichernDto?): Dictionary<string, string[]>` – Schlüssel `""` (Body
+    fehlt), `name`, `kacheln`, `kacheln[i]`, `kacheln[i].<feld>`
+  - `record KachelGroesse(int B, int H)` (Infrastructure, nicht im Vertrag)
+  - `kachel-regeln.json` und `kachelRegeln` um `layout` und `dashboard`
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben**
+
+`backend/tests/Biber.Invoice.UnitTests/Auswertung/KachelLayoutRegelnTests.cs`:
+
+```csharp
+using System.Text.Json.Nodes;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+using A = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungAnzeige;
+using G = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungGruppierung;
+
+namespace Biber.Invoice.UnitTests.Auswertung;
+
+public sealed class KachelLayoutRegelnTests
+{
+    private static KachelDto Zahl(int x, int y, int b = 2, int h = 2, string titel = "Kosten") =>
+        new(Guid.NewGuid(), titel, KachelArt.Auswertung, new(x, y, b, h), new AuswertungKachelDto(), null);
+
+    private static KachelDto Fertig(int x, int y, int b = 4, int h = 5) =>
+        new(Guid.NewGuid(), "Skonto", KachelArt.Fertig, new(x, y, b, h), null, FertigKachel.Skonto);
+
+    private static DashboardSpeichernDto Dashboard(params KachelDto[] kacheln) => new("Test", false, 1, kacheln);
+
+    [Fact]
+    public void Gueltige_Kacheln_und_Dashboards_haben_keine_Fehler()
+    {
+        KachelRegeln.PruefenKachel(Zahl(0, 0)).ShouldBeEmpty();
+        KachelRegeln.PruefenKachel(Zahl(10, 22)).ShouldBeEmpty();
+        KachelRegeln.PruefenKachel(Fertig(8, 0)).ShouldBeEmpty();
+        KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0), Zahl(2, 0), Fertig(8, 0))).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 2, 2)]
+    [InlineData(0, -1, 2, 2)]
+    [InlineData(0, 1000, 2, 2)]
+    [InlineData(11, 0, 2, 2)]
+    [InlineData(0, 0, 13, 2)]
+    [InlineData(0, 0, 0, 2)]
+    [InlineData(0, 0, 2, 0)]
+    [InlineData(0, 0, 2, 25)]
+    [InlineData(int.MaxValue, 0, 2, 2)]
+    public void Layout_ausserhalb_des_Rasters(int x, int y, int b, int h) =>
+        KachelRegeln.PruefenKachel(Zahl(x, y, b, h)).Keys.ShouldBe(["layout"]);
+
+    [Theory]
+    [InlineData(A.Zahl, G.Keine, 1, 2)]
+    [InlineData(A.Balken, G.Monat, 3, 3)]
+    [InlineData(A.Linie, G.Monat, 4, 2)]
+    [InlineData(A.Ring, G.Kategorie, 2, 3)]
+    [InlineData(A.Rangliste, G.Kategorie, 3, 2)]
+    [InlineData(A.Tabelle, G.Keine, 2, 3)]
+    public void Unter_der_Mindestgroesse_je_Anzeigeart(A anzeige, G gruppierung, int b, int h)
+    {
+        var kachel = Zahl(0, 0, b, h) with { Auswertung = new() { Anzeige = anzeige, Gruppierung = gruppierung } };
+
+        var fehler = KachelRegeln.PruefenKachel(kachel);
+
+        fehler.Keys.ShouldBe(["layout"]);
+        fehler["layout"][0].ShouldStartWith("Mindestgröße");
+    }
+
+    [Fact]
+    public void Mindestgroesse_der_Fertigkachel()
+    {
+        KachelRegeln.Mindestgroesse(Fertig(0, 0)).ShouldBe(new KachelGroesse(3, 3));
+        KachelRegeln.Mindestgroesse(Zahl(0, 0)).ShouldBe(new KachelGroesse(2, 2));
+        KachelRegeln.PruefenKachel(Fertig(0, 0, 2, 5)).Keys.ShouldBe(["layout"]);
+    }
+
+    [Fact]
+    public void Art_und_Inhalt_muessen_zusammenpassen()
+    {
+        var zahl = Zahl(0, 0);
+        var fertig = Fertig(0, 0);
+
+        KachelRegeln.PruefenKachel(zahl with { Auswertung = null }).Keys.ShouldBe(["auswertung"]);
+        KachelRegeln.PruefenKachel(zahl with { Fertig = FertigKachel.Skonto }).Keys.ShouldBe(["fertig"]);
+        KachelRegeln.PruefenKachel(fertig with { Fertig = null }).Keys.ShouldBe(["fertig"]);
+        KachelRegeln.PruefenKachel(fertig with { Fertig = (FertigKachel)99 }).Keys.ShouldBe(["fertig"]);
+        KachelRegeln.PruefenKachel(fertig with { Auswertung = new() }).Keys.ShouldBe(["auswertung"]);
+        KachelRegeln.PruefenKachel(zahl with { Art = (KachelArt)7 }).Keys.ShouldBe(["art"]);
+    }
+
+    [Fact]
+    public void Titel_und_ID()
+    {
+        KachelRegeln.PruefenKachel(Zahl(0, 0, titel: " ")).Keys.ShouldBe(["titel"]);
+        KachelRegeln.PruefenKachel(Zahl(0, 0, titel: new string('x', 101))).Keys.ShouldBe(["titel"]);
+        KachelRegeln.PruefenKachel(Zahl(0, 0, titel: new string('x', 100))).ShouldBeEmpty();
+        KachelRegeln.PruefenKachel(Zahl(0, 0) with { Titel = null! }).Keys.ShouldBe(["titel"]);
+        KachelRegeln.PruefenKachel(Zahl(0, 0) with { Id = Guid.Empty }).Keys.ShouldBe(["id"]);
+    }
+
+    [Fact]
+    public void Fehler_der_Auswertung_tragen_den_Pfad_der_Kachel()
+    {
+        var falsch = Zahl(2, 0) with { Auswertung = new() { Gruppierung = G.Monat } };
+
+        KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0), falsch)).Keys.ShouldBe(["kacheln[1].auswertung.anzeige"]);
+    }
+
+    [Fact]
+    public void Ueberlappung_doppelte_IDs_und_Obergrenze()
+    {
+        var erste = Zahl(0, 0, 4, 2);
+        var ueberlappend = Zahl(3, 1, titel: "Zweite");
+        var doppelt = Zahl(6, 0) with { Id = erste.Id };
+
+        var fehler = KachelRegeln.PruefenDashboard(Dashboard(erste, ueberlappend, doppelt));
+
+        fehler.Keys.ShouldBe(["kacheln[1].layout", "kacheln[2].id"], ignoreOrder: true);
+        fehler["kacheln[1].layout"].ShouldBe(["Die Kachel überlappt „Kosten“."]);
+
+        var viele = Enumerable.Range(0, 41).Select(i => Zahl(0, i * 2)).ToArray();
+        KachelRegeln.PruefenDashboard(Dashboard(viele)).Keys.ShouldBe(["kacheln"]);
+        KachelRegeln.PruefenDashboard(Dashboard(viele[..40])).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Name_Kachelliste_und_ausdrueckliches_null()
+    {
+        KachelRegeln.PruefenDashboard(null).Keys.ShouldBe([""]);
+        KachelRegeln.PruefenDashboard(Dashboard() with { Name = "  " }).Keys.ShouldBe(["name"]);
+        KachelRegeln.PruefenDashboard(Dashboard() with { Name = new string('x', 101) }).Keys.ShouldBe(["name"]);
+        KachelRegeln.PruefenDashboard(Dashboard() with { Name = null! }).Keys.ShouldBe(["name"]);
+        KachelRegeln.PruefenDashboard(Dashboard() with { Kacheln = null! }).Keys.ShouldBe(["kacheln"]);
+        KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0), null!)).Keys.ShouldBe(["kacheln[1]"]);
+        KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0) with { Layout = null! })).Keys.ShouldBe(["kacheln[0].layout"]);
+    }
+
+    [Fact]
+    public void Json_Abbild_enthaelt_Layout_und_Dashboard_Grenzen()
+    {
+        var json = JsonNode.Parse(KachelRegeln.AlsJson())!;
+
+        json["layout"]!["spalten"]!.GetValue<int>().ShouldBe(12);
+        json["layout"]!["mindestgroesse"]!["Balken"]!.ToJsonString().ShouldBe("""{"b":4,"h":3}""");
+        json["layout"]!["fertigMindestgroesse"]!.ToJsonString().ShouldBe("""{"b":3,"h":3}""");
+        json["dashboard"]!["maxKacheln"]!.GetValue<int>().ShouldBe(40);
+    }
+}
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter "FullyQualifiedName~KachelLayoutRegelnTests"`
+Expected: Build-Fehler CS0246 „Der Typ- oder Namespacename ‚KachelDto' wurde nicht gefunden" (ebenso `KachelArt`,
+`FertigKachel`, `DashboardSpeichernDto`, `KachelGroesse`).
+
+- [ ] **Step 3: Umsetzen**
+
+`DashboardBaukastenDtos.cs` – am Dateiende anhängen:
+
+```csharp
+/// <summary>Art einer Kachel: Auswertung (Abfrage-Engine) oder Fertigkachel (bestehende Spezialkarte).</summary>
+public enum KachelArt
+{
+    Auswertung,
+    Fertig,
+}
+
+/// <summary>Die heutigen Spezialkarten als Fertigkacheln. Neue Werte nur anhängen.</summary>
+public enum FertigKachel
+{
+    ZuPruefenListe,
+    OffenUndUeberfaellig,
+    Skonto,
+    Preisaenderungen,
+    Vorsteuer,
+    AblageUndSicherung,
+    DiVerbrauch,
+}
+
+/// <summary>Position und Größe im 12-Spalten-Raster: <see cref="B"/> Breite in Spalten, <see cref="H"/> Höhe in Zeilen.</summary>
+public sealed record KachelLayoutDto(int X, int Y, int B, int H);
+
+/// <summary>
+/// Eine Kachel. Bei <see cref="KachelArt.Auswertung"/> ist <see cref="Auswertung"/> gesetzt, bei
+/// <see cref="KachelArt.Fertig"/> ist es <see cref="Fertig"/>; das jeweils andere ist <c>null</c>.
+/// </summary>
+public sealed record KachelDto(
+    Guid Id,
+    string Titel,
+    KachelArt Art,
+    KachelLayoutDto Layout,
+    AuswertungKachelDto? Auswertung,
+    FertigKachel? Fertig);
+
+/// <summary>
+/// Ein Dashboard mit allen lesbaren Kacheln. <see cref="UebersprungeneKacheln"/> zählt gespeicherte Kacheln, die sich
+/// nicht lesen ließen oder gegen die Regeln verstoßen; sie fehlen in <see cref="Kacheln"/>.
+/// </summary>
+public sealed record DashboardDefinitionDto(
+    Guid Id,
+    string Name,
+    int Reihenfolge,
+    bool IstMobil,
+    int Version,
+    KachelDto[] Kacheln,
+    int UebersprungeneKacheln);
+
+/// <summary>Body von POST und PUT. <see cref="Version"/> ist die geladene Version (PUT); beim Anlegen wird sie ignoriert.</summary>
+public sealed record DashboardSpeichernDto(string Name, bool IstMobil, int Version, KachelDto[] Kacheln);
+
+/// <summary>Neue Reihenfolge: jede Dashboard-ID genau einmal.</summary>
+public sealed record DashboardReihenfolgeDto(Guid[] Ids);
+```
+
+`KachelRegeln.cs` – nach `MaxFilterIds` (Z. 15):
+
+```csharp
+public const int Spalten = 12;
+public const int MaxHoehe = 24;
+public const int MaxY = 999;
+public const int MaxKacheln = 40;
+public const int MaxTitelLaenge = 100;
+public const int MaxNameLaenge = 100;
+```
+
+Nach dem Dictionary `Anzeigen` (Z. 48):
+
+```csharp
+/// <summary>Kleinste Breite und Höhe je Anzeigeart; darunter ist das Diagramm nicht lesbar.</summary>
+private static readonly Dictionary<AuswertungAnzeige, KachelGroesse> Mindestgroessen = new()
+{
+    [AuswertungAnzeige.Zahl] = new(2, 2),
+    [AuswertungAnzeige.Balken] = new(4, 3),
+    [AuswertungAnzeige.Linie] = new(4, 3),
+    [AuswertungAnzeige.Ring] = new(3, 3),
+    [AuswertungAnzeige.Rangliste] = new(3, 3),
+    [AuswertungAnzeige.Tabelle] = new(3, 3),
+};
+
+/// <summary>Mindestgröße jeder Fertigkachel.</summary>
+public static KachelGroesse FertigMindestgroesse { get; } = new(3, 3);
+```
+
+Nach `Pruefen` (Z. 194):
+
+```csharp
+public static KachelGroesse Mindestgroesse(KachelDto kachel) =>
+    kachel is { Art: KachelArt.Auswertung, Auswertung: { } auswertung }
+    && Mindestgroessen.TryGetValue(auswertung.Anzeige, out var groesse)
+        ? groesse
+        : FertigMindestgroesse;
+
+/// <summary>Zwei Rechtecke überlappen, wenn sie sich in beiden Achsen schneiden (Berühren ist erlaubt).</summary>
+public static bool Ueberlappen(KachelLayoutDto a, KachelLayoutDto b) =>
+    a.X < b.X + b.B && b.X < a.X + a.B && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
+
+/// <summary>
+/// Prüft eine Kachel ohne ihre Nachbarn; leer = gültig. Schlüssel relativ zur Kachel: <c>id</c>, <c>titel</c>,
+/// <c>art</c>, <c>auswertung</c>, <c>auswertung.&lt;feld&gt;</c> (aus <see cref="Pruefen"/>), <c>fertig</c>, <c>layout</c>.
+/// </summary>
+public static Dictionary<string, string[]> PruefenKachel(KachelDto kachel)
+{
+    var fehler = new Dictionary<string, string[]>();
+    void Melden(string feld, string meldung) => fehler.TryAdd(feld, [meldung]);
+
+    if (kachel.Id == Guid.Empty)
+    {
+        Melden("id", "Die Kachel braucht eine ID.");
+    }
+
+    // Ein ausdrückliches null im JSON landet auch in nicht-nullbaren Feldern.
+    if (string.IsNullOrWhiteSpace(kachel.Titel))
+    {
+        Melden("titel", "Der Titel fehlt.");
+    }
+    else if (kachel.Titel.Length > MaxTitelLaenge)
+    {
+        Melden("titel", $"Der Titel darf höchstens {MaxTitelLaenge} Zeichen haben.");
+    }
+
+    if (!Enum.IsDefined(kachel.Art))
+    {
+        Melden("art", "Unbekannte Kachel-Art.");
+        return fehler;
+    }
+
+    if (kachel.Art == KachelArt.Auswertung)
+    {
+        if (kachel.Auswertung is null)
+        {
+            Melden("auswertung", "Die Auswertung fehlt.");
+        }
+        else
+        {
+            foreach (var (feld, meldungen) in Pruefen(kachel.Auswertung))
+            {
+                fehler.TryAdd($"auswertung.{feld}", meldungen);
+            }
+        }
+
+        if (kachel.Fertig is not null)
+        {
+            Melden("fertig", "Eine Auswertungs-Kachel hat keine Fertigkachel.");
+        }
+    }
+    else
+    {
+        if (kachel.Fertig is not { } fertig || !Enum.IsDefined(fertig))
+        {
+            Melden("fertig", "Die Fertigkachel fehlt oder ist unbekannt.");
+        }
+
+        if (kachel.Auswertung is not null)
+        {
+            Melden("auswertung", "Eine Fertigkachel hat keine Auswertung.");
+        }
+    }
+
+    // Mindestgröße nur prüfen, wenn die Anzeigeart feststeht.
+    var inhaltFehlerhaft = fehler.Keys.Any(k => k.StartsWith("auswertung", StringComparison.Ordinal));
+    if (kachel.Layout is not { } layout)
+    {
+        Melden("layout", "Position und Größe fehlen.");
+    }
+    else if (layout.X < 0 || layout.Y < 0 || layout.Y > MaxY || layout.B < 1 || layout.B > Spalten
+             || layout.X > Spalten - layout.B || layout.H < 1 || layout.H > MaxHoehe)
+    {
+        // X > Spalten − B statt X + B > Spalten: kein Überlauf bei großen Werten.
+        Melden("layout", $"Die Kachel liegt außerhalb des Rasters ({Spalten} Spalten, höchstens {MaxHoehe} Zeilen hoch).");
+    }
+    else if (!inhaltFehlerhaft && Mindestgroesse(kachel) is var mindest && (layout.B < mindest.B || layout.H < mindest.H))
+    {
+        var art = kachel.Art == KachelArt.Auswertung ? kachel.Auswertung!.Anzeige.ToString() : "Fertigkachel";
+        Melden("layout", $"Mindestgröße für „{art}“ ist {mindest.B} × {mindest.H}.");
+    }
+
+    return fehler;
+}
+
+/// <summary>
+/// Prüft ein ganzes Dashboard; leer = gültig. Schlüssel: <c>""</c> (Body fehlt), <c>name</c>, <c>kacheln</c>,
+/// <c>kacheln[i]</c>, <c>kacheln[i].&lt;feld&gt;</c>. Überlappung meldet die spätere Kachel.
+/// </summary>
+public static Dictionary<string, string[]> PruefenDashboard(DashboardSpeichernDto? dashboard)
+{
+    var fehler = new Dictionary<string, string[]>();
+    void Melden(string feld, string meldung) => fehler.TryAdd(feld, [meldung]);
+
+    if (dashboard is null)
+    {
+        Melden("", "Die Dashboard-Definition fehlt.");
+        return fehler;
+    }
+
+    if (string.IsNullOrWhiteSpace(dashboard.Name))
+    {
+        Melden("name", "Der Name fehlt.");
+    }
+    else if (dashboard.Name.Trim().Length > MaxNameLaenge)
+    {
+        Melden("name", $"Der Name darf höchstens {MaxNameLaenge} Zeichen haben.");
+    }
+
+    if (dashboard.Kacheln is null)
+    {
+        Melden("kacheln", "Die Kachel-Liste fehlt.");
+        return fehler;
+    }
+
+    if (dashboard.Kacheln.Length > MaxKacheln)
+    {
+        Melden("kacheln", $"Ein Dashboard hat höchstens {MaxKacheln} Kacheln.");
+        return fehler;
+    }
+
+    var ids = new HashSet<Guid>();
+    var platziert = new List<KachelDto>();
+    for (var i = 0; i < dashboard.Kacheln.Length; i++)
+    {
+        var kachel = dashboard.Kacheln[i];
+        var praefix = $"kacheln[{i}]";
+        if (kachel is null)
+        {
+            Melden(praefix, "Die Kachel fehlt.");
+            continue;
+        }
+
+        var eigene = PruefenKachel(kachel);
+        foreach (var (feld, meldungen) in eigene)
+        {
+            fehler.TryAdd($"{praefix}.{feld}", meldungen);
+        }
+
+        if (kachel.Id != Guid.Empty && !ids.Add(kachel.Id))
+        {
+            Melden($"{praefix}.id", "Die ID kommt im Dashboard mehrfach vor.");
+        }
+
+        if (eigene.ContainsKey("layout"))
+        {
+            continue;
+        }
+
+        var ueberlappt = platziert.FirstOrDefault(p => Ueberlappen(p.Layout, kachel.Layout));
+        if (ueberlappt is null)
+        {
+            platziert.Add(kachel);
+        }
+        else
+        {
+            Melden($"{praefix}.layout", $"Die Kachel überlappt „{ueberlappt.Titel}“.");
+        }
+    }
+
+    return fehler;
+}
+```
+
+`AlsJson` – im anonymen Objekt nach `MaxFilterIds`:
+
+```csharp
+Layout = new
+{
+    Spalten,
+    MaxHoehe,
+    MaxY,
+    Mindestgroesse = Mindestgroessen.ToDictionary(e => e.Key.ToString(), e => e.Value),
+    FertigMindestgroesse,
+},
+Dashboard = new { MaxKacheln, MaxTitelLaenge, MaxNameLaenge },
+```
+
+Am Dateiende (nach der Klasse, gleicher Namensraum):
+
+```csharp
+/// <summary>Breite und Höhe in Rasterzellen.</summary>
+public sealed record KachelGroesse(int B, int H);
+```
+
+- [ ] **Step 4: Tests laufen lassen – grün, Regel-Datei neu erzeugen**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter "FullyQualifiedName~KachelLayoutRegelnTests|FullyQualifiedName~KachelRegelnTests"`
+Expected: `KachelLayoutRegelnTests` grün; `KachelRegelnTests.Datei_kachel_regeln_json_entspricht_den_Regeln` rot
+(`layout` und `dashboard` fehlen in der Datei).
+
+Run (PowerShell): `$env:BIBER_OPENAPI_SCHREIBEN = '1'; dotnet test backend/tests/Biber.Invoice.UnitTests --filter KachelRegelnTests; Remove-Item Env:BIBER_OPENAPI_SCHREIBEN`
+Expected: `docs/api/kachel-regeln.json` enthält am Ende `"layout": { "spalten": 12, … }` und
+`"dashboard": { "maxKacheln": 40, "maxTitelLaenge": 100, "maxNameLaenge": 100 }`; ein zweiter Lauf ohne Variable ist
+grün.
+
+- [ ] **Step 5: Frontend-Spiegel – rot, dann grün**
+
+Run (in `frontend/`): `npx vitest run src/features/dashboard/regeln.test.ts`
+Expected: „sind deckungsgleich mit docs/api/kachel-regeln.json" scheitert (`layout`, `dashboard` fehlen).
+
+`src/features/dashboard/regeln.ts` – im Objekt nach `maxFilterIds: 50,`:
+
+```ts
+  layout: {
+    spalten: 12,
+    maxHoehe: 24,
+    maxY: 999,
+    mindestgroesse: {
+      Zahl: { b: 2, h: 2 },
+      Balken: { b: 4, h: 3 },
+      Linie: { b: 4, h: 3 },
+      Ring: { b: 3, h: 3 },
+      Rangliste: { b: 3, h: 3 },
+      Tabelle: { b: 3, h: 3 },
+    },
+    fertigMindestgroesse: { b: 3, h: 3 },
+  },
+  dashboard: { maxKacheln: 40, maxTitelLaenge: 100, maxNameLaenge: 100 },
+```
+
+und im `satisfies`-Typ nach `maxFilterIds: number`:
+
+```ts
+  layout: {
+    spalten: number
+    maxHoehe: number
+    maxY: number
+    mindestgroesse: Record<AuswertungAnzeige, { b: number; h: number }>
+    fertigMindestgroesse: { b: number; h: number }
+  }
+  dashboard: { maxKacheln: number; maxTitelLaenge: number; maxNameLaenge: number }
+```
+
+Run (in `frontend/`): `npx vitest run src/features/dashboard/regeln.test.ts` und `npm run typecheck`
+Expected: grün.
+
+- [ ] **Step 6: Board**
+
+`nexus board step MCA-0113 1 --by claude`. Commit-Nachricht: „Dashboard-Baukasten: Kachel- und Dashboard-Verträge mit
+Layout-Regeln".
+
+### Task 9: Entität Dashboard und Migration
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Domain/Entitaeten/Dashboard.cs`
+- Create: `backend/src/Biber.Invoice.Infrastructure/Persistenz/Konfiguration/DashboardKonfiguration.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Persistenz/BiberDbContext.cs` (nach Z. 40)
+- Create (erzeugt): `backend/src/Biber.Invoice.Infrastructure/Persistenz/Migrationen/<Zeitstempel>_Dashboards.cs`,
+  `…_Dashboards.Designer.cs`; Modify (erzeugt): `BiberDbContextModelSnapshot.cs`
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Persistenz/SchemaTests.cs` (Usings Z. 1-7, Tests vor
+  `Benachrichtigung` Z. 399, Helfer vor der letzten Klammer Z. 427)
+
+**Interfaces:**
+
+- Consumes: `SnakeCase.Anwenden`, `ApplyConfigurationsFromAssembly`.
+- Produces:
+  - `class Dashboard { Guid Id; string Name; int Reihenfolge; bool IstMobil; int Version; string Definition; DateTimeOffset GeaendertAm }`
+  - `DashboardKonfiguration.NameIndex = "ix_dashboard_name"`, `DashboardKonfiguration.MobilIndex = "ix_dashboard_ist_mobil"`
+  - `BiberDbContext.Dashboards`
+  - Tabelle `dashboard`: `definition jsonb`, `name varchar(100)`, eindeutiger Index auf `name`, eindeutiger
+    Partial-Index auf `ist_mobil` mit Filter `ist_mobil`; `version` ist Concurrency-Token.
+
+- [ ] **Step 1: Fehlschlagende Schema-Tests schreiben**
+
+In `SchemaTests.cs` die Usings `System.Text.Json.Nodes` und `Biber.Invoice.Infrastructure.Persistenz.Konfiguration`
+ergänzen. Vor `private static Benachrichtigung Benachrichtigung(…)`:
+
+```csharp
+// Die Dashboard-Tests leeren die Datenbank: andere Testklassen hinterlassen „Überblick" und „Mobil".
+[Fact]
+public async Task Dashboard_Definition_ist_jsonb()
+{
+    await fabrik.ZuruecksetzenAsync();
+    const string definition =
+        """{"schema":1,"kacheln":[{"id":"d1000000-0000-4000-8000-000000000001","titel":"Kosten","art":"Fertig"}]}""";
+
+    var gespeichert = await fabrik.SpeichernAsync(NeuesDashboard("Roundtrip", definition: definition));
+    var geladen = await LadenAsync<Dashboard>(d => d.Id == gespeichert.Id);
+
+    // jsonb normalisiert Leerzeichen und Schlüsselreihenfolge – verglichen wird der Inhalt.
+    JsonNode.DeepEquals(JsonNode.Parse(geladen.Definition), JsonNode.Parse(definition)).ShouldBeTrue();
+    (geladen.Name, geladen.Reihenfolge, geladen.IstMobil, geladen.Version, geladen.GeaendertAm)
+        .ShouldBe(("Roundtrip", 0, false, 1, Jetzt));
+}
+
+[Fact]
+public async Task Dashboard_Name_ist_eindeutig()
+{
+    await fabrik.ZuruecksetzenAsync();
+    await fabrik.SpeichernAsync(NeuesDashboard("Doppelt"));
+
+    var fehler = await Should.ThrowAsync<DbUpdateException>(() => fabrik.SpeichernAsync(NeuesDashboard("Doppelt")));
+
+    var postgres = fehler.InnerException.ShouldBeOfType<PostgresException>();
+    postgres.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+    postgres.ConstraintName.ShouldBe(DashboardKonfiguration.NameIndex);
+}
+
+[Fact]
+public async Task Dashboard_nur_eines_ist_mobil()
+{
+    await fabrik.ZuruecksetzenAsync();
+    await fabrik.SpeichernAsync(NeuesDashboard("Eins"));
+    await fabrik.SpeichernAsync(NeuesDashboard("Zwei"));
+    await fabrik.SpeichernAsync(NeuesDashboard("Unterwegs", mobil: true));
+
+    var fehler = await Should.ThrowAsync<DbUpdateException>(
+        () => fabrik.SpeichernAsync(NeuesDashboard("Auch unterwegs", mobil: true)));
+
+    var postgres = fehler.InnerException.ShouldBeOfType<PostgresException>();
+    postgres.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+    postgres.ConstraintName.ShouldBe(DashboardKonfiguration.MobilIndex);
+}
+
+[Fact]
+public async Task Dashboard_Version_ist_Concurrency_Token()
+{
+    await fabrik.ZuruecksetzenAsync();
+    var dashboard = await fabrik.SpeichernAsync(NeuesDashboard("Konkurrenz"));
+    using var ersterScope = fabrik.ErzeugeScope();
+    using var zweiterScope = fabrik.ErzeugeScope();
+    var erster = ersterScope.ServiceProvider.GetRequiredService<BiberDbContext>();
+    var zweiter = zweiterScope.ServiceProvider.GetRequiredService<BiberDbContext>();
+    var a = await erster.Dashboards.SingleAsync(d => d.Id == dashboard.Id);
+    var b = await zweiter.Dashboards.SingleAsync(d => d.Id == dashboard.Id);
+
+    a.Name = "Erster";
+    a.Version++;
+    await erster.SaveChangesAsync();
+    b.Name = "Zweiter";
+    b.Version++;
+
+    await Should.ThrowAsync<DbUpdateConcurrencyException>(() => zweiter.SaveChangesAsync());
+}
+```
+
+Vor der letzten Klammer der Klasse:
+
+```csharp
+private static Dashboard NeuesDashboard(string name, bool mobil = false, string? definition = null) => new()
+{
+    Id = Guid.NewGuid(),
+    Name = name,
+    IstMobil = mobil,
+    Version = 1,
+    Definition = definition ?? """{"schema":1,"kacheln":[]}""",
+    GeaendertAm = Jetzt,
+};
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~SchemaTests.Dashboard_"`
+Expected: Build-Fehler CS0246 „‚Dashboard' wurde nicht gefunden" (ebenso `DashboardKonfiguration`).
+
+- [ ] **Step 3: Entität, Konfiguration und DbSet**
+
+`backend/src/Biber.Invoice.Domain/Entitaeten/Dashboard.cs`:
+
+```csharp
+namespace Biber.Invoice.Domain.Entitaeten;
+
+/// <summary>
+/// Benanntes Dashboard. <see cref="Definition"/> ist jsonb <c>{ "schema": 1, "kacheln": [...] }</c>
+/// (Form: <c>DashboardDefinition</c> in der Infrastruktur). <see cref="Version"/> ist das Concurrency-Token; wer
+/// ändert, erhöht es.
+/// </summary>
+public class Dashboard
+{
+    public Guid Id { get; set; }
+
+    public string Name { get; set; } = "";
+
+    public int Reihenfolge { get; set; }
+
+    /// <summary>Genau ein Dashboard ist mobil (Partial-Unique-Index); der Dienst hält das ein.</summary>
+    public bool IstMobil { get; set; }
+
+    public int Version { get; set; }
+
+    public string Definition { get; set; } = """{"schema":1,"kacheln":[]}""";
+
+    public DateTimeOffset GeaendertAm { get; set; }
+}
+```
+
+`backend/src/Biber.Invoice.Infrastructure/Persistenz/Konfiguration/DashboardKonfiguration.cs`:
+
+```csharp
+using Biber.Invoice.Domain.Entitaeten;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Biber.Invoice.Infrastructure.Persistenz.Konfiguration;
+
+public sealed class DashboardKonfiguration : IEntityTypeConfiguration<Dashboard>
+{
+    /// <summary>Indexnamen in Kleinbuchstaben, damit <c>SnakeCase</c> sie unverändert lässt.</summary>
+    public const string NameIndex = "ix_dashboard_name";
+    public const string MobilIndex = "ix_dashboard_ist_mobil";
+
+    public void Configure(EntityTypeBuilder<Dashboard> builder)
+    {
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Name).HasMaxLength(100);
+        builder.Property(d => d.Definition).HasColumnType("jsonb");
+        builder.Property(d => d.Version).IsConcurrencyToken();
+        builder.HasIndex(d => d.Name).IsUnique().HasDatabaseName(NameIndex);
+        builder.HasIndex(d => d.IstMobil).IsUnique().HasFilter("ist_mobil").HasDatabaseName(MobilIndex);
+    }
+}
+```
+
+`BiberDbContext.cs` – nach `BankleitzahlenStaende` (Z. 40):
+
+```csharp
+public DbSet<Dashboard> Dashboards => Set<Dashboard>();
+```
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~MigrationTests"`
+Expected: `Modell_hat_keine_ausstehenden_Aenderungen` rot (das Modell hat eine Tabelle ohne Migration).
+
+- [ ] **Step 4: Migration erzeugen**
+
+Run (in `backend/`): `dotnet tool run dotnet-ef migrations add Dashboards --project src/Biber.Invoice.Infrastructure --startup-project src/Biber.Invoice.Api --output-dir Persistenz/Migrationen`
+Der Befehl baut das Startup-Projekt. Läuft `Biber.Invoice.Api` in der IDE (gesperrtes `bin/Debug`), `--configuration
+Release` anhängen.
+Expected: neue Migration nach `20261201110849_SkontoTag`. `Up` legt die Tabelle `dashboard` an (`id uuid`,
+`name character varying(100)`, `reihenfolge integer`, `ist_mobil boolean`, `version integer`, `definition jsonb`,
+`geaendert_am timestamp with time zone`) und die Indizes `ix_dashboard_name` (eindeutig) und
+`ix_dashboard_ist_mobil` (eindeutig, `filter: "ist_mobil"`). `Down` löscht die Tabelle. Steht etwas anderes darin
+(z. B. Änderungen an fremden Tabellen), die Migration verwerfen
+(`dotnet tool run dotnet-ef migrations remove …` mit denselben Projekt-Argumenten) und das Modell prüfen.
+
+- [ ] **Step 5: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~SchemaTests|FullyQualifiedName~MigrationTests"`
+Expected: grün, einschließlich der vier `Dashboard_`-Tests und `Modell_hat_keine_ausstehenden_Aenderungen`.
+
+Run: `dotnet format backend/Biber.Invoice.sln --verify-no-changes`
+Expected: nur die 24 bekannten Befunde (siehe Task 6, Step 5). Meldet `dotnet format` zusätzlich die neue Migration,
+nur deren Dateien formatieren: `dotnet format whitespace backend/Biber.Invoice.sln --include <die beiden neuen
+Migrationsdateien>` und erneut prüfen.
+
+- [ ] **Step 6: Board**
+
+`nexus board step MCA-0113 2 --by claude`. Commit-Nachricht: „Dashboard-Baukasten: Tabelle dashboard mit jsonb-
+Definition, Concurrency-Token und mobilem Partial-Index".
+
+### Task 10: Standard-Dashboards und tolerantes Lesen
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardDefinition.cs`
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/StandardDashboards.cs`
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardsDienst.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/AuswertungModul.cs` (nach Z. 15)
+- Test: `backend/tests/Biber.Invoice.UnitTests/Auswertung/DashboardDefinitionTests.cs`,
+  `StandardDashboardsTests.cs` (neu)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/DashboardsTests.cs` (neu)
+
+**Interfaces:**
+
+- Consumes: `KachelRegeln.PruefenKachel`, `BiberDbContext.Dashboards`, `DashboardKonfiguration`, `TimeProvider`.
+- Produces:
+  - `DashboardDefinition.Schema = 1`, `DashboardDefinition.Schreiben(IEnumerable<KachelDto>): string`,
+    `DashboardDefinition.Lesen(string): (KachelDto[] Kacheln, int Uebersprungen)`
+  - `StandardDashboards.Ueberblick = "Überblick"`, `.Mobil = "Mobil"`, `StandardDashboards.Erzeugen(DateTimeOffset): Dashboard[]`
+  - `DashboardsDienst(BiberDbContext db, TimeProvider zeit)` (Task 11 ergänzt `IAuditSchreiber`), scoped registriert:
+    `ListeAsync(CancellationToken): Task<DashboardDefinitionDto[]>`,
+    `AuswertungKachelAsync(Guid dashboardId, Guid kachelId, CancellationToken): Task<AuswertungKachelDto?>`
+
+- [ ] **Step 1: Fehlschlagende Unit-Tests schreiben**
+
+`backend/tests/Biber.Invoice.UnitTests/Auswertung/DashboardDefinitionTests.cs`:
+
+```csharp
+using System.Text.Json.Nodes;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+
+namespace Biber.Invoice.UnitTests.Auswertung;
+
+public sealed class DashboardDefinitionTests
+{
+    private static readonly KachelDto Kosten = new(
+        new Guid("d1000000-0000-4000-8000-000000000001"), "Kosten", KachelArt.Auswertung, new(0, 0, 2, 2),
+        new AuswertungKachelDto { VergleichVorjahr = true }, null);
+
+    private static readonly KachelDto Skonto = new(
+        new Guid("d1000000-0000-4000-8000-000000000002"), "Skonto", KachelArt.Fertig, new(2, 0, 4, 5), null,
+        FertigKachel.Skonto);
+
+    [Fact]
+    public void Schreiben_und_Lesen_ergeben_dieselben_Kacheln()
+    {
+        var json = DashboardDefinition.Schreiben([Kosten, Skonto]);
+
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(json);
+
+        JsonNode.Parse(json)!["schema"]!.GetValue<int>().ShouldBe(1);
+        json.ShouldContain("\"art\":\"Fertig\"");
+        uebersprungen.ShouldBe(0);
+        kacheln.Select(k => k.Titel).ShouldBe(["Kosten", "Skonto"]);
+        // Records vergleichen Arrays (Filterlisten) per Referenz – deshalb über das JSON.
+        DashboardDefinition.Schreiben(kacheln).ShouldBe(json);
+    }
+
+    [Fact]
+    public void Kaputte_Kacheln_werden_uebersprungen_und_gezaehlt()
+    {
+        var objekt = JsonNode.Parse(DashboardDefinition.Schreiben([Kosten, Skonto]))!.AsObject();
+        var liste = objekt["kacheln"]!.AsArray();
+        liste.Add(JsonNode.Parse(
+            """{"id":"d1000000-0000-4000-8000-000000000003","titel":"Unbekannt","art":"Unbekannt","layout":{"x":0,"y":5,"b":2,"h":2}}"""));
+        liste.Add(JsonNode.Parse(
+            """{"id":"d1000000-0000-4000-8000-000000000004","titel":"Ohne Filter","art":"Auswertung","layout":{"x":0,"y":5,"b":2,"h":2},"auswertung":{"filter":null}}"""));
+        liste.Add(JsonNode.Parse(
+            """{"id":"d1000000-0000-4000-8000-000000000005","titel":"Ohne Layout","art":"Fertig","fertig":"Skonto"}"""));
+        liste.Add(JsonValue.Create(42));
+        liste.Add(null);
+        liste.Add(liste[0]!.DeepClone()); // doppelte ID: die erste gewinnt
+
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(objekt.ToJsonString());
+
+        uebersprungen.ShouldBe(6);
+        kacheln.Select(k => k.Titel).ShouldBe(["Kosten", "Skonto"]);
+    }
+
+    [Fact]
+    public void Unbekanntes_Schema_ueberspringt_alle_Kacheln()
+    {
+        var json = DashboardDefinition.Schreiben([Kosten, Skonto])
+            .Replace("\"schema\":1", "\"schema\":2", StringComparison.Ordinal);
+
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(json);
+
+        kacheln.ShouldBeEmpty();
+        uebersprungen.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("[]")]
+    [InlineData("""{"schema":1}""")]
+    [InlineData("""{"schema":1,"kacheln":{}}""")]
+    public void Unlesbare_Definition_zaehlt_als_eine_kaputte_Kachel(string json)
+    {
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(json);
+
+        kacheln.ShouldBeEmpty();
+        uebersprungen.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Ueberlappung_wird_beim_Lesen_nicht_geprueft()
+    {
+        var darueber = Kosten with { Id = Guid.NewGuid(), Titel = "Darüber" };
+
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(DashboardDefinition.Schreiben([Kosten, darueber]));
+
+        (kacheln.Length, uebersprungen).ShouldBe((2, 0));
+    }
+}
+```
+
+`backend/tests/Biber.Invoice.UnitTests/Auswertung/StandardDashboardsTests.cs`:
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+
+namespace Biber.Invoice.UnitTests.Auswertung;
+
+public sealed class StandardDashboardsTests
+{
+    private static readonly DateTimeOffset Jetzt = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Ueberblick_und_Mobil_sind_gueltig_und_genau_eines_ist_mobil()
+    {
+        var dashboards = StandardDashboards.Erzeugen(Jetzt);
+
+        dashboards.Select(d => (d.Name, d.Reihenfolge, d.IstMobil, d.Version)).ShouldBe(
+            [(StandardDashboards.Ueberblick, 0, false, 1), (StandardDashboards.Mobil, 1, true, 1)]);
+        foreach (var dashboard in dashboards)
+        {
+            var (kacheln, uebersprungen) = DashboardDefinition.Lesen(dashboard.Definition);
+            uebersprungen.ShouldBe(0, dashboard.Name);
+            KachelRegeln.PruefenDashboard(new DashboardSpeichernDto(dashboard.Name, dashboard.IstMobil, 1, kacheln))
+                .ShouldBeEmpty(dashboard.Name);
+            dashboard.GeaendertAm.ShouldBe(Jetzt);
+        }
+    }
+
+    [Fact]
+    public void Kachelzahlen_und_eindeutige_IDs()
+    {
+        var dashboards = StandardDashboards.Erzeugen(Jetzt);
+        var kacheln = dashboards.Select(d => DashboardDefinition.Lesen(d.Definition).Kacheln).ToArray();
+
+        kacheln[0].Count(k => k.Art == KachelArt.Auswertung).ShouldBe(8);
+        kacheln[0].Count(k => k.Art == KachelArt.Fertig).ShouldBe(6);
+        kacheln[1].Count(k => k.Art == KachelArt.Auswertung).ShouldBe(5);
+        kacheln[1].Count(k => k.Art == KachelArt.Fertig).ShouldBe(1);
+        kacheln.SelectMany(k => k).Select(k => k.Id).ShouldBeUnique();
+        StandardDashboards.Erzeugen(Jetzt)[0].Id.ShouldNotBe(dashboards[0].Id);
+    }
+}
+```
+
+- [ ] **Step 2: Unit-Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter "FullyQualifiedName~DashboardDefinitionTests|FullyQualifiedName~StandardDashboardsTests"`
+Expected: Build-Fehler CS0103 „‚DashboardDefinition' ist im aktuellen Kontext nicht vorhanden" (ebenso
+`StandardDashboards`).
+
+- [ ] **Step 3: `DashboardDefinition` und `StandardDashboards` umsetzen**
+
+`DashboardDefinition.cs`:
+
+```csharp
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+
+namespace Biber.Invoice.Infrastructure.Module.Auswertung;
+
+/// <summary>
+/// Gespeicherte Form eines Dashboards: <c>{ "schema": 1, "kacheln": [...] }</c>. Gelesen wird tolerant und je Kachel:
+/// was sich nicht lesen lässt, gegen <see cref="KachelRegeln.PruefenKachel"/> verstößt oder eine schon gelesene ID
+/// trägt, wird übersprungen und gezählt. Überlappung prüft erst das Speichern; beim Lesen geht so nichts verloren.
+/// </summary>
+public static class DashboardDefinition
+{
+    public const int Schema = 1;
+
+    private static readonly JsonSerializerOptions Optionen = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static string Schreiben(IEnumerable<KachelDto> kacheln) =>
+        JsonSerializer.Serialize(new { Schema, Kacheln = kacheln.ToArray() }, Optionen);
+
+    /// <summary>Unlesbares JSON oder fehlende Kachel-Liste zählt als eine kaputte Kachel; ein fremdes Schema überspringt alle.</summary>
+    public static (KachelDto[] Kacheln, int Uebersprungen) Lesen(string json)
+    {
+        JsonNode? wurzel;
+        try
+        {
+            wurzel = JsonNode.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return ([], 1);
+        }
+
+        if (wurzel is not JsonObject objekt || objekt["kacheln"] is not JsonArray liste)
+        {
+            return ([], 1);
+        }
+
+        if (objekt["schema"] is not JsonValue schema || !schema.TryGetValue<int>(out var version) || version != Schema)
+        {
+            return ([], liste.Count);
+        }
+
+        var kacheln = new List<KachelDto>();
+        var ids = new HashSet<Guid>();
+        var uebersprungen = 0;
+        foreach (var element in liste)
+        {
+            var kachel = Einzeln(element);
+            if (kachel is null || KachelRegeln.PruefenKachel(kachel).Count > 0 || !ids.Add(kachel.Id))
+            {
+                uebersprungen++;
+                continue;
+            }
+
+            kacheln.Add(kachel);
+        }
+
+        return ([.. kacheln], uebersprungen);
+    }
+
+    private static KachelDto? Einzeln(JsonNode? element)
+    {
+        try
+        {
+            return element?.Deserialize<KachelDto>(Optionen);
+        }
+        catch (JsonException)
+        {
+            // Unbekannter Enum-Name, falscher Typ, ungültige GUID …
+            return null;
+        }
+    }
+}
+```
+
+`StandardDashboards.cs` – die Auswertungs-Kacheln sind die Definitionen der Gleichwertigkeitstests aus Phase 1
+(`AuswertungTests.Abfrage.cs`):
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Contracts.Dto.Belege;
+using Biber.Invoice.Domain.Entitaeten;
+using Biber.Invoice.Domain.Enums;
+using A = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungAnzeige;
+using G = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungGruppierung;
+using K = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungKennzahl;
+using Z = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungZeitraum;
+
+namespace Biber.Invoice.Infrastructure.Module.Auswertung;
+
+/// <summary>„Überblick" und „Mobil" – entstehen beim ersten Lesen, solange es kein Dashboard gibt.</summary>
+public static class StandardDashboards
+{
+    public const string Ueberblick = "Überblick";
+    public const string Mobil = "Mobil";
+
+    private static readonly AuswertungFilterDto NurRechnungen = new() { Belegarten = [Belegart.Rechnung] };
+
+    private static readonly AuswertungKachelDto KostenProMonat =
+        new() { Gruppierung = G.Monat, Zeitraum = Z.Jahr, VergleichVorjahr = true, Anzeige = A.Balken };
+
+    public static Dashboard[] Erzeugen(DateTimeOffset jetzt) =>
+    [
+        Neu(Ueberblick, 0, istMobil: false, jetzt,
+        [
+            Kachel("Kosten", 0, 0, 2, 2, new() { VergleichVorjahr = true }),
+            Kachel("Kosten im Jahr", 2, 0, 2, 2, new() { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true }),
+            Kachel("Offen", 4, 0, 2, 2, Stand(BelegAnsicht.Offen)),
+            Kachel("Überfällig", 6, 0, 2, 2, Stand(BelegAnsicht.Ueberfaellig)),
+            Kachel("Inbox", 8, 0, 2, 2, Zaehler(BelegAnsicht.Inbox)),
+            Kachel("Zu prüfen", 10, 0, 2, 2, Zaehler(BelegAnsicht.ZuPruefen)),
+            Kachel("Gesamtkosten pro Monat", 0, 2, 8, 5, KostenProMonat with { Unterteilung = G.Kategorie }),
+            Kachel("Top-Korrespondenten", 8, 2, 4, 5, new()
+            {
+                Gruppierung = G.Korrespondent,
+                Zeitraum = Z.Jahr,
+                Limit = 5,
+                LeereGruppeAusblenden = true,
+                Anzeige = A.Rangliste,
+            }),
+            Kachel("Zu prüfen", 0, 7, 4, 5, FertigKachel.ZuPruefenListe),
+            Kachel("Offen und überfällig", 4, 7, 4, 5, FertigKachel.OffenUndUeberfaellig),
+            Kachel("Skonto", 8, 7, 4, 5, FertigKachel.Skonto),
+            Kachel("Ablage und Sicherung", 0, 12, 4, 5, FertigKachel.AblageUndSicherung),
+            Kachel("Preisänderungen", 4, 12, 4, 5, FertigKachel.Preisaenderungen),
+            Kachel("Vorsteuer", 8, 12, 4, 5, FertigKachel.Vorsteuer),
+        ]),
+        Neu(Mobil, 1, istMobil: true, jetzt,
+        [
+            Kachel("Inbox", 0, 0, 6, 2, Zaehler(BelegAnsicht.Inbox)),
+            Kachel("Zu prüfen", 6, 0, 6, 2, Zaehler(BelegAnsicht.ZuPruefen)),
+            Kachel("Offen", 0, 2, 6, 2, Stand(BelegAnsicht.Offen)),
+            Kachel("Überfällig", 6, 2, 6, 2, Stand(BelegAnsicht.Ueberfaellig)),
+            Kachel("Gesamtkosten pro Monat", 0, 4, 12, 5, KostenProMonat),
+            Kachel("Zu prüfen", 0, 9, 12, 5, FertigKachel.ZuPruefenListe),
+        ]),
+    ];
+
+    /// <summary>Offene bzw. überfällige Rechnungen: Brutto mit Anzahl als Nebenkennzahl, ohne Zeitgrenze.</summary>
+    private static AuswertungKachelDto Stand(BelegAnsicht ansicht) => new()
+    {
+        Kennzahl = K.Brutto,
+        Nebenkennzahl = K.Anzahl,
+        Zeitraum = Z.Gesamt,
+        Filter = NurRechnungen with { Ansicht = ansicht },
+    };
+
+    /// <summary>Zähler wie im festen Dashboard: beide Richtungen.</summary>
+    private static AuswertungKachelDto Zaehler(BelegAnsicht ansicht) => new()
+    {
+        Kennzahl = K.Anzahl,
+        Zeitraum = Z.Gesamt,
+        Filter = new() { Richtung = null, Ansicht = ansicht },
+    };
+
+    private static KachelDto Kachel(string titel, int x, int y, int b, int h, AuswertungKachelDto auswertung) =>
+        new(Guid.NewGuid(), titel, KachelArt.Auswertung, new(x, y, b, h), auswertung, null);
+
+    private static KachelDto Kachel(string titel, int x, int y, int b, int h, FertigKachel fertig) =>
+        new(Guid.NewGuid(), titel, KachelArt.Fertig, new(x, y, b, h), null, fertig);
+
+    private static Dashboard Neu(string name, int reihenfolge, bool istMobil, DateTimeOffset jetzt, KachelDto[] kacheln) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = name,
+        Reihenfolge = reihenfolge,
+        IstMobil = istMobil,
+        Version = 1,
+        Definition = DashboardDefinition.Schreiben(kacheln),
+        GeaendertAm = jetzt,
+    };
+}
+```
+
+Run: `dotnet test backend/tests/Biber.Invoice.UnitTests --filter "FullyQualifiedName~DashboardDefinitionTests|FullyQualifiedName~StandardDashboardsTests"`
+Expected: grün.
+
+- [ ] **Step 4: Fehlschlagende Integrationstests schreiben**
+
+`backend/tests/Biber.Invoice.IntegrationTests/Auswertung/DashboardsTests.cs` (Task 11 und 12 ergänzen die partielle
+Klasse um `DashboardsTests.Schreiben.cs` und `DashboardsTests.Http.cs`):
+
+```csharp
+using System.Text.Json.Nodes;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+using Biber.Invoice.Infrastructure.Persistenz;
+using Biber.Invoice.IntegrationTests.Infrastruktur;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Biber.Invoice.IntegrationTests.Auswertung;
+
+/// <summary>Dashboards ohne Belegbestand: Anlegen der Standards, tolerantes Lesen, Schreiben, Endpunkte.</summary>
+[Collection("Api")]
+public sealed partial class DashboardsTests(ApiFabrik fabrik) : IAsyncLifetime
+{
+    private static readonly DateTimeOffset Heute = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
+    public async Task InitializeAsync()
+    {
+        fabrik.Zeit.Setze(Heute);
+        await fabrik.ZuruecksetzenAsync();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Erstes_Lesen_legt_Ueberblick_und_Mobil_an()
+    {
+        var liste = await ListeAsync();
+
+        liste.Select(d => (d.Name, d.Reihenfolge, d.IstMobil, d.Version, d.UebersprungeneKacheln)).ShouldBe(
+            [(StandardDashboards.Ueberblick, 0, false, 1, 0), (StandardDashboards.Mobil, 1, true, 1, 0)]);
+        liste[0].Kacheln.Length.ShouldBe(14);
+        liste[1].Kacheln.Length.ShouldBe(6);
+
+        var nochmal = await ListeAsync();
+
+        nochmal.Select(d => d.Id).ShouldBe(liste.Select(d => d.Id));
+        (await ZaehlenAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Gleichzeitige_erste_Aufrufe_legen_nichts_doppelt_an()
+    {
+        var aufrufe = Enumerable.Range(0, 8).Select(_ => Task.Run(ListeAsync));
+
+        var ergebnisse = await Task.WhenAll(aufrufe);
+
+        (await ZaehlenAsync()).ShouldBe(2);
+        var ids = ergebnisse[0].Select(d => d.Id).ToArray();
+        ids.Length.ShouldBe(2);
+        foreach (var ergebnis in ergebnisse)
+        {
+            ergebnis.Select(d => d.Id).ShouldBe(ids);
+        }
+    }
+
+    [Fact]
+    public async Task Kaputte_Kacheln_werden_uebersprungen_und_gezaehlt()
+    {
+        var ueberblick = (await ListeAsync())[0];
+        await DefinitionSetzenAsync(ueberblick.Id, KaputteDefinition(ueberblick));
+
+        var gelesen = (await ListeAsync())[0];
+
+        gelesen.UebersprungeneKacheln.ShouldBe(2);
+        gelesen.Kacheln.Select(k => k.Id).ShouldBe(ueberblick.Kacheln.Select(k => k.Id));
+    }
+
+    [Fact]
+    public async Task Auswertung_einer_Kachel_finden()
+    {
+        var ueberblick = (await ListeAsync())[0];
+        var kosten = ueberblick.Kacheln.First(k => k.Titel == "Kosten");
+        var skonto = ueberblick.Kacheln.Single(k => k.Fertig == FertigKachel.Skonto);
+
+        var gefunden = await DienstAsync(d => d.AuswertungKachelAsync(ueberblick.Id, kosten.Id, CancellationToken.None));
+
+        gefunden.ShouldNotBeNull().VergleichVorjahr.ShouldBeTrue();
+        (await DienstAsync(d => d.AuswertungKachelAsync(ueberblick.Id, skonto.Id, CancellationToken.None))).ShouldBeNull();
+        (await DienstAsync(d => d.AuswertungKachelAsync(ueberblick.Id, Guid.NewGuid(), CancellationToken.None))).ShouldBeNull();
+        (await DienstAsync(d => d.AuswertungKachelAsync(Guid.NewGuid(), kosten.Id, CancellationToken.None))).ShouldBeNull();
+    }
+
+    private Task<DashboardDefinitionDto[]> ListeAsync() => DienstAsync(d => d.ListeAsync(CancellationToken.None));
+
+    private async Task<T> DienstAsync<T>(Func<DashboardsDienst, Task<T>> aufruf)
+    {
+        using var scope = fabrik.ErzeugeScope();
+        return await aufruf(scope.ServiceProvider.GetRequiredService<DashboardsDienst>());
+    }
+
+    private async Task<int> ZaehlenAsync()
+    {
+        using var scope = fabrik.ErzeugeScope();
+        return await scope.ServiceProvider.GetRequiredService<BiberDbContext>().Dashboards.CountAsync();
+    }
+
+    /// <summary>Die lesbaren Kacheln plus eine mit unbekannter Art und eine ohne Layout.</summary>
+    private static string KaputteDefinition(DashboardDefinitionDto dashboard)
+    {
+        var json = JsonNode.Parse(DashboardDefinition.Schreiben(dashboard.Kacheln))!;
+        var kacheln = json["kacheln"]!.AsArray();
+        kacheln.Add(JsonNode.Parse("""{"titel":"Kaputt","art":"Unbekannt"}"""));
+        kacheln.Add(JsonNode.Parse(
+            """{"id":"d1ffffff-0000-4000-8000-000000000001","titel":"Ohne Layout","art":"Fertig","fertig":"Skonto"}"""));
+        return json.ToJsonString();
+    }
+
+    private async Task DefinitionSetzenAsync(Guid id, string definition)
+    {
+        using var scope = fabrik.ErzeugeScope();
+        var db = scope.ServiceProvider.GetRequiredService<BiberDbContext>();
+        var dashboard = await db.Dashboards.SingleAsync(d => d.Id == id);
+        dashboard.Definition = definition;
+        await db.SaveChangesAsync();
+    }
+}
+```
+
+- [ ] **Step 5: Integrationstests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~DashboardsTests"`
+Expected: Build-Fehler CS0246 „‚DashboardsDienst' wurde nicht gefunden".
+
+- [ ] **Step 6: Lesender Teil von `DashboardsDienst` und Registrierung**
+
+`DashboardsDienst.cs` (der Konstruktor nimmt in dieser Task nur, was er benutzt – ein unbenutzter
+Primärkonstruktor-Parameter ist CS9113 und damit ein Build-Fehler):
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Domain.Entitaeten;
+using Biber.Invoice.Infrastructure.Persistenz;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Biber.Invoice.Infrastructure.Module.Auswertung;
+
+/// <summary>Dashboards lesen und (ab Task 11) schreiben. Die Standards entstehen beim ersten Zugriff.</summary>
+public sealed class DashboardsDienst(BiberDbContext db, TimeProvider zeit)
+{
+    /// <summary>Alle Dashboards nach Reihenfolge, dann Name; legt die Standards an, wenn es keines gibt.</summary>
+    public async Task<DashboardDefinitionDto[]> ListeAsync(CancellationToken ct)
+    {
+        await StandardsSicherstellenAsync(ct);
+        var dashboards = await db.Dashboards.AsNoTracking()
+            .OrderBy(d => d.Reihenfolge).ThenBy(d => d.Name)
+            .ToListAsync(ct);
+        return [.. dashboards.Select(Abbilden)];
+    }
+
+    /// <summary>
+    /// Die Auswertung einer gespeicherten Kachel; <c>null</c>, wenn Dashboard oder Kachel fehlen, die Kachel kaputt ist
+    /// oder eine Fertigkachel ist. Legt keine Standards an.
+    /// </summary>
+    public async Task<AuswertungKachelDto?> AuswertungKachelAsync(Guid dashboardId, Guid kachelId, CancellationToken ct)
+    {
+        var definition = await db.Dashboards.AsNoTracking()
+            .Where(d => d.Id == dashboardId)
+            .Select(d => d.Definition)
+            .SingleOrDefaultAsync(ct);
+        return definition is null
+            ? null
+            : DashboardDefinition.Lesen(definition).Kacheln
+                .FirstOrDefault(k => k.Id == kachelId && k.Art == KachelArt.Auswertung)?.Auswertung;
+    }
+
+    /// <summary>
+    /// Legt „Überblick" und „Mobil" an, wenn die Tabelle leer ist. Gleichzeitige erste Aufrufe sichert der eindeutige
+    /// Name (und der mobile Partial-Index): Wer verliert, wartet am Index auf das Commit des Gewinners, bekommt eine
+    /// Unique-Verletzung und liest danach dessen Dashboards. Kein Audit – das ist keine Änderung eines Benutzers.
+    /// </summary>
+    private async Task StandardsSicherstellenAsync(CancellationToken ct)
+    {
+        if (await db.Dashboards.AnyAsync(ct))
+        {
+            return;
+        }
+
+        db.Dashboards.AddRange(StandardDashboards.Erzeugen(zeit.GetUtcNow()));
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException fehler) when (fehler.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Ein gleichzeitiger erster Aufruf war schneller; seine Dashboards gelten.
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private static DashboardDefinitionDto Abbilden(Dashboard dashboard)
+    {
+        var (kacheln, uebersprungen) = DashboardDefinition.Lesen(dashboard.Definition);
+        return new DashboardDefinitionDto(
+            dashboard.Id, dashboard.Name, dashboard.Reihenfolge, dashboard.IstMobil, dashboard.Version, kacheln, uebersprungen);
+    }
+}
+```
+
+`AuswertungModul.cs` – nach `dienste.AddScoped<SystemStatusSammler>();`:
+
+```csharp
+dienste.AddScoped<DashboardsDienst>();
+```
+
+- [ ] **Step 7: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~DashboardsTests"`
+Expected: vier Tests grün, auch `Gleichzeitige_erste_Aufrufe_legen_nichts_doppelt_an` (mehrmals laufen lassen; ein
+gelegentliches Rot heißt, dass ein Verlierer etwas anderes als `UniqueViolation` bekommt – dann die Ausnahme im
+Testausgang ansehen, nicht den Test lockern).
+
+- [ ] **Step 8: Board**
+
+`nexus board step MCA-0113 3 --by claude`. Commit-Nachricht: „Dashboard-Baukasten: Standard-Dashboards beim ersten
+Lesen, tolerantes Lesen der Kacheln".
+
+### Task 11: Schreiben, Konflikte und Audit
+
+**Files:**
+
+- Create: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardAusgang.cs`
+- Modify: `backend/src/Biber.Invoice.Infrastructure/Module/Auswertung/DashboardsDienst.cs`
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/DashboardsTests.Schreiben.cs` (neu)
+
+**Interfaces:**
+
+- Consumes: `IAuditSchreiber.Notieren`, `AuditInterceptor.Angelegt`/`Geaendert`/`Geloescht`,
+  `KachelRegeln.PruefenDashboard`, `DashboardKonfiguration.NameIndex`.
+- Produces:
+  - `abstract record DashboardAusgang` mit `Erfolg(DashboardDefinitionDto? Dashboard)`,
+    `Ungueltig(Dictionary<string, string[]> Fehler)`, `Konflikt(string Meldung)`, `NichtGefunden`
+  - `DashboardsDienst(BiberDbContext db, IAuditSchreiber audit, TimeProvider zeit)`:
+    `AnlegenAsync(DashboardSpeichernDto?, CancellationToken)`,
+    `SpeichernAsync(Guid id, DashboardSpeichernDto?, CancellationToken)`,
+    `LoeschenAsync(Guid id, int version, CancellationToken)`,
+    `ReihenfolgeAsync(DashboardReihenfolgeDto?, CancellationToken)` – alle `Task<DashboardAusgang>`
+  - Konstanten `AuditEntitaet = "Dashboard"`, `Umsortiert = "Umsortiert"`, `ReihenfolgeId = "reihenfolge"` und die
+    Meldungen `NameVergeben`, `Veraltet`, `Letztes`, `Gleichzeitig`, `MobilPflicht`, `StammdatenFehlen`,
+    `ReihenfolgeUnvollstaendig`, `IdsFehlen`
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben**
+
+`DashboardsTests.Schreiben.cs`:
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Infrastructure.Module.Audit;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+using Biber.Invoice.Infrastructure.Persistenz;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Biber.Invoice.IntegrationTests.Auswertung;
+
+public sealed partial class DashboardsTests
+{
+    [Fact]
+    public async Task Anlegen_ohne_vorheriges_Lesen_haengt_hinter_die_Standards()
+    {
+        var ausgang = await DienstAsync(d => d.AnlegenAsync(Eingabe(" Kosten "), CancellationToken.None));
+
+        var neu = ausgang.ShouldBeOfType<DashboardAusgang.Erfolg>().Dashboard.ShouldNotBeNull();
+        (neu.Name, neu.Reihenfolge, neu.IstMobil, neu.Version, neu.Kacheln.Length).ShouldBe(("Kosten", 2, false, 1, 1));
+        (await ListeAsync()).Select(d => d.Name)
+            .ShouldBe([StandardDashboards.Ueberblick, StandardDashboards.Mobil, "Kosten"]);
+    }
+
+    [Fact]
+    public async Task Anlegen_prueft_Regeln_Namen_und_Stammdaten()
+    {
+        await ListeAsync();
+        var regeln = await DienstAsync(d => d.AnlegenAsync(
+            Eingabe("Regeln", kacheln: [ZahlKachel() with { Layout = new(11, 0, 2, 2) }]), CancellationToken.None));
+        var name = await DienstAsync(d => d.AnlegenAsync(Eingabe(StandardDashboards.Mobil), CancellationToken.None));
+        var stammdaten = await DienstAsync(d => d.AnlegenAsync(
+            Eingabe("Stammdaten", kacheln: [ZahlKachel(new() { KategorieIds = [Guid.NewGuid()] })]), CancellationToken.None));
+        var ohne = await DienstAsync(d => d.AnlegenAsync(null, CancellationToken.None));
+
+        regeln.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler.Keys.ShouldBe(["kacheln[0].layout"]);
+        name.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler["name"].ShouldBe([DashboardsDienst.NameVergeben]);
+        stammdaten.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler.Keys.ShouldBe(["kacheln[0].auswertung.filter"]);
+        ohne.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler.Keys.ShouldBe([""]);
+        (await ZaehlenAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Speichern_erhoeht_die_Version_und_lehnt_alte_Versionen_ab()
+    {
+        var (ueberblick, _) = await StandardsAsync();
+        var eingabe = new DashboardSpeichernDto("Neu benannt", false, ueberblick.Version, ueberblick.Kacheln);
+
+        var erstes = await DienstAsync(d => d.SpeichernAsync(ueberblick.Id, eingabe, CancellationToken.None));
+        var zweites = await DienstAsync(d => d.SpeichernAsync(ueberblick.Id, eingabe, CancellationToken.None));
+        var fehlt = await DienstAsync(d => d.SpeichernAsync(Guid.NewGuid(), eingabe, CancellationToken.None));
+
+        var gespeichert = erstes.ShouldBeOfType<DashboardAusgang.Erfolg>().Dashboard.ShouldNotBeNull();
+        (gespeichert.Name, gespeichert.Version).ShouldBe(("Neu benannt", 2));
+        zweites.ShouldBe(new DashboardAusgang.Konflikt(DashboardsDienst.Veraltet));
+        fehlt.ShouldBeOfType<DashboardAusgang.NichtGefunden>();
+    }
+
+    [Fact]
+    public async Task Mobil_wandert_und_laesst_sich_nicht_einfach_abwaehlen()
+    {
+        var (ueberblick, mobil) = await StandardsAsync();
+
+        var setzen = await DienstAsync(d => d.SpeichernAsync(ueberblick.Id,
+            new DashboardSpeichernDto(ueberblick.Name, true, ueberblick.Version, ueberblick.Kacheln), CancellationToken.None));
+
+        setzen.ShouldBeOfType<DashboardAusgang.Erfolg>();
+        // Der bisherige Halter bekommt eine neue Version: ein offener Editor darauf ist veraltet.
+        (await ListeAsync()).Select(d => (d.Name, d.IstMobil, d.Version))
+            .ShouldBe([(ueberblick.Name, true, 2), (mobil.Name, false, 2)]);
+
+        var abwaehlen = await DienstAsync(d => d.SpeichernAsync(ueberblick.Id,
+            new DashboardSpeichernDto(ueberblick.Name, false, 2, ueberblick.Kacheln), CancellationToken.None));
+        var anlegen = await DienstAsync(d => d.AnlegenAsync(Eingabe("Unterwegs", istMobil: true), CancellationToken.None));
+
+        abwaehlen.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler.Keys.ShouldBe(["istMobil"]);
+        anlegen.ShouldBeOfType<DashboardAusgang.Erfolg>();
+        (await ListeAsync()).Where(d => d.IstMobil).Select(d => d.Name).ShouldBe(["Unterwegs"]);
+    }
+
+    [Fact]
+    public async Task Loeschen_prueft_Version_und_letztes_Dashboard_und_gibt_Mobil_weiter()
+    {
+        var (ueberblick, mobil) = await StandardsAsync();
+
+        var veraltet = await DienstAsync(d => d.LoeschenAsync(mobil.Id, mobil.Version + 1, CancellationToken.None));
+        var geloescht = await DienstAsync(d => d.LoeschenAsync(mobil.Id, mobil.Version, CancellationToken.None));
+        var rest = (await ListeAsync()).Single();
+        var letztes = await DienstAsync(d => d.LoeschenAsync(rest.Id, rest.Version, CancellationToken.None));
+        var fehlt = await DienstAsync(d => d.LoeschenAsync(Guid.NewGuid(), 1, CancellationToken.None));
+
+        veraltet.ShouldBe(new DashboardAusgang.Konflikt(DashboardsDienst.Veraltet));
+        geloescht.ShouldBe(new DashboardAusgang.Erfolg(null));
+        (rest.Id, rest.IstMobil, rest.Version).ShouldBe((ueberblick.Id, true, 2));
+        letztes.ShouldBe(new DashboardAusgang.Konflikt(DashboardsDienst.Letztes));
+        fehlt.ShouldBeOfType<DashboardAusgang.NichtGefunden>();
+    }
+
+    [Fact]
+    public async Task Mobil_geht_an_das_erste_verbleibende_Dashboard()
+    {
+        var (ueberblick, mobil) = await StandardsAsync();
+        var aaa = (await DienstAsync(d => d.AnlegenAsync(Eingabe("Aaa"), CancellationToken.None)))
+            .ShouldBeOfType<DashboardAusgang.Erfolg>().Dashboard.ShouldNotBeNull();
+        await DienstAsync(d => d.ReihenfolgeAsync(new([aaa.Id, mobil.Id, ueberblick.Id]), CancellationToken.None));
+
+        await DienstAsync(d => d.LoeschenAsync(mobil.Id, mobil.Version, CancellationToken.None));
+
+        (await ListeAsync()).Select(d => (d.Name, d.IstMobil)).ShouldBe([("Aaa", true), (ueberblick.Name, false)]);
+    }
+
+    [Fact]
+    public async Task Reihenfolge_setzen_und_unvollstaendige_Listen_ablehnen()
+    {
+        var (ueberblick, mobil) = await StandardsAsync();
+
+        var umgedreht = await DienstAsync(d => d.ReihenfolgeAsync(new([mobil.Id, ueberblick.Id]), CancellationToken.None));
+        var unvollstaendig = await DienstAsync(d => d.ReihenfolgeAsync(new([mobil.Id]), CancellationToken.None));
+        var doppelt = await DienstAsync(d => d.ReihenfolgeAsync(new([mobil.Id, mobil.Id]), CancellationToken.None));
+        var fremd = await DienstAsync(d => d.ReihenfolgeAsync(new([mobil.Id, Guid.NewGuid()]), CancellationToken.None));
+        var ohne = await DienstAsync(d => d.ReihenfolgeAsync(null, CancellationToken.None));
+        var ohneIds = await DienstAsync(d => d.ReihenfolgeAsync(new(null!), CancellationToken.None));
+
+        umgedreht.ShouldBe(new DashboardAusgang.Erfolg(null));
+        (await ListeAsync()).Select(d => (d.Name, d.Reihenfolge, d.Version))
+            .ShouldBe([(mobil.Name, 0, 1), (ueberblick.Name, 1, 1)]);
+        foreach (var ausgang in new[] { unvollstaendig, doppelt, fremd, ohne, ohneIds })
+        {
+            ausgang.ShouldBeOfType<DashboardAusgang.Ungueltig>().Fehler.Keys.ShouldBe(["ids"]);
+        }
+    }
+
+    [Fact]
+    public async Task Jede_Aenderung_schreibt_genau_einen_Audit_Eintrag()
+    {
+        var (ueberblick, mobil) = await StandardsAsync();
+        var neu = (await DienstAsync(d => d.AnlegenAsync(Eingabe("Kosten"), CancellationToken.None)))
+            .ShouldBeOfType<DashboardAusgang.Erfolg>().Dashboard.ShouldNotBeNull();
+        await DienstAsync(d => d.SpeichernAsync(neu.Id, Eingabe("Kosten 2", version: neu.Version), CancellationToken.None));
+        await DienstAsync(d => d.ReihenfolgeAsync(new([neu.Id, ueberblick.Id, mobil.Id]), CancellationToken.None));
+        await DienstAsync(d => d.LoeschenAsync(neu.Id, neu.Version + 1, CancellationToken.None));
+
+        // Das Anlegen der Standards ist keine Benutzeränderung und steht nicht im Protokoll.
+        (await AuditAsync()).ShouldBe(
+        [
+            (AuditInterceptor.Angelegt, neu.Id.ToString(), "Kosten"),
+            (AuditInterceptor.Geaendert, neu.Id.ToString(), "Kosten 2"),
+            (DashboardsDienst.Umsortiert, DashboardsDienst.ReihenfolgeId, "Kosten 2, Überblick, Mobil"),
+            (AuditInterceptor.Geloescht, neu.Id.ToString(), "Kosten 2"),
+        ], ignoreOrder: true);
+    }
+
+    private static KachelDto ZahlKachel(AuswertungFilterDto? filter = null) =>
+        new(Guid.NewGuid(), "Kosten", KachelArt.Auswertung, new(0, 0, 2, 2), new AuswertungKachelDto { Filter = filter ?? new() }, null);
+
+    private static DashboardSpeichernDto Eingabe(string name, bool istMobil = false, int version = 1, KachelDto[]? kacheln = null) =>
+        new(name, istMobil, version, kacheln ?? [ZahlKachel()]);
+
+    private async Task<(DashboardDefinitionDto Ueberblick, DashboardDefinitionDto Mobil)> StandardsAsync()
+    {
+        var liste = await ListeAsync();
+        return (liste[0], liste[1]);
+    }
+
+    private async Task<(string Aktion, string EntitaetId, string? NeuerWert)[]> AuditAsync()
+    {
+        using var scope = fabrik.ErzeugeScope();
+        var eintraege = await scope.ServiceProvider.GetRequiredService<BiberDbContext>().AuditEintraege.AsNoTracking()
+            .Where(a => a.Entitaet == DashboardsDienst.AuditEntitaet)
+            .ToListAsync();
+        return [.. eintraege.Select(a => (a.Aktion, a.EntitaetId, a.NeuerWert))];
+    }
+}
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~DashboardsTests"`
+Expected: Build-Fehler CS1061 „‚DashboardsDienst' enthält keine Definition für ‚AnlegenAsync'" und CS0246
+„‚DashboardAusgang' wurde nicht gefunden".
+
+- [ ] **Step 3: `DashboardAusgang` anlegen**
+
+`DashboardAusgang.cs`:
+
+```csharp
+using Biber.Invoice.Contracts.Dto.Auswertung;
+
+namespace Biber.Invoice.Infrastructure.Module.Auswertung;
+
+/// <summary>Ergebnis eines schreibenden Aufrufs von <see cref="DashboardsDienst"/>; der Endpunkt bildet es auf HTTP ab.</summary>
+public abstract record DashboardAusgang
+{
+    private DashboardAusgang()
+    {
+    }
+
+    /// <summary>200/201 mit dem Dashboard; <c>null</c> bei Löschen und Reihenfolge (204).</summary>
+    public sealed record Erfolg(DashboardDefinitionDto? Dashboard) : DashboardAusgang;
+
+    /// <summary>400 mit Feldfehlern.</summary>
+    public sealed record Ungueltig(Dictionary<string, string[]> Fehler) : DashboardAusgang;
+
+    /// <summary>409: veraltete Version, letztes Dashboard oder gleichzeitige Änderung.</summary>
+    public sealed record Konflikt(string Meldung) : DashboardAusgang;
+
+    /// <summary>404.</summary>
+    public sealed record NichtGefunden : DashboardAusgang;
+}
+```
+
+- [ ] **Step 4: Schreibende Methoden umsetzen**
+
+`DashboardsDienst.cs` – Usings `System.Data`, `Biber.Invoice.Domain.Module`, `Biber.Invoice.Infrastructure.Module.Audit`
+und `Biber.Invoice.Infrastructure.Persistenz.Konfiguration` ergänzen; Konstruktor und Klassenkopf:
+
+```csharp
+/// <summary>
+/// Dashboards lesen und schreiben. Jede Änderung läuft in einer Serializable-Transaktion; Reihenfolge der Prüfungen:
+/// Regeln (400) → vorhanden (404) → Version (409) → Mobil-Pflicht (400) → Name und Stammdaten in der DB (400).
+/// </summary>
+public sealed class DashboardsDienst(BiberDbContext db, IAuditSchreiber audit, TimeProvider zeit)
+{
+    public const string AuditEntitaet = "Dashboard";
+    public const string Umsortiert = "Umsortiert";
+    public const string ReihenfolgeId = "reihenfolge";
+
+    public const string NameVergeben = "Ein Dashboard mit diesem Namen gibt es schon.";
+    public const string Veraltet = "Das Dashboard wurde inzwischen geändert. Bitte neu laden.";
+    public const string Letztes = "Das letzte Dashboard kann nicht gelöscht werden.";
+    public const string Gleichzeitig = "Eine gleichzeitige Änderung kam dazwischen. Bitte neu laden.";
+    public const string MobilPflicht = "Ein Dashboard muss mobil sein; markiere stattdessen ein anderes.";
+    public const string StammdatenFehlen = "Der Filter nennt Kategorien, Korrespondenten oder Tags, die es nicht gibt.";
+    public const string ReihenfolgeUnvollstaendig = "Die Liste muss jedes Dashboard genau einmal enthalten.";
+    public const string IdsFehlen = "Die Liste der IDs fehlt.";
+```
+
+`ListeAsync`, `AuswertungKachelAsync`, `StandardsSicherstellenAsync` und `Abbilden` bleiben wie in Task 10. Neu:
+
+```csharp
+public async Task<DashboardAusgang> AnlegenAsync(DashboardSpeichernDto? eingabe, CancellationToken ct)
+{
+    var fehler = KachelRegeln.PruefenDashboard(eingabe);
+    if (eingabe is null || fehler.Count > 0)
+    {
+        return new DashboardAusgang.Ungueltig(fehler);
+    }
+
+    await StandardsSicherstellenAsync(ct);
+    return await SchreibenAsync(async () =>
+    {
+        if (await DatenbankPruefenAsync(Guid.Empty, eingabe, ct) is { } ungueltig)
+        {
+            return ungueltig;
+        }
+
+        if (eingabe.IstMobil)
+        {
+            await MobilAbgebenAsync(Guid.Empty, ct);
+        }
+
+        var dashboard = new Dashboard
+        {
+            Id = Guid.NewGuid(),
+            Name = eingabe.Name.Trim(),
+            Reihenfolge = (await db.Dashboards.MaxAsync(d => (int?)d.Reihenfolge, ct) ?? -1) + 1,
+            IstMobil = eingabe.IstMobil,
+            Version = 1,
+            Definition = DashboardDefinition.Schreiben(eingabe.Kacheln),
+            GeaendertAm = zeit.GetUtcNow(),
+        };
+        db.Dashboards.Add(dashboard);
+        // Notizen nimmt das nächste SaveChanges mit – deshalb erst nach MobilAbgebenAsync notieren.
+        audit.Notieren(AuditEntitaet, dashboard.Id.ToString(), null, AuditInterceptor.Angelegt, dashboard.Name);
+        await db.SaveChangesAsync(ct);
+        return new DashboardAusgang.Erfolg(Abbilden(dashboard));
+    }, ct);
+}
+
+public async Task<DashboardAusgang> SpeichernAsync(Guid id, DashboardSpeichernDto? eingabe, CancellationToken ct)
+{
+    var fehler = KachelRegeln.PruefenDashboard(eingabe);
+    if (eingabe is null || fehler.Count > 0)
+    {
+        return new DashboardAusgang.Ungueltig(fehler);
+    }
+
+    return await SchreibenAsync(async () =>
+    {
+        var dashboard = await db.Dashboards.SingleOrDefaultAsync(d => d.Id == id, ct);
+        if (dashboard is null)
+        {
+            return new DashboardAusgang.NichtGefunden();
+        }
+
+        if (dashboard.Version != eingabe.Version)
+        {
+            return new DashboardAusgang.Konflikt(Veraltet);
+        }
+
+        if (dashboard.IstMobil && !eingabe.IstMobil)
+        {
+            return Feld("istMobil", MobilPflicht);
+        }
+
+        if (await DatenbankPruefenAsync(id, eingabe, ct) is { } ungueltig)
+        {
+            return ungueltig;
+        }
+
+        // Vor jeder Änderung am Ziel: MobilAbgebenAsync speichert sofort.
+        if (eingabe.IstMobil && !dashboard.IstMobil)
+        {
+            await MobilAbgebenAsync(id, ct);
+        }
+
+        dashboard.Name = eingabe.Name.Trim();
+        dashboard.IstMobil = eingabe.IstMobil;
+        dashboard.Definition = DashboardDefinition.Schreiben(eingabe.Kacheln);
+        dashboard.Version++;
+        dashboard.GeaendertAm = zeit.GetUtcNow();
+        audit.Notieren(AuditEntitaet, id.ToString(), null, AuditInterceptor.Geaendert, dashboard.Name);
+        await db.SaveChangesAsync(ct);
+        return new DashboardAusgang.Erfolg(Abbilden(dashboard));
+    }, ct);
+}
+
+public Task<DashboardAusgang> LoeschenAsync(Guid id, int version, CancellationToken ct) =>
+    SchreibenAsync(async () =>
+    {
+        var dashboard = await db.Dashboards.SingleOrDefaultAsync(d => d.Id == id, ct);
+        if (dashboard is null)
+        {
+            return new DashboardAusgang.NichtGefunden();
+        }
+
+        if (dashboard.Version != version)
+        {
+            return new DashboardAusgang.Konflikt(Veraltet);
+        }
+
+        if (!await db.Dashboards.AnyAsync(d => d.Id != id, ct))
+        {
+            return new DashboardAusgang.Konflikt(Letztes);
+        }
+
+        // Remove statt ExecuteDelete: nur SaveChanges läuft durch den AuditInterceptor.
+        db.Dashboards.Remove(dashboard);
+        audit.Notieren(AuditEntitaet, id.ToString(), null, AuditInterceptor.Geloescht, dashboard.Name);
+        await db.SaveChangesAsync(ct);
+
+        if (dashboard.IstMobil)
+        {
+            var nachfolger = await db.Dashboards.OrderBy(d => d.Reihenfolge).ThenBy(d => d.Name).FirstAsync(ct);
+            nachfolger.IstMobil = true;
+            nachfolger.Version++;
+            nachfolger.GeaendertAm = zeit.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new DashboardAusgang.Erfolg(null);
+    }, ct);
+
+/// <summary>Setzt die Reihenfolge; <see cref="Dashboard.Version"/> bleibt (die Reihenfolge gehört nicht zum Entwurf).</summary>
+public async Task<DashboardAusgang> ReihenfolgeAsync(DashboardReihenfolgeDto? eingabe, CancellationToken ct)
+{
+    if (eingabe?.Ids is not { } ids)
+    {
+        return Feld("ids", IdsFehlen);
+    }
+
+    await StandardsSicherstellenAsync(ct);
+    return await SchreibenAsync(async () =>
+    {
+        var dashboards = await db.Dashboards.ToListAsync(ct);
+        if (ids.Length != dashboards.Count
+            || ids.Distinct().Count() != ids.Length
+            || dashboards.Any(d => !ids.Contains(d.Id)))
+        {
+            return Feld("ids", ReihenfolgeUnvollstaendig);
+        }
+
+        var nachId = dashboards.ToDictionary(d => d.Id);
+        for (var i = 0; i < ids.Length; i++)
+        {
+            nachId[ids[i]].Reihenfolge = i;
+        }
+
+        audit.Notieren(AuditEntitaet, ReihenfolgeId, null, Umsortiert, string.Join(", ", ids.Select(id => nachId[id].Name)));
+        await db.SaveChangesAsync(ct);
+        return new DashboardAusgang.Erfolg(null);
+    }, ct);
+}
+
+/// <summary>
+/// Führt <paramref name="schreiben"/> in einer Serializable-Transaktion aus und bestätigt sie nur bei Erfolg.
+/// Konflikte aus der Datenbank werden zu einem <see cref="DashboardAusgang"/>.
+/// </summary>
+private async Task<DashboardAusgang> SchreibenAsync(Func<Task<DashboardAusgang>> schreiben, CancellationToken ct)
+{
+    try
+    {
+        await using var transaktion = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var ausgang = await schreiben();
+        if (ausgang is DashboardAusgang.Erfolg)
+        {
+            await transaktion.CommitAsync(ct);
+        }
+
+        return ausgang;
+    }
+    catch (Exception fehler) when (Uebersetzen(fehler) is { } ausgang)
+    {
+        db.ChangeTracker.Clear();
+        return ausgang;
+    }
+}
+
+private static DashboardAusgang? Uebersetzen(Exception fehler) => fehler switch
+{
+    DbUpdateConcurrencyException => new DashboardAusgang.Konflikt(Veraltet),
+    DbUpdateException { InnerException: PostgresException innen } => Uebersetzen(innen),
+
+    // Ohne Retry-Strategie verpackt Npgsql transiente Fehler (40001) in eine InvalidOperationException.
+    InvalidOperationException { InnerException: { } innen } => Uebersetzen(innen),
+    PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: DashboardKonfiguration.NameIndex }
+        => Feld("name", NameVergeben),
+    PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure }
+        => new DashboardAusgang.Konflikt(Gleichzeitig),
+    _ => null,
+};
+
+/// <summary>
+/// Nimmt dem bisherigen mobilen Dashboard die Markierung, erhöht seine Version und speichert sofort: Das UPDATE muss
+/// vor dem INSERT/UPDATE des neuen Halters laufen, sonst verletzt es den Partial-Unique-Index.
+/// </summary>
+private async Task MobilAbgebenAsync(Guid ausser, CancellationToken ct)
+{
+    var bisher = await db.Dashboards.SingleOrDefaultAsync(d => d.IstMobil && d.Id != ausser, ct);
+    if (bisher is null)
+    {
+        return;
+    }
+
+    bisher.IstMobil = false;
+    bisher.Version++;
+    bisher.GeaendertAm = zeit.GetUtcNow();
+    await db.SaveChangesAsync(ct);
+}
+
+/// <summary>Name eindeutig (ohne das Dashboard selbst), Stammdaten der Filter vorhanden.</summary>
+private async Task<DashboardAusgang.Ungueltig?> DatenbankPruefenAsync(Guid id, DashboardSpeichernDto eingabe, CancellationToken ct)
+{
+    var name = eingabe.Name.Trim();
+    if (await db.Dashboards.AnyAsync(d => d.Name == name && d.Id != id, ct))
+    {
+        return Feld("name", NameVergeben);
+    }
+
+    var fehler = await StammdatenPruefenAsync(eingabe.Kacheln, ct);
+    return fehler.Count > 0 ? new DashboardAusgang.Ungueltig(fehler) : null;
+}
+
+private async Task<Dictionary<string, string[]>> StammdatenPruefenAsync(KachelDto[] kacheln, CancellationToken ct)
+{
+    var filter = kacheln
+        .Select((kachel, index) => (Index: index, Filter: kachel.Auswertung?.Filter))
+        .Where(f => f.Filter is not null)
+        .Select(f => (f.Index, Filter: f.Filter!))
+        .ToList();
+    var kategorien = await VorhandeneAsync(db.Kategorien.Select(k => k.Id), filter.SelectMany(f => f.Filter.KategorieIds), ct);
+    var korrespondenten = await VorhandeneAsync(db.Korrespondenten.Select(k => k.Id), filter.SelectMany(f => f.Filter.KorrespondentIds), ct);
+    var tags = await VorhandeneAsync(db.Tags.Select(t => t.Id), filter.SelectMany(f => f.Filter.TagIds), ct);
+
+    var fehler = new Dictionary<string, string[]>();
+    foreach (var (index, f) in filter)
+    {
+        if (f.KategorieIds.Any(i => !kategorien.Contains(i))
+            || f.KorrespondentIds.Any(i => !korrespondenten.Contains(i))
+            || f.TagIds.Any(i => !tags.Contains(i)))
+        {
+            fehler[$"kacheln[{index}].auswertung.filter"] = [StammdatenFehlen];
+        }
+    }
+
+    return fehler;
+}
+
+private static async Task<HashSet<Guid>> VorhandeneAsync(IQueryable<Guid> alle, IEnumerable<Guid> gesucht, CancellationToken ct)
+{
+    var liste = gesucht.Distinct().ToList();
+    return liste.Count == 0 ? [] : [.. await alle.Where(id => liste.Contains(id)).ToListAsync(ct)];
+}
+
+private static DashboardAusgang.Ungueltig Feld(string feld, string meldung) =>
+    new(new Dictionary<string, string[]> { [feld] = [meldung] });
+```
+
+- [ ] **Step 5: Tests laufen lassen – grün**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~DashboardsTests"`
+Expected: alle Tests der Klasse grün (Task 10 und 11).
+
+- [ ] **Step 6: Board**
+
+`nexus board step MCA-0113 4 --by claude`. Commit-Nachricht: „Dashboard-Baukasten: Anlegen, Speichern, Löschen und
+Reihenfolge mit Versionsprüfung und Audit".
+
+### Task 12: Endpunkte und Vertrag
+
+**Files:**
+
+- Modify: `backend/src/Biber.Invoice.Contracts/ApiRouten.cs` (neue Klasse nach `Auswertung`, Z. 151-156)
+- Create: `backend/src/Biber.Invoice.Api/Module/Auswertung/DashboardEndpunkte.cs`
+- Modify: `backend/tests/Biber.Invoice.UnitTests/Vertrag/ApiEndpunkte.cs` (Fehler-Arrays nach Z. 73, Einträge nach
+  dem Abfrage-Eintrag Z. 191-195)
+- Modify: `docs/api/openapi.json` (erzeugt)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/DashboardsTests.Http.cs` (neu)
+- Test: `backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.Dashboards.cs` (neu)
+
+**Interfaces:**
+
+- Consumes: `DashboardsDienst`, `DashboardAusgang`, `IAuswertungsAbfrage.AbfragenAsync`.
+- Produces:
+  - `ApiRouten.Dashboards.Liste = "/api/dashboards"`, `.Einzeln = "/api/dashboards/{id}"`,
+    `.Reihenfolge = "/api/dashboards/reihenfolge"`, `.KachelDaten = "/api/dashboards/{id}/kacheln/{kachelId}/daten"`
+  - `GET Liste` (Lesen) → `DashboardDefinitionDto[]`, operationId `getDashboardsListe`
+  - `POST Liste` (Admin), Body `DashboardSpeichernDto` → 201 + `Location` + `DashboardDefinitionDto`, 400, 409;
+    `postDashboardsListe`
+  - `PUT Reihenfolge` (Admin), Body `DashboardReihenfolgeDto` → 204, 400 (`ids`), 409; `putDashboardsReihenfolge`
+  - `PUT Einzeln` (Admin), Body `DashboardSpeichernDto` → 200 + `DashboardDefinitionDto`, 400, 404, 409;
+    `putDashboardsEinzeln`
+  - `DELETE Einzeln?version=` (Admin) → 204, 400 (`version`), 404, 409; `deleteDashboardsEinzeln`
+  - `GET KachelDaten?zeitraum&jahr` (Lesen) → `AuswertungErgebnisDto`, 400 (`zeitraum`, `jahr`), 404;
+    `getDashboardsKachelDaten`
+
+- [ ] **Step 1: Fehlschlagende Tests schreiben**
+
+`DashboardsTests.Http.cs`:
+
+```csharp
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Biber.Invoice.Contracts;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+using Biber.Invoice.IntegrationTests.Infrastruktur;
+
+namespace Biber.Invoice.IntegrationTests.Auswertung;
+
+public sealed partial class DashboardsTests
+{
+    [Theory]
+    [InlineData(Rolle.Benutzer)]
+    [InlineData(Rolle.NurLesen)]
+    public async Task Ohne_Admin_nur_lesen(Rolle rolle)
+    {
+        var client = fabrik.ErzeugeClient(rolle);
+        var liste = (await client.GetJsonAsync<DashboardDefinitionDto[]>(ApiRouten.Dashboards.Liste))!;
+        var ueberblick = liste[0];
+        var eingabe = new DashboardSpeichernDto("Anders", false, ueberblick.Version, ueberblick.Kacheln);
+        var kachel = ueberblick.Kacheln.First(k => k.Art == KachelArt.Auswertung);
+
+        HttpResponseMessage[] schreibend =
+        [
+            await client.PostJsonAsync(ApiRouten.Dashboards.Liste, eingabe),
+            await client.PutJsonAsync(Pfad(ueberblick.Id), eingabe),
+            await client.DeleteAsync($"{Pfad(ueberblick.Id)}?version={ueberblick.Version}"),
+            await client.PutJsonAsync(ApiRouten.Dashboards.Reihenfolge, new DashboardReihenfolgeDto([.. liste.Select(d => d.Id)])),
+        ];
+
+        schreibend.Select(a => a.StatusCode).ShouldAllBe(s => s == HttpStatusCode.Forbidden);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, kachel.Id))).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Admin_legt_an_speichert_und_loescht()
+    {
+        var client = fabrik.ErzeugeClient();
+        var kachel = new KachelDto(Guid.NewGuid(), "Kosten", KachelArt.Auswertung, new(0, 0, 2, 2), new AuswertungKachelDto(), null);
+
+        var angelegt = await client.PostJsonAsync(ApiRouten.Dashboards.Liste, new DashboardSpeichernDto("Kosten", false, 0, [kachel]));
+        angelegt.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var neu = (await angelegt.Content.LesenAsync<DashboardDefinitionDto>())!;
+        angelegt.Headers.Location!.OriginalString.ShouldBe(Pfad(neu.Id));
+
+        var gespeichert = await client.PutJsonAsync(Pfad(neu.Id), new DashboardSpeichernDto("Kosten neu", false, neu.Version, [kachel]));
+        var veraltet = await client.PutJsonAsync(Pfad(neu.Id), new DashboardSpeichernDto("Kosten alt", false, neu.Version, [kachel]));
+        var fehlt = await client.PutJsonAsync(Pfad(Guid.NewGuid()), new DashboardSpeichernDto("Weg", false, 1, [kachel]));
+
+        gespeichert.StatusCode.ShouldBe(HttpStatusCode.OK);
+        veraltet.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await DetailAsync(veraltet)).ShouldBe(DashboardsDienst.Veraltet);
+        fehlt.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        (await client.DeleteAsync($"{Pfad(neu.Id)}?version={neu.Version}")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await client.DeleteAsync(Pfad(neu.Id))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.DeleteAsync($"{Pfad(neu.Id)}?version={neu.Version + 1}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Letztes_Dashboard_loeschen_ergibt_409()
+    {
+        var client = fabrik.ErzeugeClient();
+        var (ueberblick, mobil) = await StandardsAsync();
+        (await client.DeleteAsync($"{Pfad(mobil.Id)}?version={mobil.Version}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var antwort = await client.DeleteAsync($"{Pfad(ueberblick.Id)}?version=2");
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await DetailAsync(antwort)).ShouldBe(DashboardsDienst.Letztes);
+    }
+
+    [Theory]
+    [InlineData("null", "")]
+    [InlineData("""{"name":"X","istMobil":false,"version":1,"kacheln":null}""", "kacheln")]
+    [InlineData("""{"name":null,"istMobil":false,"version":1,"kacheln":[]}""", "name")]
+    [InlineData("""{"name":"X","istMobil":false,"version":1,"kacheln":[{"id":"d1000000-0000-4000-8000-000000000001","titel":"K","art":"Auswertung","layout":null,"auswertung":{}}]}""", "kacheln[0].layout")]
+    [InlineData("""{"name":"X","istMobil":false,"version":1,"kacheln":[{"id":"d1000000-0000-4000-8000-000000000001","titel":"K","art":"Auswertung","layout":{"x":0,"y":0,"b":2,"h":2},"auswertung":{"filter":null}}]}""", "kacheln[0].auswertung.filter")]
+    public async Task Ausdrueckliches_null_ergibt_400(string json, string feld)
+    {
+        var antwort = await fabrik.ErzeugeClient().PostAsync(
+            ApiRouten.Dashboards.Liste, new StringContent(json, Encoding.UTF8, "application/json"));
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FehlerSchluesselAsync(antwort)).ShouldBe([feld]);
+    }
+
+    [Fact]
+    public async Task Reihenfolge_ohne_ids_ergibt_400()
+    {
+        var antwort = await fabrik.ErzeugeClient().PutAsync(
+            ApiRouten.Dashboards.Reihenfolge, new StringContent("""{"ids":null}""", Encoding.UTF8, "application/json"));
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FehlerSchluesselAsync(antwort)).ShouldBe(["ids"]);
+    }
+
+    [Fact]
+    public async Task Kaputte_Kachel_liefert_200_mit_Zaehler()
+    {
+        var ueberblick = (await ListeAsync())[0];
+        await DefinitionSetzenAsync(ueberblick.Id, KaputteDefinition(ueberblick));
+
+        var antwort = await fabrik.ErzeugeClient(Rolle.NurLesen).GetAsync(ApiRouten.Dashboards.Liste);
+
+        antwort.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await antwort.Content.LesenAsync<DashboardDefinitionDto[]>())![0].UebersprungeneKacheln.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Kacheldaten_404_und_400()
+    {
+        var client = fabrik.ErzeugeClient(Rolle.NurLesen);
+        var ueberblick = (await ListeAsync())[0];
+        var kosten = ueberblick.Kacheln.First(k => k.Titel == "Kosten");
+        var skonto = ueberblick.Kacheln.Single(k => k.Fertig == FertigKachel.Skonto);
+
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, skonto.Id))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync(KachelDatenPfad(Guid.NewGuid(), kosten.Id))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, kosten.Id, "zeitraum=Woche"))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, kosten.Id, "zeitraum=1"))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, kosten.Id, "jahr=1800"))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.GetAsync(KachelDatenPfad(ueberblick.Id, kosten.Id, "zeitraum=quartal&jahr=2026"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Ohne_Anmeldung_401()
+    {
+        var client = fabrik.ErzeugeAnonymenClient();
+
+        (await client.GetAsync(ApiRouten.Dashboards.Liste)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await client.PostJsonAsync(ApiRouten.Dashboards.Liste, new DashboardSpeichernDto("X", false, 0, [])))
+            .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    private static string Pfad(Guid id) =>
+        ApiRouten.Dashboards.Einzeln.Replace("{id}", id.ToString(), StringComparison.Ordinal);
+
+    private static string KachelDatenPfad(Guid id, Guid kachelId, string? abfrage = null) =>
+        ApiRouten.Dashboards.KachelDaten
+            .Replace("{id}", id.ToString(), StringComparison.Ordinal)
+            .Replace("{kachelId}", kachelId.ToString(), StringComparison.Ordinal)
+        + (abfrage is null ? "" : $"?{abfrage}");
+
+    // Über JsonNode statt Rohtext: ASP.NET maskiert Umlaute im JSON (ä).
+    private static async Task<string?> DetailAsync(HttpResponseMessage antwort) =>
+        JsonNode.Parse(await antwort.Content.ReadAsStringAsync())!["detail"]?.GetValue<string>();
+
+    private static async Task<string[]> FehlerSchluesselAsync(HttpResponseMessage antwort) =>
+        [.. JsonNode.Parse(await antwort.Content.ReadAsStringAsync())!["errors"]!.AsObject().Select(e => e.Key)];
+}
+```
+
+`backend/tests/Biber.Invoice.IntegrationTests/Auswertung/AuswertungTests.Dashboards.cs` – gegen den Bestand aus
+`AuswertungTests` („heute" 23.11.2026):
+
+```csharp
+using System.Text.Json;
+using Biber.Invoice.Contracts;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Domain.Enums;
+using Biber.Invoice.IntegrationTests.Infrastruktur;
+
+namespace Biber.Invoice.IntegrationTests.Auswertung;
+
+/// <summary>Die Kacheldaten der Standard-Dashboards sind dieselben wie die der Abfrage mit derselben Definition.</summary>
+public sealed partial class AuswertungTests
+{
+    [Theory]
+    [InlineData(DashboardZeitraum.Monat)]
+    [InlineData(DashboardZeitraum.Quartal)]
+    [InlineData(DashboardZeitraum.Jahr)]
+    public async Task Kacheldaten_der_Standard_Dashboards_entsprechen_der_Abfrage(DashboardZeitraum zeitraum)
+    {
+        var client = fabrik.ErzeugeClient(Rolle.NurLesen);
+        var dashboards = (await client.GetJsonAsync<DashboardDefinitionDto[]>(ApiRouten.Dashboards.Liste))!;
+        var kacheln = dashboards
+            .SelectMany(d => d.Kacheln.Where(k => k.Art == KachelArt.Auswertung).Select(k => (Dashboard: d, Kachel: k)))
+            .ToList();
+
+        kacheln.Count.ShouldBe(13);
+        foreach (var (dashboard, kachel) in kacheln)
+        {
+            var ueberKachel = await client.GetJsonAsync<AuswertungErgebnisDto>(
+                KachelDaten(dashboard.Id, kachel.Id, $"zeitraum={zeitraum}&jahr=2026"));
+            var abfrage = await client.PostJsonAsync(
+                ApiRouten.Auswertung.Abfrage,
+                new AuswertungAbfrageDto { Kachel = kachel.Auswertung!, Zeitraum = zeitraum, Jahr = 2026 });
+            var direkt = await abfrage.Content.LesenAsync<AuswertungErgebnisDto>();
+
+            // Records vergleichen Arrays per Referenz – deshalb Feld für Feld über das serialisierte JSON.
+            JsonSerializer.Serialize(ueberKachel).ShouldBe(
+                JsonSerializer.Serialize(direkt), $"{dashboard.Name} / {kachel.Titel} ({zeitraum})");
+        }
+    }
+
+    [Fact]
+    public async Task Kosten_Kachel_im_Quartal()
+    {
+        var client = fabrik.ErzeugeClient(Rolle.NurLesen);
+        var ueberblick = (await client.GetJsonAsync<DashboardDefinitionDto[]>(ApiRouten.Dashboards.Liste))![0];
+        var kosten = ueberblick.Kacheln.First(k => k.Titel == "Kosten");
+
+        var ergebnis = (await client.GetJsonAsync<AuswertungErgebnisDto>(
+            KachelDaten(ueberblick.Id, kosten.Id, "zeitraum=Quartal&jahr=2026")))!;
+
+        ergebnis.Summe.ShouldBe(720.00m);
+        ergebnis.Zeitraum.Vergleichsbezeichnung.ShouldBe("Q4 2025");
+    }
+
+    private static string KachelDaten(Guid id, Guid kachelId, string abfrage) =>
+        ApiRouten.Dashboards.KachelDaten
+            .Replace("{id}", id.ToString(), StringComparison.Ordinal)
+            .Replace("{kachelId}", kachelId.ToString(), StringComparison.Ordinal)
+        + $"?{abfrage}";
+}
+```
+
+- [ ] **Step 2: Tests laufen lassen – rot**
+
+Run: `dotnet test backend/tests/Biber.Invoice.IntegrationTests --filter "FullyQualifiedName~DashboardsTests|FullyQualifiedName~AuswertungTests.Kacheldaten|FullyQualifiedName~AuswertungTests.Kosten_Kachel"`
+Expected: Build-Fehler CS0117 „‚ApiRouten' enthält keine Definition für ‚Dashboards'".
+
+- [ ] **Step 3: Routen und Endpunkte umsetzen**
+
+`ApiRouten.cs` – nach der Klasse `Auswertung`:
+
+```csharp
+public static class Dashboards
+{
+    /// <summary>GET (Lesen), POST (Admin)</summary>
+    public const string Liste = "/api/dashboards";
+    /// <summary>PUT, DELETE (Admin)</summary>
+    public const string Einzeln = "/api/dashboards/{id}";
+    /// <summary>PUT: Reihenfolge aller Dashboards (Admin). Das feste Segment gewinnt gegen <c>{id}</c>.</summary>
+    public const string Reihenfolge = "/api/dashboards/reihenfolge";
+    /// <summary>GET: Ergebnis einer Auswertungs-Kachel (Lesen)</summary>
+    public const string KachelDaten = "/api/dashboards/{id}/kacheln/{kachelId}/daten";
+}
+```
+
+`backend/src/Biber.Invoice.Api/Module/Auswertung/DashboardEndpunkte.cs` (wird wie alle `IEndpunktModul` von
+`ModulScan` gefunden):
+
+```csharp
+using Biber.Invoice.Contracts;
+using Biber.Invoice.Contracts.Dienste;
+using Biber.Invoice.Contracts.Dto.Auswertung;
+using Biber.Invoice.Domain.Module;
+using Biber.Invoice.Infrastructure.Module.Auswertung;
+
+namespace Biber.Invoice.Api.Module.Auswertung;
+
+/// <summary><c>/api/dashboards</c>: Lesen für alle Angemeldeten, Ändern nur für Admins.</summary>
+public sealed class DashboardEndpunkte : IEndpunktModul
+{
+    public void Zuordnen(IEndpointRouteBuilder app)
+    {
+        app.MapGet(ApiRouten.Dashboards.Liste, ListeAsync).RequireAuthorization(Richtlinien.Lesen);
+        app.MapPost(ApiRouten.Dashboards.Liste, AnlegenAsync).RequireAuthorization(Richtlinien.Admin);
+        app.MapPut(ApiRouten.Dashboards.Reihenfolge, ReihenfolgeAsync).RequireAuthorization(Richtlinien.Admin);
+        app.MapPut(ApiRouten.Dashboards.Einzeln, SpeichernAsync).RequireAuthorization(Richtlinien.Admin);
+        app.MapDelete(ApiRouten.Dashboards.Einzeln, LoeschenAsync).RequireAuthorization(Richtlinien.Admin);
+        app.MapGet(ApiRouten.Dashboards.KachelDaten, KachelDatenAsync).RequireAuthorization(Richtlinien.Lesen);
+    }
+
+    private static async Task<IResult> ListeAsync(DashboardsDienst dienst, CancellationToken ct) =>
+        TypedResults.Ok(await dienst.ListeAsync(ct));
+
+    // Bodies nullbar: ein JSON-null soll als 400 aus den Regeln kommen, nicht als Bindungsfehler.
+    private static async Task<IResult> AnlegenAsync(DashboardSpeichernDto? dashboard, DashboardsDienst dienst, CancellationToken ct) =>
+        Antwort(await dienst.AnlegenAsync(dashboard, ct), neu => TypedResults.Created(Pfad(neu!.Id), neu));
+
+    private static async Task<IResult> SpeichernAsync(
+        Guid id, DashboardSpeichernDto? dashboard, DashboardsDienst dienst, CancellationToken ct) =>
+        Antwort(await dienst.SpeichernAsync(id, dashboard, ct), gespeichert => TypedResults.Ok(gespeichert));
+
+    private static async Task<IResult> LoeschenAsync(Guid id, DashboardsDienst dienst, CancellationToken ct, int? version = null)
+    {
+        if (version is not { } erwartet)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["version"] = ["Die Version fehlt."] });
+        }
+
+        return Antwort(await dienst.LoeschenAsync(id, erwartet, ct), _ => TypedResults.NoContent());
+    }
+
+    private static async Task<IResult> ReihenfolgeAsync(
+        DashboardReihenfolgeDto? reihenfolge, DashboardsDienst dienst, CancellationToken ct) =>
+        Antwort(await dienst.ReihenfolgeAsync(reihenfolge, ct), _ => TypedResults.NoContent());
+
+    /// <summary>Wie <c>POST /api/auswertung/abfrage</c> mit der gespeicherten Kachel. Fehlerschlüssel <c>zeitraum</c>, <c>jahr</c>.</summary>
+    private static async Task<IResult> KachelDatenAsync(
+        Guid id,
+        Guid kachelId,
+        DashboardsDienst dienst,
+        IAuswertungsAbfrage abfrage,
+        CancellationToken ct,
+        string? zeitraum = null,
+        int? jahr = null)
+    {
+        var fehler = new Dictionary<string, string[]>();
+        // Namensvergleich statt Enum.TryParse: TryParse nähme auch Zahlen wie "1".
+        var name = zeitraum is null
+            ? nameof(DashboardZeitraum.Monat)
+            : Enum.GetNames<DashboardZeitraum>().FirstOrDefault(n => string.Equals(n, zeitraum, StringComparison.OrdinalIgnoreCase));
+        if (name is null)
+        {
+            fehler["zeitraum"] = [$"Erlaubt sind {string.Join(", ", Enum.GetNames<DashboardZeitraum>())}."];
+        }
+
+        if (jahr is < 1900 or > 9998)
+        {
+            fehler["jahr"] = ["Das Jahr liegt außerhalb des gültigen Bereichs."];
+        }
+
+        if (fehler.Count > 0)
+        {
+            return TypedResults.ValidationProblem(fehler);
+        }
+
+        var kachel = await dienst.AuswertungKachelAsync(id, kachelId, ct);
+        if (kachel is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Kachel nicht gefunden");
+        }
+
+        return TypedResults.Ok(await abfrage.AbfragenAsync(
+            new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = Enum.Parse<DashboardZeitraum>(name!), Jahr = jahr }, ct));
+    }
+
+    private static IResult Antwort(DashboardAusgang ausgang, Func<DashboardDefinitionDto?, IResult> erfolg) => ausgang switch
+    {
+        DashboardAusgang.Erfolg e => erfolg(e.Dashboard),
+        DashboardAusgang.Ungueltig u => TypedResults.ValidationProblem(u.Fehler),
+        DashboardAusgang.Konflikt k => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Konflikt", detail: k.Meldung),
+        DashboardAusgang.NichtGefunden => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Dashboard nicht gefunden"),
+        _ => throw new ArgumentOutOfRangeException(nameof(ausgang)),
+    };
+
+    private static string Pfad(Guid id) => ApiRouten.Dashboards.Einzeln.Replace("{id}", id.ToString(), StringComparison.Ordinal);
+}
+```
+
+`ApiEndpunkte.cs` – nach `ArtikelVergeben` (Z. 73):
+
+```csharp
+private static readonly Fehlerantwort[] DashboardGleichzeitig = [new(409, "Gleichzeitige Änderung; bitte neu laden")];
+
+private static readonly Fehlerantwort[] DashboardVeraltet = [new(409, "Version veraltet oder gleichzeitige Änderung")];
+
+private static readonly Fehlerantwort[] DashboardLoeschen =
+    [new(409, "Version veraltet, letztes Dashboard oder gleichzeitige Änderung")];
+```
+
+Nach dem Eintrag `Post(AuswertungRouten.Abfrage, …)` (Z. 191-195), vor `SystemInfo.Status`; der Alias
+`AuswertungRouten` bleibt unverändert stehen:
+
+```csharp
+Get(Dashboards.Liste, R.Lesen, "Dashboards mit Kacheln (legt beim ersten Aufruf die Standards an)") with
+{
+    Antwort = typeof(DashboardDefinitionDto[]),
+},
+Post(Dashboards.Liste, R.Admin, "Dashboard anlegen") with
+{
+    Body = typeof(DashboardSpeichernDto),
+    Antwort = typeof(DashboardDefinitionDto),
+    Status = 201,
+    Fehler = DashboardGleichzeitig,
+},
+Put(Dashboards.Reihenfolge, R.Admin, "Reihenfolge der Dashboards setzen") with
+{
+    Body = typeof(DashboardReihenfolgeDto),
+    Status = 204,
+    Fehler = DashboardGleichzeitig,
+},
+Put(Dashboards.Einzeln, R.Admin, "Dashboard speichern") with
+{
+    Body = typeof(DashboardSpeichernDto),
+    Antwort = typeof(DashboardDefinitionDto),
+    Fehler = DashboardVeraltet,
+},
+Delete(Dashboards.Einzeln, R.Admin, "Dashboard löschen") with
+{
+    Query = [new("version", typeof(int), Pflicht: true)],
+    Fehler = DashboardLoeschen,
+},
+Get(Dashboards.KachelDaten, R.Lesen, "Ergebnis einer Auswertungs-Kachel") with
+{
+    Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr],
+    Antwort = typeof(AuswertungErgebnisDto),
+},
+```
+
+- [ ] **Step 4: Vertrag neu erzeugen**
+
+Run (PowerShell): `$env:BIBER_OPENAPI_SCHREIBEN = '1'; dotnet test backend/tests/Biber.Invoice.UnitTests --filter OpenApiVertragTests; Remove-Item Env:BIBER_OPENAPI_SCHREIBEN`
+Expected: `docs/api/openapi.json` enthält die vier Pfade mit den sechs operationIds, die Enums `KachelArt` und
+`FertigKachel` und die Records `KachelLayoutDto`, `KachelDto`, `DashboardDefinitionDto`, `DashboardSpeichernDto`,
+`DashboardReihenfolgeDto`; ein zweiter Lauf ohne Variable ist grün (das rote Fenster seit Task 8 schließt sich).
+Kennt `OpenApiErzeuger` eine Kombination nicht (PUT mit 204 ohne Antwort, DELETE mit Pflicht-Query, nullbarer Enum
+als Parameter eines positionalen Records), den Erzeuger nach dem Muster der vorhandenen Fälle erweitern
+(`Post(…) with { Status = 204 }`, `new("q", typeof(string), Pflicht: true)`, `AuswertungKachelDto.Nebenkennzahl`).
+
+- [ ] **Step 5: Alle Backend-Tests und Format – grün**
+
+Run: `dotnet build backend/Biber.Invoice.sln -warnaserror`
+Run: `dotnet test backend/Biber.Invoice.sln`
+Run: `dotnet format backend/Biber.Invoice.sln --verify-no-changes`
+Expected: Build und Tests grün, darunter `DashboardsTests`, `AuswertungTests.Kacheldaten_der_Standard_Dashboards_…`
+(3 Fälle × 13 Kacheln), `OpenApiVertragTests`, `KachelRegelnTests`, `MigrationTests`. `dotnet format`: kein Befund über
+die 24 bekannten hinaus (siehe Task 6, Step 5).
+
+- [ ] **Step 6: Board**
+
+`nexus board step MCA-0113 5 --by claude`. Commit-Nachricht: „Dashboard-Baukasten: Endpunkte /api/dashboards und
+Kacheldaten".
+
+### Task 13: Frontend-Minimum
+
+**Files:**
+
+- Modify: `frontend/src/api/schema.d.ts` (erzeugt), `frontend/src/api/typen.ts` (alphabetisch, `Abfrage`-Aliase ab Z. 201)
+- Create: `frontend/src/api/dashboards.ts`, `frontend/src/api/dashboards.test.ts`
+- Modify: `frontend/src/api/abdeckung.test.ts` (Import Z. 13, `module` Z. 26-47, `zuordnung` nach Z. 137)
+- Modify: `frontend/src/mocks/fixtures/ids.ts` (nach Z. 68)
+- Create: `frontend/src/mocks/fixtures/dashboards.ts`, `frontend/src/mocks/handlers/dashboards.ts`
+- Modify: `frontend/src/mocks/db.ts` (Import Z. 37, `MockZustand` Z. 79, `erzeuge()` Z. 126),
+  `frontend/src/mocks/handlers.ts` (Import Z. 4-8, Eintrag nach Z. 31)
+- Modify: `frontend/src/pwa/cacheRegeln.ts` (Z. 17-32), `frontend/src/pwa/cacheRegeln.test.ts` (nach Z. 37)
+
+**Interfaces:**
+
+- Consumes: `docs/api/openapi.json`; `auswertung()` aus `mocks/handlers/auswertung.ts`; `dashboardKeys` aus `api/dashboard.ts`.
+- Produces:
+  - Typen: `DashboardDefinition`, `DashboardReihenfolge`, `DashboardSpeichern`, `DashboardZeitraum`, `FertigKachel`,
+    `Kachel`, `KachelArt`, `KachelLayout`, `KachelDatenAbfrage`
+  - `dashboardsKeys = { alle, liste() }`, `kachelDatenKeys.kachel(schluessel)`, Typ `KachelDatenSchluessel`
+  - `useDashboards()`, `useDashboardAnlegen()`, `useDashboardSpeichern()` (`{ id, dashboard }`),
+    `useDashboardLoeschen()` (`{ id, version }`), `useDashboardReihenfolge()` (`ids: string[]`),
+    `useKachelDaten(schluessel, { aktiv? })`
+  - `dashboardIds` (Präfix `d0`), `kachelIds` (Präfix `d1`), `db.dashboards`, `dashboardsRouten`
+  - `istListe` deckt `/api/dashboards` und `/api/dashboards/{id}/kacheln/{kachelId}/daten` ab
+
+- [ ] **Step 1: Schema erzeugen und Typen ergänzen**
+
+Run (in `frontend/`): `npm run gen:api`
+
+`typen.ts` – alphabetisch einsortieren (`DashboardZeitraum` nur, wenn der Alias noch fehlt):
+
+```ts
+export type DashboardDefinition = S['DashboardDefinitionDto']
+export type DashboardReihenfolge = S['DashboardReihenfolgeDto']
+export type DashboardSpeichern = S['DashboardSpeichernDto']
+export type DashboardZeitraum = S['DashboardZeitraum']
+export type FertigKachel = S['FertigKachel']
+export type Kachel = S['KachelDto']
+export type KachelArt = S['KachelArt']
+export type KachelLayout = S['KachelLayoutDto']
+```
+
+bei den `Abfrage`-Aliasen:
+
+```ts
+export type KachelDatenAbfrage = Abfrage<'getDashboardsKachelDaten'>
+```
+
+- [ ] **Step 2: Fehlschlagende Tests schreiben**
+
+`src/api/dashboards.test.ts`:
+
+```ts
+import { act, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { dashboardIds, kachelIds } from '@/mocks/fixtures/ids'
+import {
+  useDashboardAnlegen,
+  useDashboardLoeschen,
+  useDashboardReihenfolge,
+  useDashboardSpeichern,
+  useDashboards,
+  useKachelDaten,
+} from './dashboards'
+import { erwarteDaten, renderMitQuery } from './testHilfe'
+import type { DashboardSpeichern } from './typen'
+
+const leer: DashboardSpeichern = { name: 'Neu', istMobil: false, version: 0, kacheln: [] }
+
+describe('Dashboard-Hooks', () => {
+  it('useDashboards liefert Überblick und Mobil, genau eines mobil', async () => {
+    const { result } = renderMitQuery(() => useDashboards())
+    const liste = await erwarteDaten(() => result.current)
+    expect(liste.map((d) => d.name)).toEqual(['Überblick', 'Mobil'])
+    expect(liste.filter((d) => d.istMobil)).toHaveLength(1)
+  })
+
+  it('useDashboardAnlegen hängt an und erneuert die Liste', async () => {
+    const { result } = renderMitQuery(() => ({ liste: useDashboards(), anlegen: useDashboardAnlegen() }))
+    await erwarteDaten(() => result.current.liste)
+    const neu = await act(() => result.current.anlegen.mutateAsync(leer))
+    expect(neu.reihenfolge).toBe(2)
+    await waitFor(() => expect(result.current.liste.data).toHaveLength(3))
+  })
+
+  it('useDashboardSpeichern meldet 409 bei veralteter Version', async () => {
+    const { result } = renderMitQuery(() => useDashboardSpeichern())
+    const fehler = await act(() =>
+      result.current
+        .mutateAsync({ id: dashboardIds.ueberblick, dashboard: { ...leer, name: 'Überblick', version: 99 } })
+        .catch((e: unknown) => e),
+    )
+    expect(fehler).toMatchObject({ status: 409 })
+  })
+
+  it('useDashboardLoeschen gibt Mobil weiter und verweigert das letzte Dashboard', async () => {
+    const { result } = renderMitQuery(() => useDashboardLoeschen())
+    await act(() => result.current.mutateAsync({ id: dashboardIds.mobil, version: 1 }))
+    // „Überblick“ ist jetzt mobil und hat Version 2.
+    const fehler = await act(() =>
+      result.current.mutateAsync({ id: dashboardIds.ueberblick, version: 2 }).catch((e: unknown) => e),
+    )
+    expect(fehler).toMatchObject({ status: 409 })
+  })
+
+  it('useDashboardReihenfolge sortiert um und verlangt alle IDs', async () => {
+    const { result } = renderMitQuery(() => ({ liste: useDashboards(), reihenfolge: useDashboardReihenfolge() }))
+    await erwarteDaten(() => result.current.liste)
+    await act(() => result.current.reihenfolge.mutateAsync([dashboardIds.mobil, dashboardIds.ueberblick]))
+    await waitFor(() => expect(result.current.liste.data?.map((d) => d.name)).toEqual(['Mobil', 'Überblick']))
+    const fehler = await act(() =>
+      result.current.reihenfolge.mutateAsync([dashboardIds.mobil]).catch((e: unknown) => e),
+    )
+    expect(fehler).toMatchObject({ status: 400 })
+  })
+
+  it('useKachelDaten rechnet eine Auswertungs-Kachel', async () => {
+    const { result } = renderMitQuery(() =>
+      useKachelDaten({
+        dashboardId: dashboardIds.ueberblick,
+        kachelId: kachelIds.kosten,
+        version: 1,
+        zeitraum: 'Monat',
+        jahr: 2026,
+      }),
+    )
+    const ergebnis = await erwarteDaten(() => result.current)
+    expect(ergebnis.zeilen[0].schluessel).toBe('gesamt')
+  })
+
+  it('useKachelDaten meldet 404 für eine Fertigkachel', async () => {
+    const { result } = renderMitQuery(() =>
+      useKachelDaten({ dashboardId: dashboardIds.ueberblick, kachelId: kachelIds.skonto, version: 1 }),
+    )
+    await waitFor(() => expect(result.current.error).toMatchObject({ status: 404 }))
+  })
+})
+```
+
+In `src/pwa/cacheRegeln.test.ts` nach dem letzten `it`:
+
+```ts
+  it('holt Dashboards und Kacheldaten zuerst vom Netz (offline der letzte Stand)', () => {
+    expect(istListe('/api/dashboards')).toBe(true)
+    expect(istListe('/api/dashboards/d-1/kacheln/k-1/daten')).toBe(true)
+    expect(istListe('/api/dashboards/d-1')).toBe(false)
+    expect(wirdZwischengespeichert('GET', '/api/dashboards/d-1/kacheln/k-1/daten')).toBe(true)
+    expect(wirdZwischengespeichert('PUT', '/api/dashboards/reihenfolge')).toBe(false)
+  })
+```
+
+- [ ] **Step 3: Tests laufen lassen – rot**
+
+Run (in `frontend/`): `npx vitest run src/api/dashboards.test.ts src/pwa/cacheRegeln.test.ts src/api/abdeckung.test.ts src/mocks/abdeckung.test.ts`
+Expected: `./dashboards` und `@/mocks/fixtures/ids`-Exporte fehlen; der neue Cache-Fall scheitert; beide
+Abdeckungstests nennen die sechs neuen Operationen.
+
+- [ ] **Step 4: Umsetzen**
+
+`src/api/dashboards.ts`:
+
+```ts
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, daten, erledigt } from './client'
+import { dashboardKeys } from './dashboard'
+import type { DashboardSpeichern, KachelDatenAbfrage } from './typen'
+
+export const dashboardsKeys = {
+  alle: ['dashboards'] as const,
+  liste: () => ['dashboards', 'liste'] as const,
+}
+
+/** Eine Kachel eines Dashboards; `version` gehört zum Schlüssel, damit nach dem Speichern neu gerechnet wird. */
+export type KachelDatenSchluessel = { dashboardId: string; kachelId: string; version: number } & KachelDatenAbfrage
+
+export const kachelDatenKeys = {
+  /** Unter `dashboard`: Belegänderungen invalidieren `dashboardKeys.alle` und erneuern so auch die Kacheln. */
+  kachel: ({ dashboardId, kachelId, version, zeitraum, jahr }: KachelDatenSchluessel) =>
+    [...dashboardKeys.alle, 'kachel', dashboardId, kachelId, version, zeitraum ?? 'Monat', jahr ?? null] as const,
+}
+
+/** GET /api/dashboards – alle Dashboards mit Kacheln; der erste Aufruf legt „Überblick“ und „Mobil“ an. */
+export function useDashboards() {
+  return useQuery({
+    queryKey: dashboardsKeys.liste(),
+    queryFn: ({ signal }) => daten(api.GET('/api/dashboards', { signal })),
+  })
+}
+
+/** POST /api/dashboards (Admin). */
+export function useDashboardAnlegen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (dashboard: DashboardSpeichern) => daten(api.POST('/api/dashboards', { body: dashboard })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
+  })
+}
+
+/** PUT /api/dashboards/{id} (Admin); 409 = die geladene Version ist veraltet. */
+export function useDashboardSpeichern() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, dashboard }: { id: string; dashboard: DashboardSpeichern }) =>
+      daten(api.PUT('/api/dashboards/{id}', { params: { path: { id } }, body: dashboard })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
+  })
+}
+
+/** DELETE /api/dashboards/{id}?version= (Admin); 409 = veraltet oder letztes Dashboard. */
+export function useDashboardLoeschen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) =>
+      erledigt(api.DELETE('/api/dashboards/{id}', { params: { path: { id }, query: { version } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
+  })
+}
+
+/** PUT /api/dashboards/reihenfolge (Admin) – jede ID genau einmal. */
+export function useDashboardReihenfolge() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => erledigt(api.PUT('/api/dashboards/reihenfolge', { body: { ids } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
+  })
+}
+
+/** GET /api/dashboards/{id}/kacheln/{kachelId}/daten – Ergebnis einer Auswertungs-Kachel (404 bei Fertigkacheln). */
+export function useKachelDaten(schluessel: KachelDatenSchluessel, { aktiv = true }: { aktiv?: boolean } = {}) {
+  const { dashboardId, kachelId, zeitraum, jahr } = schluessel
+  return useQuery({
+    queryKey: kachelDatenKeys.kachel(schluessel),
+    queryFn: ({ signal }) =>
+      daten(
+        api.GET('/api/dashboards/{id}/kacheln/{kachelId}/daten', {
+          params: { path: { id: dashboardId, kachelId }, query: { zeitraum, jahr } },
+          signal,
+        }),
+      ),
+    enabled: aktiv,
+    placeholderData: keepPreviousData,
+  })
+}
+```
+
+`abdeckung.test.ts`: `import * as dashboards from './dashboards'`, Eintrag `dashboards` in `module` (alphabetisch nach
+`dashboard`) und in `zuordnung` nach `postAuswertungAbfrage`:
+
+```ts
+  getDashboardsListe: 'dashboards.useDashboards',
+  postDashboardsListe: 'dashboards.useDashboardAnlegen',
+  putDashboardsEinzeln: 'dashboards.useDashboardSpeichern',
+  deleteDashboardsEinzeln: 'dashboards.useDashboardLoeschen',
+  putDashboardsReihenfolge: 'dashboards.useDashboardReihenfolge',
+  getDashboardsKachelDaten: 'dashboards.useKachelDaten',
+```
+
+`src/mocks/fixtures/ids.ts` – nach `benutzerIds`:
+
+```ts
+/** Standard-Dashboards und ihre Kacheln (Spiegel von `StandardDashboards` im Backend). */
+export const dashboardIds = reihe('d0', ['ueberblick', 'mobil'] as const)
+
+export const kachelIds = reihe('d1', [
+  'kosten',
+  'kostenJahr',
+  'offen',
+  'ueberfaellig',
+  'inbox',
+  'zuPruefen',
+  'kostenProMonat',
+  'topKorrespondenten',
+  'zuPruefenListe',
+  'offenUndUeberfaellig',
+  'skonto',
+  'ablage',
+  'preisaenderungen',
+  'vorsteuer',
+  'mobilInbox',
+  'mobilZuPruefen',
+  'mobilOffen',
+  'mobilUeberfaellig',
+  'mobilKosten',
+  'mobilZuPruefenListe',
+] as const)
+```
+
+`src/mocks/fixtures/dashboards.ts`:
+
+```ts
+import type { AuswertungKachel, DashboardDefinition, FertigKachel, Kachel } from '@/api/typen'
+import { dashboardIds, kachelIds as k } from './ids'
+
+const basis: AuswertungKachel = {
+  kennzahl: 'Brutto',
+  nebenkennzahl: null,
+  gruppierung: 'Keine',
+  unterteilung: null,
+  zeitraum: 'Dashboard',
+  vergleichVorjahr: false,
+  limit: null,
+  leereGruppeAusblenden: false,
+  filter: { richtung: 'Eingang', belegarten: [], ansicht: 'Alle', zahlstatus: null, kategorieIds: [], korrespondentIds: [], tagIds: [] },
+  anzeige: 'Zahl',
+}
+
+type Lage = [x: number, y: number, b: number, h: number]
+
+function auswertung(id: string, titel: string, [x, y, b, h]: Lage, teil: Partial<AuswertungKachel>): Kachel {
+  return { id, titel, art: 'Auswertung', layout: { x, y, b, h }, auswertung: { ...basis, ...teil }, fertig: null }
+}
+
+function fertig(id: string, titel: string, [x, y, b, h]: Lage, art: FertigKachel): Kachel {
+  return { id, titel, art: 'Fertig', layout: { x, y, b, h }, auswertung: null, fertig: art }
+}
+
+const stand = (ansicht: 'Offen' | 'Ueberfaellig'): Partial<AuswertungKachel> => ({
+  nebenkennzahl: 'Anzahl',
+  zeitraum: 'Gesamt',
+  filter: { ...basis.filter, belegarten: ['Rechnung'], ansicht },
+})
+
+const zaehler = (ansicht: 'Inbox' | 'ZuPruefen'): Partial<AuswertungKachel> => ({
+  kennzahl: 'Anzahl',
+  zeitraum: 'Gesamt',
+  filter: { ...basis.filter, richtung: null, ansicht },
+})
+
+const kostenProMonat: Partial<AuswertungKachel> = {
+  gruppierung: 'Monat',
+  zeitraum: 'Jahr',
+  vergleichVorjahr: true,
+  anzeige: 'Balken',
+}
+
+/** Spiegel von `StandardDashboards` (Titel, Lage, Definitionen) mit festen IDs. */
+export const dashboards: DashboardDefinition[] = [
+  {
+    id: dashboardIds.ueberblick,
+    name: 'Überblick',
+    reihenfolge: 0,
+    istMobil: false,
+    version: 1,
+    uebersprungeneKacheln: 0,
+    kacheln: [
+      auswertung(k.kosten, 'Kosten', [0, 0, 2, 2], { vergleichVorjahr: true }),
+      auswertung(k.kostenJahr, 'Kosten im Jahr', [2, 0, 2, 2], { zeitraum: 'JahrBisStichtag', vergleichVorjahr: true }),
+      auswertung(k.offen, 'Offen', [4, 0, 2, 2], stand('Offen')),
+      auswertung(k.ueberfaellig, 'Überfällig', [6, 0, 2, 2], stand('Ueberfaellig')),
+      auswertung(k.inbox, 'Inbox', [8, 0, 2, 2], zaehler('Inbox')),
+      auswertung(k.zuPruefen, 'Zu prüfen', [10, 0, 2, 2], zaehler('ZuPruefen')),
+      auswertung(k.kostenProMonat, 'Gesamtkosten pro Monat', [0, 2, 8, 5], { ...kostenProMonat, unterteilung: 'Kategorie' }),
+      auswertung(k.topKorrespondenten, 'Top-Korrespondenten', [8, 2, 4, 5], {
+        gruppierung: 'Korrespondent',
+        zeitraum: 'Jahr',
+        limit: 5,
+        leereGruppeAusblenden: true,
+        anzeige: 'Rangliste',
+      }),
+      fertig(k.zuPruefenListe, 'Zu prüfen', [0, 7, 4, 5], 'ZuPruefenListe'),
+      fertig(k.offenUndUeberfaellig, 'Offen und überfällig', [4, 7, 4, 5], 'OffenUndUeberfaellig'),
+      fertig(k.skonto, 'Skonto', [8, 7, 4, 5], 'Skonto'),
+      fertig(k.ablage, 'Ablage und Sicherung', [0, 12, 4, 5], 'AblageUndSicherung'),
+      fertig(k.preisaenderungen, 'Preisänderungen', [4, 12, 4, 5], 'Preisaenderungen'),
+      fertig(k.vorsteuer, 'Vorsteuer', [8, 12, 4, 5], 'Vorsteuer'),
+    ],
+  },
+  {
+    id: dashboardIds.mobil,
+    name: 'Mobil',
+    reihenfolge: 1,
+    istMobil: true,
+    version: 1,
+    uebersprungeneKacheln: 0,
+    kacheln: [
+      auswertung(k.mobilInbox, 'Inbox', [0, 0, 6, 2], zaehler('Inbox')),
+      auswertung(k.mobilZuPruefen, 'Zu prüfen', [6, 0, 6, 2], zaehler('ZuPruefen')),
+      auswertung(k.mobilOffen, 'Offen', [0, 2, 6, 2], stand('Offen')),
+      auswertung(k.mobilUeberfaellig, 'Überfällig', [6, 2, 6, 2], stand('Ueberfaellig')),
+      auswertung(k.mobilKosten, 'Gesamtkosten pro Monat', [0, 4, 12, 5], kostenProMonat),
+      fertig(k.mobilZuPruefenListe, 'Zu prüfen', [0, 9, 12, 5], 'ZuPruefenListe'),
+    ],
+  },
+]
+```
+
+`src/mocks/db.ts`: `import { dashboards } from './fixtures/dashboards'`, Typ-Import `DashboardDefinition`, in
+`MockZustand` nach `dashboard: Dashboard` das Feld `dashboards: DashboardDefinition[]`, in `erzeuge()` nach
+`dashboard,` der Eintrag `dashboards,`.
+
+`src/mocks/handlers/dashboards.ts`:
+
+```ts
+import { HttpResponse } from 'msw'
+import type { DashboardDefinition, DashboardReihenfolge, DashboardSpeichern, DashboardZeitraum } from '@/api/typen'
+import { db, neueId } from '../db'
+import { auswertung } from './auswertung'
+import { abfrage, jsonKoerper, keinInhalt, nichtGefunden, problem, route, ungueltig, zahl, type Route } from './gemeinsam'
+
+const konflikt = (detail: string) => problem(409, 'Konflikt', undefined, { detail })
+const veraltet = () => konflikt('Das Dashboard wurde inzwischen geändert. Bitte neu laden.')
+const nameVergeben = () => ungueltig('name', 'Ein Dashboard mit diesem Namen gibt es schon.')
+
+const sortiert = () =>
+  [...db.dashboards].sort((a, b) => a.reihenfolge - b.reihenfolge || a.name.localeCompare(b.name, 'de'))
+
+const nameBelegt = (name: string, ausser?: string) => db.dashboards.some((d) => d.name === name.trim() && d.id !== ausser)
+
+/** Wie `MobilAbgebenAsync`: der bisherige Halter verliert die Markierung und bekommt eine neue Version. */
+function mobilAbgeben(ausser?: string) {
+  for (const d of db.dashboards) {
+    if (d.istMobil && d.id !== ausser) {
+      d.istMobil = false
+      d.version += 1
+    }
+  }
+}
+
+export const dashboardsRouten: Route[] = [
+  route('get', '/api/dashboards', 'Lesen', () => HttpResponse.json(sortiert())),
+  route('post', '/api/dashboards', 'Admin', async ({ request }) => {
+    const eingabe = await jsonKoerper<DashboardSpeichern>(request)
+    if (!eingabe.name.trim()) return ungueltig('name', 'Der Name fehlt.')
+    if (nameBelegt(eingabe.name)) return nameVergeben()
+    if (eingabe.istMobil) mobilAbgeben()
+    const neu: DashboardDefinition = {
+      id: neueId(),
+      name: eingabe.name.trim(),
+      reihenfolge: Math.max(-1, ...db.dashboards.map((d) => d.reihenfolge)) + 1,
+      istMobil: eingabe.istMobil,
+      version: 1,
+      kacheln: eingabe.kacheln,
+      uebersprungeneKacheln: 0,
+    }
+    db.dashboards.push(neu)
+    return HttpResponse.json(neu, { status: 201, headers: { Location: `/api/dashboards/${neu.id}` } })
+  }),
+  // Vor `{id}`: MSW nimmt den ersten passenden Handler.
+  route('put', '/api/dashboards/reihenfolge', 'Admin', async ({ request }) => {
+    const { ids } = await jsonKoerper<DashboardReihenfolge>(request)
+    const vollstaendig =
+      ids.length === db.dashboards.length &&
+      new Set(ids).size === ids.length &&
+      db.dashboards.every((d) => ids.includes(d.id))
+    if (!vollstaendig) return ungueltig('ids', 'Die Liste muss jedes Dashboard genau einmal enthalten.')
+    for (const d of db.dashboards) d.reihenfolge = ids.indexOf(d.id)
+    return keinInhalt()
+  }),
+  route('put', '/api/dashboards/{id}', 'Admin', async ({ request, params }) => {
+    const dashboard = db.dashboards.find((d) => d.id === params.id)
+    if (!dashboard) return nichtGefunden('Dashboard')
+    const eingabe = await jsonKoerper<DashboardSpeichern>(request)
+    if (eingabe.version !== dashboard.version) return veraltet()
+    if (dashboard.istMobil && !eingabe.istMobil)
+      return ungueltig('istMobil', 'Ein Dashboard muss mobil sein; markiere stattdessen ein anderes.')
+    if (nameBelegt(eingabe.name, dashboard.id)) return nameVergeben()
+    if (eingabe.istMobil) mobilAbgeben(dashboard.id)
+    Object.assign(dashboard, {
+      name: eingabe.name.trim(),
+      istMobil: eingabe.istMobil,
+      kacheln: eingabe.kacheln,
+      version: dashboard.version + 1,
+    })
+    return HttpResponse.json(dashboard)
+  }),
+  route('delete', '/api/dashboards/{id}', 'Admin', ({ request, params }) => {
+    const dashboard = db.dashboards.find((d) => d.id === params.id)
+    if (!dashboard) return nichtGefunden('Dashboard')
+    const version = zahl(abfrage(request), 'version')
+    if (version === undefined) return ungueltig('version', 'Die Version fehlt.')
+    if (version !== dashboard.version) return veraltet()
+    if (db.dashboards.length === 1) return konflikt('Das letzte Dashboard kann nicht gelöscht werden.')
+    db.dashboards = db.dashboards.filter((d) => d.id !== dashboard.id)
+    const [nachfolger] = sortiert()
+    if (dashboard.istMobil && nachfolger) {
+      nachfolger.istMobil = true
+      nachfolger.version += 1
+    }
+    return keinInhalt()
+  }),
+  route('get', '/api/dashboards/{id}/kacheln/{kachelId}/daten', 'Lesen', ({ request, params }) => {
+    const kachel = db.dashboards.find((d) => d.id === params.id)?.kacheln.find((x) => x.id === params.kachelId)
+    if (!kachel?.auswertung) return nichtGefunden('Kachel')
+    const parameter = abfrage(request)
+    const zeitraum = (parameter.get('zeitraum') ?? 'Monat') as DashboardZeitraum
+    return HttpResponse.json(auswertung({ kachel: kachel.auswertung, zeitraum, jahr: zahl(parameter, 'jahr') ?? null }))
+  }),
+]
+```
+
+`src/mocks/handlers.ts`: `import { dashboardsRouten } from './handlers/dashboards'` und `...dashboardsRouten,` nach
+`...auswertungRouten,`.
+
+`src/pwa/cacheRegeln.ts` – `'/api/dashboards'` in das Set `listen` aufnehmen und `istListe` erweitern (so bleibt
+`sw.ts` unverändert):
+
+```ts
+const kachelDaten = /^\/api\/dashboards\/[^/]+\/kacheln\/[^/]+\/daten$/
+
+/**
+ * Listen und Kacheldaten → NetworkFirst. Nicht StaleWhileRevalidate: das Neuladen nach einer Änderung bekam sonst den
+ * alten Stand aus dem Cache, und die Änderung erschien erst nach einem weiteren Laden der Seite.
+ */
+export function istListe(pfad: string): boolean {
+  return listen.has(pfad) || kachelDaten.test(pfad)
+}
+```
+
+- [ ] **Step 5: Alles im Frontend – grün**
+
+Run (in `frontend/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`
+Expected: alles grün, einschließlich `schema.test.ts`, beider `abdeckung.test.ts` (das rote Fenster seit Task 12
+schließt sich), `dashboards.test.ts`, `cacheRegeln.test.ts` und `regeln.test.ts`.
+
+- [ ] **Step 6: Board und Abschluss der Phase**
+
+`nexus board step MCA-0113 6 --by claude`, Nachweis als Kommentar (Testläufe mit Zahlen), dann
+`nexus board move MCA-0113 erledigt --acceptance "Erster GET legt Überblick und Mobil an (auch bei gleichzeitigen Aufrufen genau zwei, genau eines mobil); Schreiben nur für Admin; 409 bei alter Version und beim letzten Dashboard; Mobil wandert; Reihenfolge mit 400 bei unvollständiger Liste; kaputte Kacheln übersprungen und gezählt; Kacheldaten gleich POST /api/auswertung/abfrage; je Änderung ein Audit-Eintrag; Migration, Vertrag, Hooks, MSW-Handler und Cache-Regel vorhanden" --by claude`.
+Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Dashboards (Hooks, Mock, Cache)".
 
 ## Phase 3 – Lesende Darstellung (MCA-0114, Gliederung)
 
@@ -2198,3 +5043,53 @@ Details kommen in diese Datei, sobald Phase 1 erledigt ist.
   `null` überschreiben die Vorgabewerte der Records. Der Endpunkt antwortet darauf mit 400 (`kachel` bzw.
   `kachel.filter`); die Prüfung des Filters steht in `KachelRegeln.Pruefen` und gilt damit ab Phase 2 auch für
   gespeicherte Definitionen.
+
+### Entscheidungen Phase 2 (MCA-0113)
+
+- **Standards beim ersten Lesen statt HasData-Seed:** Die Definitionen bleiben Code (`StandardDashboards`), damit sie
+  neue GUIDs bekommen und Phase 5 sie ohne Migration ändern kann. Die Begründung der Spec („der Reset leert die
+  Tabelle") trägt nicht mehr: `ZuruecksetzenAsync` stellt den HasData-Seed wieder her. Gleichzeitige erste Aufrufe
+  sichert der eindeutige Name statt eines Advisory-Locks; der Verlierer fängt die Unique-Verletzung
+  (`DashboardsDienst.StandardsSicherstellenAsync`). Das Anlegen der Standards steht nicht im Audit.
+- **Fertigkachel als Enum** `FertigKachel` (wie im Gesamtplan) statt des Unterobjekts der Spec: Fertigkacheln haben
+  heute keine Einstellungen; ein Objekt kommt erst, wenn eine welche braucht. `DiVerbrauch` ist wählbar, steht aber in
+  keinem Standard-Dashboard.
+- **DELETE trägt `?version=`** (Pflicht, sonst 400 `version`): sonst könnte ein veralteter Editor ein inzwischen
+  geändertes Dashboard löschen (`DashboardEndpunkte.LoeschenAsync`).
+- **Serializable-Transaktion je Schreibvorgang;** `40001` und `23505` (außer auf `ix_dashboard_name`) werden zu 409
+  „Gleichzeitig", `23505` auf dem Namensindex zu 400 `name` (`DashboardsDienst.Uebersetzen`).
+- **Mobil wechseln:** `MobilAbgebenAsync` speichert sofort und erhöht die Version des bisherigen Halters – ein offener
+  Editor darauf ist danach veraltet. Mobil abwählen ohne neuen Halter ergibt 400 `istMobil`; beim Löschen des mobilen
+  Dashboards wird das erste verbleibende (Reihenfolge, Name) mobil.
+- **Reihenfolge erhöht keine Version:** Sie gehört nicht zum Entwurf eines Dashboards; ein offener Editor bleibt gültig.
+- **Prüfreihenfolge:** Regeln (400) vor vorhanden (404) vor Version (409); `DashboardSpeichernDto` dient auch dem POST
+  (die Version wird dort ignoriert).
+- **Tolerantes Lesen:** je Kachel; übersprungen wird, was sich nicht deserialisieren lässt, gegen
+  `KachelRegeln.PruefenKachel` verstößt oder eine schon gelesene ID trägt. Überlappung prüft nur das Speichern. Fremdes
+  Schema → alle Kacheln übersprungen; unlesbares JSON → Zähler 1 (`DashboardDefinition.Lesen`).
+- **Layout-Grenzen:** 12 Spalten, Höhe 1–24, `y` ≤ 999, höchstens 40 Kacheln, Titel und Name ≤ 100 Zeichen (Name
+  getrimmt, eindeutig mit Groß-/Kleinschreibung). Mindestgrößen: Zahl 2 × 2, Balken und Linie 4 × 3, Ring, Rangliste,
+  Tabelle und Fertigkachel 3 × 3 (`KachelRegeln.Mindestgroessen`).
+- **Kacheldaten:** 404 auch für Fertigkacheln und kaputte Kacheln; der Endpunkt legt keine Standards an. Der
+  Query-Key enthält die Version des Dashboards, damit nach dem Speichern neu gerechnet wird; Cache-Regel NetworkFirst
+  wie bei den Listen (`pwa/cacheRegeln.ts`).
+- **Dateinamen:** `api/dashboards.ts` und `mocks/*/dashboards.ts` (Plural) stehen neben dem bestehenden
+  `dashboard.ts` des festen Dashboards, das Phase 5 entfernt.
+- **Nicht in Phase 2:** persönliche Dashboards, Rechte je Dashboard, Layouts je Breakpoint, Batch-Endpunkt für
+  Kacheldaten, sichtbare Oberfläche.
+
+### Abweichungen bei der Umsetzung von Phase 2
+
+- **Standards unter Advisory-Sperre:** `DashboardsDienst.StandardsSicherstellenAsync` läuft in einer Transaktion mit
+  `pg_advisory_xact_lock` und prüft danach erneut. Der Code aus Task 10 (nur Unique-Verletzung abfangen) endete bei
+  gleichzeitigen ersten Aufrufen in einem Deadlock (40P01): EF fügt die beiden Zeilen in der Reihenfolge der
+  zufälligen GUIDs ein, gegenläufige Reihenfolgen verklemmen sich auf den eindeutigen Indizes. Die Absicherung über
+  die Unique-Verletzung bleibt.
+- **`StandardDashboards`:** drei Aufrufe mit `new AuswertungKachelDto { … }` statt `new() { … }` (sonst mehrdeutig
+  zwischen den Überladungen für Auswertung und Fertigkachel).
+- **Migration:** dateiweiter Namespace und bereinigte Leerzeichen wie bei den älteren Migrationen; inhaltlich
+  unverändert.
+- **MSW-Handler `mocks/handlers/dashboards.ts`:** prüft wie das Backend in der Reihenfolge 400 → 404 → 409 (Name und
+  Anzahl der Kacheln aus `kachelRegeln.dashboard`, fehlende `version` beim Löschen, fehlende `ids`, `zeitraum` und
+  `jahr` der Kacheldaten); der Plan-Code hätte bei `null` im Körper 500 geliefert. Die Kombinationsregeln einzelner
+  Kacheln prüft der Mock nicht.

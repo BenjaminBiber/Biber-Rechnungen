@@ -67,6 +67,32 @@ export const stammartikelIds = reihe('5a', [
 /** Benutzer (Einstellungen → Benutzer); Martin Keller ist angemeldet. */
 export const benutzerIds = reihe('be', ['martinKeller', 'benutzer2', 'benutzer3', 'benutzer4'] as const)
 
+/** Standard-Dashboards und ihre Kacheln (Spiegel von `StandardDashboards` im Backend). */
+export const dashboardIds = reihe('d0', ['ueberblick', 'mobil'] as const)
+
+export const kachelIds = reihe('d1', [
+  'kosten',
+  'kostenJahr',
+  'offen',
+  'ueberfaellig',
+  'inbox',
+  'zuPruefen',
+  'kostenProMonat',
+  'topKorrespondenten',
+  'zuPruefenListe',
+  'offenUndUeberfaellig',
+  'skonto',
+  'ablage',
+  'preisaenderungen',
+  'vorsteuer',
+  'mobilInbox',
+  'mobilZuPruefen',
+  'mobilOffen',
+  'mobilUeberfaellig',
+  'mobilKosten',
+  'mobilZuPruefenListe',
+] as const)
+
 export function importVorgangId(nr: number): string {
   return uuid('1a', nr)
 }

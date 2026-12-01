@@ -17,17 +17,20 @@ const listen = new Set([
   '/api/belege',
   '/api/belege/zaehler',
   '/api/dashboard',
+  '/api/dashboards',
   '/api/korrespondenten',
   '/api/tags',
   '/api/kategorien',
 ])
 
+const kachelDaten = /^\/api\/dashboards\/[^/]+\/kacheln\/[^/]+\/daten$/
+
 /**
- * Listen → NetworkFirst. Nicht StaleWhileRevalidate: das Neuladen nach einer Änderung bekam sonst den alten
- * Stand aus dem Cache, und die Änderung erschien erst nach einem weiteren Laden der Seite.
+ * Listen und Kacheldaten → NetworkFirst. Nicht StaleWhileRevalidate: das Neuladen nach einer Änderung bekam sonst den
+ * alten Stand aus dem Cache, und die Änderung erschien erst nach einem weiteren Laden der Seite.
  */
 export function istListe(pfad: string): boolean {
-  return listen.has(pfad)
+  return listen.has(pfad) || kachelDaten.test(pfad)
 }
 
 /**

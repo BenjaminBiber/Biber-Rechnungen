@@ -11,6 +11,7 @@ import * as belege from './belege'
 import * as benachrichtigungen from './benachrichtigungen'
 import * as benutzer from './benutzer'
 import * as dashboard from './dashboard'
+import * as dashboards from './dashboards'
 import * as einstellungen from './einstellungen'
 import * as exporte from './export'
 import * as importe from './import'
@@ -33,6 +34,7 @@ const module = {
   benachrichtigungen,
   benutzer,
   dashboard,
+  dashboards,
   einstellungen,
   export: exporte,
   import: importe,
@@ -135,6 +137,12 @@ const zuordnung: Record<string, `${keyof typeof module}.${string}` | null> = {
   deleteStammartikelArtikel: 'artikel.useStammartikelArtikelEntfernen',
   getAuswertungDashboard: 'dashboard.useDashboard',
   postAuswertungAbfrage: 'auswertung.useAuswertungVorschau',
+  getDashboardsListe: 'dashboards.useDashboards',
+  postDashboardsListe: 'dashboards.useDashboardAnlegen',
+  putDashboardsEinzeln: 'dashboards.useDashboardSpeichern',
+  deleteDashboardsEinzeln: 'dashboards.useDashboardLoeschen',
+  putDashboardsReihenfolge: 'dashboards.useDashboardReihenfolge',
+  getDashboardsKachelDaten: 'dashboards.useKachelDaten',
   getSystemInfoStatus: 'dashboard.useSystemStatus',
   getSystemInfoBackup: 'dashboard.useBackupStatus',
   postExportVorschau: 'export.useExportVorschau',
