@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Infrastructure.Persistenz;
+using Biber.Invoice.Infrastructure.Persistenz.Konfiguration;
 using Biber.Invoice.IntegrationTests.Infrastruktur;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -396,6 +398,73 @@ public sealed class SchemaTests(ApiFabrik fabrik)
         fehler.SqlState.ShouldBe(PostgresErrorCodes.ForeignKeyViolation);
     }
 
+    // Die Dashboard-Tests leeren die Datenbank: andere Testklassen hinterlassen „Überblick" und „Mobil".
+    [Fact]
+    public async Task Dashboard_Definition_ist_jsonb()
+    {
+        await fabrik.ZuruecksetzenAsync();
+        const string definition =
+            """{"schema":1,"kacheln":[{"id":"d1000000-0000-4000-8000-000000000001","titel":"Kosten","art":"Fertig"}]}""";
+
+        var gespeichert = await fabrik.SpeichernAsync(NeuesDashboard("Roundtrip", definition: definition));
+        var geladen = await LadenAsync<Dashboard>(d => d.Id == gespeichert.Id);
+
+        // jsonb normalisiert Leerzeichen und Schlüsselreihenfolge – verglichen wird der Inhalt.
+        JsonNode.DeepEquals(JsonNode.Parse(geladen.Definition), JsonNode.Parse(definition)).ShouldBeTrue();
+        (geladen.Name, geladen.Reihenfolge, geladen.IstMobil, geladen.Version, geladen.GeaendertAm)
+            .ShouldBe(("Roundtrip", 0, false, 1, Jetzt));
+    }
+
+    [Fact]
+    public async Task Dashboard_Name_ist_eindeutig()
+    {
+        await fabrik.ZuruecksetzenAsync();
+        await fabrik.SpeichernAsync(NeuesDashboard("Doppelt"));
+
+        var fehler = await Should.ThrowAsync<DbUpdateException>(() => fabrik.SpeichernAsync(NeuesDashboard("Doppelt")));
+
+        var postgres = fehler.InnerException.ShouldBeOfType<PostgresException>();
+        postgres.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+        postgres.ConstraintName.ShouldBe(DashboardKonfiguration.NameIndex);
+    }
+
+    [Fact]
+    public async Task Dashboard_nur_eines_ist_mobil()
+    {
+        await fabrik.ZuruecksetzenAsync();
+        await fabrik.SpeichernAsync(NeuesDashboard("Eins"));
+        await fabrik.SpeichernAsync(NeuesDashboard("Zwei"));
+        await fabrik.SpeichernAsync(NeuesDashboard("Unterwegs", mobil: true));
+
+        var fehler = await Should.ThrowAsync<DbUpdateException>(
+            () => fabrik.SpeichernAsync(NeuesDashboard("Auch unterwegs", mobil: true)));
+
+        var postgres = fehler.InnerException.ShouldBeOfType<PostgresException>();
+        postgres.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+        postgres.ConstraintName.ShouldBe(DashboardKonfiguration.MobilIndex);
+    }
+
+    [Fact]
+    public async Task Dashboard_Version_ist_Concurrency_Token()
+    {
+        await fabrik.ZuruecksetzenAsync();
+        var dashboard = await fabrik.SpeichernAsync(NeuesDashboard("Konkurrenz"));
+        using var ersterScope = fabrik.ErzeugeScope();
+        using var zweiterScope = fabrik.ErzeugeScope();
+        var erster = ersterScope.ServiceProvider.GetRequiredService<BiberDbContext>();
+        var zweiter = zweiterScope.ServiceProvider.GetRequiredService<BiberDbContext>();
+        var a = await erster.Dashboards.SingleAsync(d => d.Id == dashboard.Id);
+        var b = await zweiter.Dashboards.SingleAsync(d => d.Id == dashboard.Id);
+
+        a.Name = "Erster";
+        a.Version++;
+        await erster.SaveChangesAsync();
+        b.Name = "Zweiter";
+        b.Version++;
+
+        await Should.ThrowAsync<DbUpdateConcurrencyException>(() => zweiter.SaveChangesAsync());
+    }
+
     private static Benachrichtigung Benachrichtigung(string? schluessel) => new()
     {
         Id = Guid.NewGuid(),
@@ -424,4 +493,14 @@ public sealed class SchemaTests(ApiFabrik fabrik)
         var fehler = await Should.ThrowAsync<DbUpdateException>(() => fabrik.SpeichernAsync(entitaet));
         fehler.InnerException.ShouldBeOfType<PostgresException>().SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
     }
+
+    private static Dashboard NeuesDashboard(string name, bool mobil = false, string? definition = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = name,
+        IstMobil = mobil,
+        Version = 1,
+        Definition = definition ?? """{"schema":1,"kacheln":[]}""",
+        GeaendertAm = Jetzt,
+    };
 }

@@ -8,6 +8,7 @@ import type {
   Benachrichtigung,
   Benutzer,
   Dashboard,
+  DashboardDefinition,
   DiAnalyse,
   DiVerbrauch,
   Einstellungen,
@@ -35,6 +36,7 @@ import { belegHistorien, belege } from './fixtures/belege'
 import { benachrichtigungen } from './fixtures/benachrichtigungen'
 import { benutzerListe } from './fixtures/benutzer'
 import { backupStatus, dashboard, diVerbrauch, systemStatus } from './fixtures/dashboard'
+import { dashboards } from './fixtures/dashboards'
 import { diAnalysen } from './fixtures/diAnalysen'
 import { einstellungen, integritaetsLaeufe, loeschbar, mailStatus, verfahrensdoku } from './fixtures/einstellungen'
 import { exportLaeufe } from './fixtures/export'
@@ -77,6 +79,8 @@ export type MockZustand = {
   /** Im Mock hochgeladene Vorgänge – sie laufen bei jedem Abruf einen Schritt weiter. */
   simulierteVorgaenge: string[]
   dashboard: Dashboard
+  /** Dashboards des Baukastens (`/api/dashboards`). */
+  dashboards: DashboardDefinition[]
   systemStatus: SystemStatusEintrag[]
   backup: BackupStatus
   diVerbrauch: DiVerbrauch
@@ -124,6 +128,7 @@ function erzeuge(): MockZustand {
     importVorgaenge,
     simulierteVorgaenge: [],
     dashboard,
+    dashboards,
     systemStatus,
     backup: backupStatus,
     diVerbrauch,

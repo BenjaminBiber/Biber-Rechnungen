@@ -38,6 +38,7 @@ public class BiberDbContext(DbContextOptions<BiberDbContext> options)
     public DbSet<GespeicherteAnsicht> GespeicherteAnsichten => Set<GespeicherteAnsicht>();
     public DbSet<Bank> Banken => Set<Bank>();
     public DbSet<BankleitzahlenStand> BankleitzahlenStaende => Set<BankleitzahlenStand>();
+    public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

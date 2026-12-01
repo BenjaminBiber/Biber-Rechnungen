@@ -1259,6 +1259,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboards mit Kacheln (legt beim ersten Aufruf die Standards an) */
+        get: operations["getDashboardsListe"];
+        put?: never;
+        /** Dashboard anlegen */
+        post: operations["postDashboardsListe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/reihenfolge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reihenfolge der Dashboards setzen */
+        put: operations["putDashboardsReihenfolge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Dashboard speichern */
+        put: operations["putDashboardsEinzeln"];
+        post?: never;
+        /** Dashboard löschen */
+        delete: operations["deleteDashboardsEinzeln"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{id}/kacheln/{kachelId}/daten": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ergebnis einer Auswertungs-Kachel */
+        get: operations["getDashboardsKachelDaten"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/status": {
         parameters: {
             query?: never;
@@ -2388,6 +2458,19 @@ export interface components {
         CodeDto: {
             code: string;
         };
+        DashboardDefinitionDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            reihenfolge: number;
+            istMobil: boolean;
+            /** Format: int32 */
+            version: number;
+            kacheln: components["schemas"]["KachelDto"][];
+            /** Format: int32 */
+            uebersprungeneKacheln: number;
+        };
         DashboardDto: {
             kosten: components["schemas"]["DashboardKennzahlDto"];
             kostenJahr: components["schemas"]["DashboardKennzahlDto"];
@@ -2415,6 +2498,16 @@ export interface components {
             vergleichszeitraum?: string | null;
             /** Format: int32 */
             aeltesteTage?: number | null;
+        };
+        DashboardReihenfolgeDto: {
+            ids: string[];
+        };
+        DashboardSpeichernDto: {
+            name: string;
+            istMobil: boolean;
+            /** Format: int32 */
+            version: number;
+            kacheln: components["schemas"]["KachelDto"][];
         };
         /** @enum {string} */
         DashboardZeitraum: "Monat" | "Quartal" | "Jahr";
@@ -2659,6 +2752,8 @@ export interface components {
         };
         /** @enum {string} */
         ExtraktionsQuelle: "XRechnung" | "ZUGFeRD" | "DocumentIntelligence" | "Manuell";
+        /** @enum {string} */
+        FertigKachel: "ZuPruefenListe" | "OffenUndUeberfaellig" | "Skonto" | "Preisaenderungen" | "Vorsteuer" | "AblageUndSicherung" | "DiVerbrauch";
         GeloeschterBelegDto: {
             /** Format: uuid */
             id: string;
@@ -2745,6 +2840,27 @@ export interface components {
             /** Format: int32 */
             anzahlAbweichungen: number;
             abweichungen: string[];
+        };
+        /** @enum {string} */
+        KachelArt: "Auswertung" | "Fertig";
+        KachelDto: {
+            /** Format: uuid */
+            id: string;
+            titel: string;
+            art: components["schemas"]["KachelArt"];
+            layout: components["schemas"]["KachelLayoutDto"];
+            auswertung?: components["schemas"]["AuswertungKachelDto"] | null;
+            fertig?: components["schemas"]["FertigKachel"] | null;
+        };
+        KachelLayoutDto: {
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
+            /** Format: int32 */
+            b: number;
+            /** Format: int32 */
+            h: number;
         };
         KategorieAendernDto: {
             name: string;
@@ -6015,6 +6131,238 @@ export interface operations {
             400: components["responses"]["Ungueltig"];
             401: components["responses"]["NichtAngemeldet"];
             403: components["responses"]["KeinRecht"];
+        };
+    };
+    getDashboardsListe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDefinitionDto"][];
+                };
+            };
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+        };
+    };
+    postDashboardsListe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardSpeichernDto"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDefinitionDto"];
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            /** @description Gleichzeitige Änderung; bitte neu laden */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        type?: string;
+                        title?: string;
+                        /** Format: int32 */
+                        status?: number;
+                        detail?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putDashboardsReihenfolge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardReihenfolgeDto"];
+            };
+        };
+        responses: {
+            /** @description Erledigt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            /** @description Gleichzeitige Änderung; bitte neu laden */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        type?: string;
+                        title?: string;
+                        /** Format: int32 */
+                        status?: number;
+                        detail?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putDashboardsEinzeln: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardSpeichernDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDefinitionDto"];
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            404: components["responses"]["NichtGefunden"];
+            /** @description Version veraltet oder gleichzeitige Änderung */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        type?: string;
+                        title?: string;
+                        /** Format: int32 */
+                        status?: number;
+                        detail?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteDashboardsEinzeln: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erledigt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            404: components["responses"]["NichtGefunden"];
+            /** @description Version veraltet, letztes Dashboard oder gleichzeitige Änderung */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        type?: string;
+                        title?: string;
+                        /** Format: int32 */
+                        status?: number;
+                        detail?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getDashboardsKachelDaten: {
+        parameters: {
+            query?: {
+                zeitraum?: "Monat" | "Quartal" | "Jahr";
+                jahr?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                kachelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuswertungErgebnisDto"];
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+            404: components["responses"]["NichtGefunden"];
         };
     };
     getSystemInfoStatus: {

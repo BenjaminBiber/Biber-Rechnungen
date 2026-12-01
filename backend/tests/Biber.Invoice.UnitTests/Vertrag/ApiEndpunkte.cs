@@ -72,6 +72,13 @@ internal static class ApiEndpunkte
 
     private static readonly Fehlerantwort[] ArtikelVergeben = [new(409, "Ein Artikel gehört schon zu einem anderen Stammartikel")];
 
+    private static readonly Fehlerantwort[] DashboardGleichzeitig = [new(409, "Gleichzeitige Änderung; bitte neu laden")];
+
+    private static readonly Fehlerantwort[] DashboardVeraltet = [new(409, "Version veraltet oder gleichzeitige Änderung")];
+
+    private static readonly Fehlerantwort[] DashboardLoeschen =
+        [new(409, "Version veraltet, letztes Dashboard oder gleichzeitige Änderung")];
+
     public static readonly IReadOnlyList<Endpunkt> Alle =
     [
         // Auth
@@ -191,6 +198,39 @@ internal static class ApiEndpunkte
         Post(AuswertungRouten.Abfrage, R.Lesen, "Auswertung einer Kachel berechnen (Editor-Vorschau)") with
         {
             Body = typeof(AuswertungAbfrageDto),
+            Antwort = typeof(AuswertungErgebnisDto),
+        },
+        Get(Dashboards.Liste, R.Lesen, "Dashboards mit Kacheln (legt beim ersten Aufruf die Standards an)") with
+        {
+            Antwort = typeof(DashboardDefinitionDto[]),
+        },
+        Post(Dashboards.Liste, R.Admin, "Dashboard anlegen") with
+        {
+            Body = typeof(DashboardSpeichernDto),
+            Antwort = typeof(DashboardDefinitionDto),
+            Status = 201,
+            Fehler = DashboardGleichzeitig,
+        },
+        Put(Dashboards.Reihenfolge, R.Admin, "Reihenfolge der Dashboards setzen") with
+        {
+            Body = typeof(DashboardReihenfolgeDto),
+            Status = 204,
+            Fehler = DashboardGleichzeitig,
+        },
+        Put(Dashboards.Einzeln, R.Admin, "Dashboard speichern") with
+        {
+            Body = typeof(DashboardSpeichernDto),
+            Antwort = typeof(DashboardDefinitionDto),
+            Fehler = DashboardVeraltet,
+        },
+        Delete(Dashboards.Einzeln, R.Admin, "Dashboard löschen") with
+        {
+            Query = [new("version", typeof(int), Pflicht: true)],
+            Fehler = DashboardLoeschen,
+        },
+        Get(Dashboards.KachelDaten, R.Lesen, "Ergebnis einer Auswertungs-Kachel") with
+        {
+            Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr],
             Antwort = typeof(AuswertungErgebnisDto),
         },
         Get(SystemInfo.Status, R.Lesen, "Systemstatus aller Module") with { Antwort = typeof(SystemStatusEintragDto[]) },

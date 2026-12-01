@@ -60,6 +60,9 @@
       "name": "Auswertung"
     },
     {
+      "name": "Dashboards"
+    },
+    {
       "name": "SystemInfo"
     },
     {
@@ -4491,6 +4494,427 @@
         }
       }
     },
+    "/api/dashboards": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Dashboards mit Kacheln (legt beim ersten Aufruf die Standards an)",
+        "operationId": "getDashboardsListe",
+        "x-richtlinie": "Lesen",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardDefinitionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Dashboard anlegen",
+        "operationId": "postDashboardsListe",
+        "x-richtlinie": "Admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardSpeichernDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Angelegt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDefinitionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "409": {
+            "description": "Gleichzeitige Änderung; bitte neu laden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "ProblemDetails nach RFC 9457",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/reihenfolge": {
+      "put": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Reihenfolge der Dashboards setzen",
+        "operationId": "putDashboardsReihenfolge",
+        "x-richtlinie": "Admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardReihenfolgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Erledigt"
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "409": {
+            "description": "Gleichzeitige Änderung; bitte neu laden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "ProblemDetails nach RFC 9457",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{id}": {
+      "put": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Dashboard speichern",
+        "operationId": "putDashboardsEinzeln",
+        "x-richtlinie": "Admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardSpeichernDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDefinitionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "404": {
+            "$ref": "#/components/responses/NichtGefunden"
+          },
+          "409": {
+            "description": "Version veraltet oder gleichzeitige Änderung",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "ProblemDetails nach RFC 9457",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Dashboard löschen",
+        "operationId": "deleteDashboardsEinzeln",
+        "x-richtlinie": "Admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Erledigt"
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "404": {
+            "$ref": "#/components/responses/NichtGefunden"
+          },
+          "409": {
+            "description": "Version veraltet, letztes Dashboard oder gleichzeitige Änderung",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "ProblemDetails nach RFC 9457",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{id}/kacheln/{kachelId}/daten": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Ergebnis einer Auswertungs-Kachel",
+        "operationId": "getDashboardsKachelDaten",
+        "x-richtlinie": "Lesen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kachelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zeitraum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Monat",
+                "Quartal",
+                "Jahr"
+              ],
+              "default": "Monat"
+            }
+          },
+          {
+            "name": "jahr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuswertungErgebnisDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Ungueltig"
+          },
+          "401": {
+            "$ref": "#/components/responses/NichtAngemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/KeinRecht"
+          },
+          "404": {
+            "$ref": "#/components/responses/NichtGefunden"
+          }
+        }
+      }
+    },
     "/api/system/status": {
       "get": {
         "tags": [
@@ -8224,6 +8648,48 @@
           "code"
         ]
       },
+      "DashboardDefinitionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reihenfolge": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "istMobil": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kacheln": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KachelDto"
+            }
+          },
+          "uebersprungeneKacheln": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reihenfolge",
+          "istMobil",
+          "version",
+          "kacheln",
+          "uebersprungeneKacheln"
+        ]
+      },
       "DashboardDto": {
         "type": "object",
         "properties": {
@@ -8349,6 +8815,48 @@
         },
         "required": [
           "anzahl"
+        ]
+      },
+      "DashboardReihenfolgeDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "DashboardSpeichernDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "istMobil": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kacheln": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KachelDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "istMobil",
+          "version",
+          "kacheln"
         ]
       },
       "DashboardZeitraum": {
@@ -9245,6 +9753,18 @@
           "Manuell"
         ]
       },
+      "FertigKachel": {
+        "type": "string",
+        "enum": [
+          "ZuPruefenListe",
+          "OffenUndUeberfaellig",
+          "Skonto",
+          "Preisaenderungen",
+          "Vorsteuer",
+          "AblageUndSicherung",
+          "DiVerbrauch"
+        ]
+      },
       "GeloeschterBelegDto": {
         "type": "object",
         "properties": {
@@ -9588,6 +10108,84 @@
           "anzahlDateien",
           "anzahlAbweichungen",
           "abweichungen"
+        ]
+      },
+      "KachelArt": {
+        "type": "string",
+        "enum": [
+          "Auswertung",
+          "Fertig"
+        ]
+      },
+      "KachelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titel": {
+            "type": "string"
+          },
+          "art": {
+            "$ref": "#/components/schemas/KachelArt"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/KachelLayoutDto"
+          },
+          "auswertung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungKachelDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fertig": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FertigKachel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "titel",
+          "art",
+          "layout"
+        ]
+      },
+      "KachelLayoutDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "b": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "h": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "b",
+          "h"
         ]
       },
       "KategorieAendernDto": {

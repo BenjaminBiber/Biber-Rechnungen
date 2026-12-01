@@ -820,6 +820,56 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                     b.ToTable("benutzer", (string)null);
                 });
 
+            modelBuilder.Entity("Biber.Invoice.Domain.Entitaeten.Dashboard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<DateTimeOffset>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<bool>("IstMobil")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ist_mobil");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Reihenfolge")
+                        .HasColumnType("integer")
+                        .HasColumnName("reihenfolge");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dashboard");
+
+                    b.HasIndex("IstMobil")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dashboard_ist_mobil")
+                        .HasFilter("ist_mobil");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dashboard_name");
+
+                    b.ToTable("dashboard");
+                });
+
             modelBuilder.Entity("Biber.Invoice.Domain.Entitaeten.DiVerbrauch", b =>
                 {
                     b.Property<DateOnly>("Monat")

@@ -129,3 +129,56 @@ public sealed record AuswertungZeileDto(
 
 /// <summary>Anteil einer Unterteilung an einer Zeile.</summary>
 public sealed record AuswertungTeilDto(string Schluessel, string Bezeichnung, Guid? Id, string? Farbe, decimal Wert);
+
+/// <summary>Art einer Kachel: Auswertung (Abfrage-Engine) oder Fertigkachel (bestehende Spezialkarte).</summary>
+public enum KachelArt
+{
+    Auswertung,
+    Fertig,
+}
+
+/// <summary>Die heutigen Spezialkarten als Fertigkacheln. Neue Werte nur anhängen.</summary>
+public enum FertigKachel
+{
+    ZuPruefenListe,
+    OffenUndUeberfaellig,
+    Skonto,
+    Preisaenderungen,
+    Vorsteuer,
+    AblageUndSicherung,
+    DiVerbrauch,
+}
+
+/// <summary>Position und Größe im 12-Spalten-Raster: <see cref="B"/> Breite in Spalten, <see cref="H"/> Höhe in Zeilen.</summary>
+public sealed record KachelLayoutDto(int X, int Y, int B, int H);
+
+/// <summary>
+/// Eine Kachel. Bei <see cref="KachelArt.Auswertung"/> ist <see cref="Auswertung"/> gesetzt, bei
+/// <see cref="KachelArt.Fertig"/> ist es <see cref="Fertig"/>; das jeweils andere ist <c>null</c>.
+/// </summary>
+public sealed record KachelDto(
+    Guid Id,
+    string Titel,
+    KachelArt Art,
+    KachelLayoutDto Layout,
+    AuswertungKachelDto? Auswertung,
+    FertigKachel? Fertig);
+
+/// <summary>
+/// Ein Dashboard mit allen lesbaren Kacheln. <see cref="UebersprungeneKacheln"/> zählt gespeicherte Kacheln, die sich
+/// nicht lesen ließen oder gegen die Regeln verstoßen; sie fehlen in <see cref="Kacheln"/>.
+/// </summary>
+public sealed record DashboardDefinitionDto(
+    Guid Id,
+    string Name,
+    int Reihenfolge,
+    bool IstMobil,
+    int Version,
+    KachelDto[] Kacheln,
+    int UebersprungeneKacheln);
+
+/// <summary>Body von POST und PUT. <see cref="Version"/> ist die geladene Version (PUT); beim Anlegen wird sie ignoriert.</summary>
+public sealed record DashboardSpeichernDto(string Name, bool IstMobil, int Version, KachelDto[] Kacheln);
+
+/// <summary>Neue Reihenfolge: jede Dashboard-ID genau einmal.</summary>
+public sealed record DashboardReihenfolgeDto(Guid[] Ids);

@@ -13,5 +13,6 @@ public sealed class AuswertungModul : IDienstModul
         dienste.AddScoped<IAuswertungsDienst, AuswertungsDienst>();
         dienste.AddScoped<IAuswertungsAbfrage, AuswertungsAbfrage>();
         dienste.AddScoped<SystemStatusSammler>();
+        dienste.AddScoped<DashboardsDienst>();
     }
 }

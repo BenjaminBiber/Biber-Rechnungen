@@ -48,6 +48,21 @@ export const kachelRegeln = {
   ohneVorjahr: ['Gesamt'],
   limit: { minimum: 1, maximum: 50 },
   maxFilterIds: 50,
+  layout: {
+    spalten: 12,
+    maxHoehe: 24,
+    maxY: 999,
+    mindestgroesse: {
+      Zahl: { b: 2, h: 2 },
+      Balken: { b: 4, h: 3 },
+      Linie: { b: 4, h: 3 },
+      Ring: { b: 3, h: 3 },
+      Rangliste: { b: 3, h: 3 },
+      Tabelle: { b: 3, h: 3 },
+    },
+    fertigMindestgroesse: { b: 3, h: 3 },
+  },
+  dashboard: { maxKacheln: 40, maxTitelLaenge: 100, maxNameLaenge: 100 },
 } satisfies {
   anzeigen: Record<AuswertungAnzeige, AuswertungGruppierung[]>
   zeitachsen: AuswertungGruppierung[]
@@ -61,6 +76,14 @@ export const kachelRegeln = {
   ohneVorjahr: AuswertungZeitraum[]
   limit: { minimum: number; maximum: number }
   maxFilterIds: number
+  layout: {
+    spalten: number
+    maxHoehe: number
+    maxY: number
+    mindestgroesse: Record<AuswertungAnzeige, { b: number; h: number }>
+    fertigMindestgroesse: { b: number; h: number }
+  }
+  dashboard: { maxKacheln: number; maxTitelLaenge: number; maxNameLaenge: number }
 }
 
 const r = kachelRegeln
