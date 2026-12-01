@@ -277,6 +277,7 @@ export function Zeilenmenue({ beleg }: { beleg: BelegListeneintrag }) {
           <KategorieAuswahl
             wert={detail?.kategorie?.id ?? beleg.kategorie?.id ?? null}
             onAendern={kategorieSetzen}
+            neuAnlegenErlaubt
             ausloeser={
               <button ref={kategorieKnopf} type="button" tabIndex={-1} aria-hidden="true" className={versteckt} />
             }

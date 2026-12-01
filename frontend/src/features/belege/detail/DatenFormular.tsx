@@ -28,6 +28,7 @@ import { ibanFormatieren } from '@/lib/iban'
 import { cn } from '@/lib/utils'
 import { BetraegeBereich } from './BetraegeBereich'
 import { istZuPruefen, seitenText } from './gemeinsam'
+import { KorrespondentBearbeitenDialog } from './KorrespondentBearbeitenDialog'
 import {
   ausBeleg,
   fehlerOhneFeld,
@@ -169,6 +170,7 @@ export function DatenFormular({
   const [entwurf, setEntwurf] = useState<Formular | null>(null)
   const [fehler, setFehler] = useState<FeldFehler>({})
   const [status, setStatus] = useState<Status>('bereit')
+  const [korrespondentBearbeiten, setKorrespondentBearbeiten] = useState(false)
   // Stand vor dem letzten Speichern – „Rückgängig“ speichert ihn wieder.
   const [rueckgaengig, setRueckgaengig] = useState<Formular | null>(null)
   // Wert jedes Felds vor seiner ersten Änderung in dieser Ansicht; bleibt nach dem Auto-Save erhalten.
@@ -334,10 +336,26 @@ export function DatenFormular({
     korrespondent?.name ?? (werte.korrespondentId === beleg.korrespondent?.id ? beleg.korrespondent?.name : undefined)
   const korrespondentLogo =
     korrespondent?.logo ?? (werte.korrespondentId === beleg.korrespondent?.id ? beleg.logo : undefined)
-  const korrespondentHinweis =
+  const erkennungText =
     werte.korrespondentId !== (beleg.korrespondent?.id ?? null)
       ? 'manuell zugeordnet'
       : erkennung[beleg.korrespondentErkennung]
+  // Neue (noch ungeprüfte) Korrespondenten legt die Pipeline an – ihre Stammdaten lassen sich gleich hier prüfen.
+  const korrespondentIstNeu = !nurLesen && korrespondent?.istNeu === true
+  const korrespondentHinweis = korrespondentIstNeu ? (
+    <>
+      {erkennungText && `${erkennungText} · `}
+      <button
+        type="button"
+        className="cursor-pointer border-0 bg-transparent p-0 font-medium text-akzent-text hover:underline focus-visible:outline-2 focus-visible:outline-akzent"
+        onClick={() => setKorrespondentBearbeiten(true)}
+      >
+        Neuen Korrespondenten bearbeiten
+      </button>
+    </>
+  ) : (
+    erkennungText
+  )
   const kategorieName =
     kategorien.find((k) => k.id === werte.kategorieId)?.name ??
     (werte.kategorieId === beleg.kategorie?.id ? beleg.kategorie?.name : undefined)
@@ -411,355 +429,367 @@ export function DatenFormular({
   const sonstigeFehler = fehlerOhneFeld(fehler)
 
   return (
-    <form
-      className="flex flex-col gap-[18px]"
-      aria-label="Daten"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void speichern(true)
-      }}
-      onBlur={(e) => {
-        // Textfelder speichern beim Verlassen; Auswahlfelder speichern schon bei der Änderung (`setze(…, true)`).
-        const name = e.target instanceof HTMLInputElement ? e.target.name : ''
-        if (nurLesen || !name) return
-        beruehrt.current.add(name)
-        void speichern()
-      }}
-    >
-      {sonstigeFehler.length > 0 && (
-        <div role="alert" className="flex gap-2 rounded-lg bg-rot-flaeche px-3 py-2.5 text-sm text-rot-text">
-          <Icon name="cloud_off" className="text-[18px]" />
-          <span>Nicht gespeichert: {sonstigeFehler.join(' ')}</span>
-        </div>
-      )}
-      <Feld
-        id={`${id}-titel`}
-        label="Titel"
-        hinweis={nurLesen ? undefined : 'Wird in der Übersicht angezeigt. Leer = Rechnungsnummer bzw. Korrespondent.'}
-        fehler={fehler.titel}
-        onZuruecksetzen={frageStellen}
-        vorher={vorherVon('titel')}
+    <>
+      <form
+        className="flex flex-col gap-[18px]"
+        aria-label="Daten"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void speichern(true)
+        }}
+        onBlur={(e) => {
+          // Textfelder speichern beim Verlassen; Auswahlfelder speichern schon bei der Änderung (`setze(…, true)`).
+          const name = e.target instanceof HTMLInputElement ? e.target.name : ''
+          if (nurLesen || !name) return
+          beruehrt.current.add(name)
+          void speichern()
+        }}
       >
-        <input onChange={(e) => setze('titel', e.target.value)} {...eingabe('titel')} maxLength={MAX_TITEL} />
-      </Feld>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
-        <Feld
-          id={`${id}-korrespondent`}
-          label="Korrespondent"
-          hinweis={korrespondentHinweis}
-          fehler={fehler.korrespondentId}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('korrespondentId', { anzeige: korrespondentNameVon })}
-        >
-          <KorrespondentAuswahl
-            wert={werte.korrespondentId}
-            onAendern={(k) => setze('korrespondentId', k, true)}
-            ausloeser={
-              <button type="button" id={`${id}-korrespondent`} className={auswahlKnopf} disabled={nurLesen}>
-                {korrespondentLogo && <KorrespondentLogo logo={korrespondentLogo} groesse={22} ton="orange" />}
-                <span className="min-w-0 flex-1 truncate">{korrespondentName ?? 'Kein Korrespondent'}</span>
-                {!nurLesen && <Icon name="expand_more" className="text-gedaempft" />}
-              </button>
-            }
-          />
-        </Feld>
-        {istZuPruefen(beleg) && beleg.bankverbindungen.length > 0 && (
-          <Feld id={`${id}-iban`} label="IBAN laut Beleg" hinweis={ibanAbgleich}>
-            <div className="flex flex-col gap-2">
-              {beleg.bankverbindungen.map((b, i) => {
-                // Bankname (aus der Bankleitzahl, nur deutsche IBANs) und BIC je IBAN, z. B. „Commerzbank · BIC COBADEFFXXX“
-                const bankId = b.bank || b.bic ? `${id}-iban-${i}-bank` : undefined
-                return (
-                  <div key={b.iban}>
-                    <input
-                      id={i === 0 ? `${id}-iban` : undefined}
-                      aria-label={i === 0 ? undefined : `IBAN laut Beleg ${i + 1}`}
-                      aria-describedby={bankId}
-                      className="eingabe mono"
-                      value={ibanFormatieren(b.iban)}
-                      readOnly
-                    />
-                    {bankId && (
-                      <span id={bankId} className="hinweis">
-                        {b.bank}
-                        {b.bank && b.bic && ' · '}
-                        {b.bic && <span className="whitespace-nowrap">BIC {b.bic}</span>}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </Feld>
+        {sonstigeFehler.length > 0 && (
+          <div role="alert" className="flex gap-2 rounded-lg bg-rot-flaeche px-3 py-2.5 text-sm text-rot-text">
+            <Icon name="cloud_off" className="text-[18px]" />
+            <span>Nicht gespeichert: {sonstigeFehler.join(' ')}</span>
+          </div>
         )}
         <Feld
-          id={`${id}-belegart`}
-          label="Belegart"
-          fehler={fehler.belegart}
+          id={`${id}-titel`}
+          label="Titel"
+          hinweis={nurLesen ? undefined : 'Wird in der Übersicht angezeigt. Leer = Rechnungsnummer bzw. Korrespondent.'}
+          fehler={fehler.titel}
           onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('belegart')}
+          vorher={vorherVon('titel')}
         >
-          <select
-            id={`${id}-belegart`}
-            ref={belegartRef}
-            className="eingabe"
-            value={werte.belegart}
-            disabled={nurLesen}
-            aria-invalid={fehler.belegart ? true : undefined}
-            aria-describedby={fehler.belegart ? `${id}-belegart-fehler` : undefined}
-            onChange={(e) => setze('belegart', e.target.value as Belegart, true)}
+          <input onChange={(e) => setze('titel', e.target.value)} {...eingabe('titel')} maxLength={MAX_TITEL} />
+        </Feld>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
+          <Feld
+            id={`${id}-korrespondent`}
+            label="Korrespondent"
+            hinweis={korrespondentHinweis}
+            fehler={fehler.korrespondentId}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('korrespondentId', { anzeige: korrespondentNameVon })}
           >
-            {belegarten.map((art) => (
-              <option key={art}>{art}</option>
-            ))}
-          </select>
-        </Feld>
-        <Feld
-          id={`${id}-rechnungsnummer`}
-          label="Rechnungsnummer"
-          fehler={fehler.rechnungsnummer}
-          onZuruecksetzen={frageStellen}
-          vorher={vorherVon('rechnungsnummer', { mono: true })}
-        >
-          <input onChange={(e) => setze('rechnungsnummer', e.target.value)} {...eingabe('rechnungsnummer', 'mono')} />
-        </Feld>
-        <Feld
-          id={`${id}-rechnungsdatum`}
-          label="Rechnungsdatum"
-          fehler={fehler.rechnungsdatum}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('rechnungsdatum')}
-        >
-          <Datumseingabe
-            {...eingabe('rechnungsdatum')}
-            wert={werte.rechnungsdatum}
-            onAendern={(t) => setze('rechnungsdatum', t)}
-            onGewaehlt={() => void speichern()}
-          />
-        </Feld>
-        <Feld
-          id={`${id}-leistung`}
-          label="Leistungsdatum / -zeitraum"
-          fehler={fehler.leistung}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('leistung')}
-        >
-          <Datumseingabe
-            {...eingabe('leistung')}
-            zeitraum
-            wert={werte.leistung}
-            onAendern={(t) => setze('leistung', t)}
-            onGewaehlt={() => void speichern()}
-          />
-        </Feld>
-        <Feld
-          id={`${id}-faelligkeitsdatum`}
-          label="Fällig am"
-          fehler={fehler.faelligkeitsdatum}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('faelligkeitsdatum')}
-        >
-          <Datumseingabe
-            {...eingabe('faelligkeitsdatum')}
-            wert={werte.faelligkeitsdatum}
-            onAendern={(t) => setze('faelligkeitsdatum', t)}
-            onGewaehlt={() => void speichern()}
-          />
-        </Feld>
-        <Feld
-          id={`${id}-kategorie`}
-          label="Kategorie"
-          hinweis={kategorieHinweis}
-          fehler={fehler.kategorieId}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('kategorieId', { anzeige: kategorieNameVon })}
-        >
-          <KategorieAuswahl
-            wert={werte.kategorieId}
-            onAendern={(k) => setze('kategorieId', k, true)}
-            leerText={defaultName ? `Leer lassen = Default: ${defaultName}` : undefined}
-            ausloeser={
-              <button type="button" id={`${id}-kategorie`} className={auswahlKnopf} disabled={nurLesen}>
-                <span className="min-w-0 flex-1 truncate">{kategorieName ?? 'Keine Kategorie'}</span>
-                {!nurLesen && <Icon name="expand_more" className="text-gedaempft" />}
-              </button>
-            }
-          />
-        </Feld>
-        <Feld
-          id={`${id}-waehrung`}
-          label="Währung"
-          fehler={fehler.waehrung}
-          onZuruecksetzen={frageStellen}
-          rechtsBelegt
-          vorher={vorherVon('waehrung')}
-        >
-          <select
-            id={`${id}-waehrung`}
-            className="eingabe"
-            value={werte.waehrung}
-            disabled={nurLesen}
-            onChange={(e) => setze('waehrung', e.target.value, true)}
-          >
-            {waehrungen.map((w) => (
-              <option key={w}>{w}</option>
-            ))}
-          </select>
-        </Feld>
-      </div>
-
-      <div>
-        <span className="label">Tags</span>
-        <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[8px] border border-eingabe-rand px-2 py-1.5">
-          {beleg.tags.map((tag) =>
-            tag.istSystem ? (
-              <span key={tag.id} title="System-Tag, wird nur durch Bestätigen entfernt">
-                <Chip ton="orange" icon="lock">
-                  {tag.name}
-                </Chip>
-              </span>
-            ) : (
-              <Chip
-                key={tag.id}
-                ton={tag.farbe as ChipTon}
-                onEntfernen={nurLesen ? undefined : () => void tagLoesen(tag.id)}
-              >
-                {tag.name}
-              </Chip>
-            ),
-          )}
-          {!nurLesen && (
-            <TagAuswahl
-              neuAnlegenErlaubt
-              gewaehlt={beleg.tags.map((t) => t.id)}
-              onAendern={(ids) => void tagsAendern(ids)}
+            <KorrespondentAuswahl
+              wert={werte.korrespondentId}
+              onAendern={(k) => setze('korrespondentId', k, true)}
               ausloeser={
-                <button
-                  type="button"
-                  className="cursor-pointer border-0 bg-transparent text-[13px] font-medium text-akzent-text"
-                >
-                  + Tag hinzufügen
+                <button type="button" id={`${id}-korrespondent`} className={auswahlKnopf} disabled={nurLesen}>
+                  {korrespondentLogo && <KorrespondentLogo logo={korrespondentLogo} groesse={22} ton="orange" />}
+                  <span className="min-w-0 flex-1 truncate">{korrespondentName ?? 'Kein Korrespondent'}</span>
+                  {korrespondent?.istNeu && <Chip ton="blau">neu</Chip>}
+                  {!nurLesen && <Icon name="expand_more" className="text-gedaempft" />}
                 </button>
               }
             />
+          </Feld>
+          {istZuPruefen(beleg) && beleg.bankverbindungen.length > 0 && (
+            <Feld id={`${id}-iban`} label="IBAN laut Beleg" hinweis={ibanAbgleich}>
+              <div className="flex flex-col gap-2">
+                {beleg.bankverbindungen.map((b, i) => {
+                  // Bankname (aus der Bankleitzahl, nur deutsche IBANs) und BIC je IBAN, z. B. „Commerzbank · BIC COBADEFFXXX“
+                  const bankId = b.bank || b.bic ? `${id}-iban-${i}-bank` : undefined
+                  return (
+                    <div key={b.iban}>
+                      <input
+                        id={i === 0 ? `${id}-iban` : undefined}
+                        aria-label={i === 0 ? undefined : `IBAN laut Beleg ${i + 1}`}
+                        aria-describedby={bankId}
+                        className="eingabe mono"
+                        value={ibanFormatieren(b.iban)}
+                        readOnly
+                      />
+                      {bankId && (
+                        <span id={bankId} className="hinweis">
+                          {b.bank}
+                          {b.bank && b.bic && ' · '}
+                          {b.bic && <span className="whitespace-nowrap">BIC {b.bic}</span>}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </Feld>
           )}
-          {nurLesen && beleg.tags.length === 0 && <span className="gedaempft text-[13px]">Keine Tags</span>}
-        </div>
-      </div>
-
-      <BetraegeBereich
-        werte={werte}
-        fehler={fehler}
-        nurLesen={nurLesen}
-        onZeile={setzeZeile}
-        onZeilen={(zeilen, sofort) => setze('steuerzeilen', zeilen, sofort)}
-        onKopf={(feld, wert) => setze(feld, wert, true)}
-      />
-
-      <ZahlungBereich beleg={beleg} nurLesen={nurLesen} />
-
-      <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-flaeche px-3.5 py-3 text-[13px] text-gedaempft-stark">
-        <Icon name={extraktion.quelle === 'Manuell' ? 'edit_note' : 'document_scanner'} />
-        <span className="flex-[1_1_200px]">
-          {extraktion.quelle === 'DocumentIntelligence' ? (
-            <>
-              Ausgelesen mit <strong className="text-text">Document Intelligence</strong> (prebuilt-invoice)
-              {extraktion.zeitpunkt && ` · ${formatDatumZeit(extraktion.zeitpunkt).replace(',', '')}`} ·{' '}
-              {seitenText(extraktion.seiten)}
-            </>
-          ) : extraktion.quelle === 'Manuell' ? (
-            'Manuell erfasst'
-          ) : (
-            `Aus E-Rechnung (${extraktion.quelle}) übernommen`
-          )}
-        </span>
-        {extraktion.quelle === 'DocumentIntelligence' && konfidenz !== null && (
-          <span className="flex items-center gap-1.5">
-            Konfidenz
-            <span
-              role="meter"
-              aria-label="Konfidenz"
-              aria-valuemin={0}
-              aria-valuemax={1}
-              aria-valuenow={konfidenz}
-              className="inline-block h-1.5 w-[70px] rounded-[3px] bg-rand"
+          <Feld
+            id={`${id}-belegart`}
+            label="Belegart"
+            fehler={fehler.belegart}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('belegart')}
+          >
+            <select
+              id={`${id}-belegart`}
+              ref={belegartRef}
+              className="eingabe"
+              value={werte.belegart}
+              disabled={nurLesen}
+              aria-invalid={fehler.belegart ? true : undefined}
+              aria-describedby={fehler.belegart ? `${id}-belegart-fehler` : undefined}
+              onChange={(e) => setze('belegart', e.target.value as Belegart, true)}
             >
-              <span
-                className={`block h-1.5 rounded-[3px] ${konfidenz < 0.8 ? 'bg-orange-text' : 'bg-gruen-text'}`}
-                style={{ width: `${Math.round(konfidenz * 100)}%` }}
-              />
-            </span>
-            <strong className={konfidenz < 0.8 ? 'text-orange-text' : 'text-gruen-text'}>
-              {formatZahl(konfidenz, 2)}
-            </strong>
-          </span>
-        )}
-      </div>
-
-      {!nurLesen && (
-        // Absolut zur Karte (BelegDetailSeite), nicht zum Scrollbereich: bleibt beim Scrollen in der Ecke.
-        <div className="group absolute right-4 bottom-1.5 z-10 flex items-center gap-2 rounded-md py-0.5 pr-0.5 pl-2 text-xs whitespace-nowrap text-gedaempft-stark hover:bg-karte hover:shadow-sm focus-within:bg-karte focus-within:shadow-sm">
-          {status === 'gespeichert' && rueckgaengig && (
-            <button type="button" className={statusKnopf} onClick={() => void rueckgaengigMachen()}>
-              Rückgängig
-            </button>
-          )}
-          {status === 'fehlgeschlagen' && (
-            <button type="button" className={statusKnopf} onClick={() => void speichern(true)}>
-              Erneut versuchen
-            </button>
-          )}
-          <span role="status" className={`flex items-center gap-1.5 ${statusAnzeige[status].klasse ?? ''}`}>
-            <span className="sr-only group-hover:not-sr-only group-focus-within:not-sr-only">
-              {statusAnzeige[status].text}
-            </span>
-            <Icon name={statusAnzeige[status].icon} className="text-[17px]" />
-          </span>
+              {belegarten.map((art) => (
+                <option key={art}>{art}</option>
+              ))}
+            </select>
+          </Feld>
+          <Feld
+            id={`${id}-rechnungsnummer`}
+            label="Rechnungsnummer"
+            fehler={fehler.rechnungsnummer}
+            onZuruecksetzen={frageStellen}
+            vorher={vorherVon('rechnungsnummer', { mono: true })}
+          >
+            <input onChange={(e) => setze('rechnungsnummer', e.target.value)} {...eingabe('rechnungsnummer', 'mono')} />
+          </Feld>
+          <Feld
+            id={`${id}-rechnungsdatum`}
+            label="Rechnungsdatum"
+            fehler={fehler.rechnungsdatum}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('rechnungsdatum')}
+          >
+            <Datumseingabe
+              {...eingabe('rechnungsdatum')}
+              wert={werte.rechnungsdatum}
+              onAendern={(t) => setze('rechnungsdatum', t)}
+              onGewaehlt={() => void speichern()}
+            />
+          </Feld>
+          <Feld
+            id={`${id}-leistung`}
+            label="Leistungsdatum / -zeitraum"
+            fehler={fehler.leistung}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('leistung')}
+          >
+            <Datumseingabe
+              {...eingabe('leistung')}
+              zeitraum
+              wert={werte.leistung}
+              onAendern={(t) => setze('leistung', t)}
+              onGewaehlt={() => void speichern()}
+            />
+          </Feld>
+          <Feld
+            id={`${id}-faelligkeitsdatum`}
+            label="Fällig am"
+            fehler={fehler.faelligkeitsdatum}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('faelligkeitsdatum')}
+          >
+            <Datumseingabe
+              {...eingabe('faelligkeitsdatum')}
+              wert={werte.faelligkeitsdatum}
+              onAendern={(t) => setze('faelligkeitsdatum', t)}
+              onGewaehlt={() => void speichern()}
+            />
+          </Feld>
+          <Feld
+            id={`${id}-kategorie`}
+            label="Kategorie"
+            hinweis={kategorieHinweis}
+            fehler={fehler.kategorieId}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('kategorieId', { anzeige: kategorieNameVon })}
+          >
+            <KategorieAuswahl
+              wert={werte.kategorieId}
+              onAendern={(k) => setze('kategorieId', k, true)}
+              neuAnlegenErlaubt
+              leerText={defaultName ? `Leer lassen = Default: ${defaultName}` : undefined}
+              ausloeser={
+                <button type="button" id={`${id}-kategorie`} className={auswahlKnopf} disabled={nurLesen}>
+                  <span className="min-w-0 flex-1 truncate">{kategorieName ?? 'Keine Kategorie'}</span>
+                  {!nurLesen && <Icon name="expand_more" className="text-gedaempft" />}
+                </button>
+              }
+            />
+          </Feld>
+          <Feld
+            id={`${id}-waehrung`}
+            label="Währung"
+            fehler={fehler.waehrung}
+            onZuruecksetzen={frageStellen}
+            rechtsBelegt
+            vorher={vorherVon('waehrung')}
+          >
+            <select
+              id={`${id}-waehrung`}
+              className="eingabe"
+              value={werte.waehrung}
+              disabled={nurLesen}
+              onChange={(e) => setze('waehrung', e.target.value, true)}
+            >
+              {waehrungen.map((w) => (
+                <option key={w}>{w}</option>
+              ))}
+            </select>
+          </Feld>
         </div>
+
+        <div>
+          <span className="label">Tags</span>
+          <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[8px] border border-eingabe-rand px-2 py-1.5">
+            {beleg.tags.map((tag) =>
+              tag.istSystem ? (
+                <span key={tag.id} title="System-Tag, wird nur durch Bestätigen entfernt">
+                  <Chip ton="orange" icon="lock">
+                    {tag.name}
+                  </Chip>
+                </span>
+              ) : (
+                <Chip
+                  key={tag.id}
+                  ton={tag.farbe as ChipTon}
+                  onEntfernen={nurLesen ? undefined : () => void tagLoesen(tag.id)}
+                >
+                  {tag.name}
+                </Chip>
+              ),
+            )}
+            {!nurLesen && (
+              <TagAuswahl
+                neuAnlegenErlaubt
+                gewaehlt={beleg.tags.map((t) => t.id)}
+                onAendern={(ids) => void tagsAendern(ids)}
+                ausloeser={
+                  <button
+                    type="button"
+                    className="cursor-pointer border-0 bg-transparent text-[13px] font-medium text-akzent-text"
+                  >
+                    + Tag hinzufügen
+                  </button>
+                }
+              />
+            )}
+            {nurLesen && beleg.tags.length === 0 && <span className="gedaempft text-[13px]">Keine Tags</span>}
+          </div>
+        </div>
+
+        <BetraegeBereich
+          werte={werte}
+          fehler={fehler}
+          nurLesen={nurLesen}
+          onZeile={setzeZeile}
+          onZeilen={(zeilen, sofort) => setze('steuerzeilen', zeilen, sofort)}
+          onKopf={(feld, wert) => setze(feld, wert, true)}
+        />
+
+        <ZahlungBereich beleg={beleg} nurLesen={nurLesen} />
+
+        <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-flaeche px-3.5 py-3 text-[13px] text-gedaempft-stark">
+          <Icon name={extraktion.quelle === 'Manuell' ? 'edit_note' : 'document_scanner'} />
+          <span className="flex-[1_1_200px]">
+            {extraktion.quelle === 'DocumentIntelligence' ? (
+              <>
+                Ausgelesen mit <strong className="text-text">Document Intelligence</strong> (prebuilt-invoice)
+                {extraktion.zeitpunkt && ` · ${formatDatumZeit(extraktion.zeitpunkt).replace(',', '')}`} ·{' '}
+                {seitenText(extraktion.seiten)}
+              </>
+            ) : extraktion.quelle === 'Manuell' ? (
+              'Manuell erfasst'
+            ) : (
+              `Aus E-Rechnung (${extraktion.quelle}) übernommen`
+            )}
+          </span>
+          {extraktion.quelle === 'DocumentIntelligence' && konfidenz !== null && (
+            <span className="flex items-center gap-1.5">
+              Konfidenz
+              <span
+                role="meter"
+                aria-label="Konfidenz"
+                aria-valuemin={0}
+                aria-valuemax={1}
+                aria-valuenow={konfidenz}
+                className="inline-block h-1.5 w-[70px] rounded-[3px] bg-rand"
+              >
+                <span
+                  className={`block h-1.5 rounded-[3px] ${konfidenz < 0.8 ? 'bg-orange-text' : 'bg-gruen-text'}`}
+                  style={{ width: `${Math.round(konfidenz * 100)}%` }}
+                />
+              </span>
+              <strong className={konfidenz < 0.8 ? 'text-orange-text' : 'text-gruen-text'}>
+                {formatZahl(konfidenz, 2)}
+              </strong>
+            </span>
+          )}
+        </div>
+
+        {!nurLesen && (
+          // Absolut zur Karte (BelegDetailSeite), nicht zum Scrollbereich: bleibt beim Scrollen in der Ecke.
+          <div className="group absolute right-4 bottom-1.5 z-10 flex items-center gap-2 rounded-md py-0.5 pr-0.5 pl-2 text-xs whitespace-nowrap text-gedaempft-stark hover:bg-karte hover:shadow-sm focus-within:bg-karte focus-within:shadow-sm">
+            {status === 'gespeichert' && rueckgaengig && (
+              <button type="button" className={statusKnopf} onClick={() => void rueckgaengigMachen()}>
+                Rückgängig
+              </button>
+            )}
+            {status === 'fehlgeschlagen' && (
+              <button type="button" className={statusKnopf} onClick={() => void speichern(true)}>
+                Erneut versuchen
+              </button>
+            )}
+            <span role="status" className={`flex items-center gap-1.5 ${statusAnzeige[status].klasse ?? ''}`}>
+              <span className="sr-only group-hover:not-sr-only group-focus-within:not-sr-only">
+                {statusAnzeige[status].text}
+              </span>
+              <Icon name={statusAnzeige[status].icon} className="text-[17px]" />
+            </span>
+          </div>
+        )}
+
+        <AlertDialog open={frageOffen} onOpenChange={setFrageOffen}>
+          <AlertDialogContent
+            onCloseAutoFocus={(e) => {
+              // Der Knopf im Feld ist dann meist weg – Fokus ins Feld statt auf die Seite.
+              e.preventDefault()
+              if (frage) document.getElementById(frage.fokusId)?.focus()
+            }}
+          >
+            <AlertDialogTitle>Wert zurücksetzen</AlertDialogTitle>
+            <AlertDialogDescription>
+              Wollen Sie {frage?.label} wirklich auf{' '}
+              {frage?.text ? <strong className={cn('text-text', frage.mono && 'mono')}>„{frage.text}“</strong> : 'leer'}{' '}
+              zurücksetzen?
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+              <AlertDialogAction onClick={() => frage && zuruecksetzen(frage.feld)}>Zurücksetzen</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(offen) => !offen && blocker.reset?.()}>
+          <AlertDialogContent>
+            <AlertDialogTitle>Änderungen nicht gespeichert</AlertDialogTitle>
+            <AlertDialogDescription>
+              Die Änderungen an Beleg {beleg.rechnungsnummer ?? beleg.titel} konnten nicht gespeichert werden
+              {status === 'fehlgeschlagen' ? '.' : ' – einige Eingaben sind ungültig.'} Beim Verlassen gehen sie
+              verloren.
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => blocker.reset?.()}>Weiter bearbeiten</AlertDialogCancel>
+              <button type="button" className="btn btn-gefaehrlich" onClick={() => blocker.proceed?.()}>
+                Verwerfen und verlassen
+              </button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </form>
+      {/* Außerhalb des Formulars: Absenden und Verlassen der Felder im Dialog sollen den Beleg nicht speichern. */}
+      {korrespondentBearbeiten && werte.korrespondentId && (
+        <KorrespondentBearbeitenDialog
+          korrespondentId={werte.korrespondentId}
+          onSchliessen={() => setKorrespondentBearbeiten(false)}
+        />
       )}
-
-      <AlertDialog open={frageOffen} onOpenChange={setFrageOffen}>
-        <AlertDialogContent
-          onCloseAutoFocus={(e) => {
-            // Der Knopf im Feld ist dann meist weg – Fokus ins Feld statt auf die Seite.
-            e.preventDefault()
-            if (frage) document.getElementById(frage.fokusId)?.focus()
-          }}
-        >
-          <AlertDialogTitle>Wert zurücksetzen</AlertDialogTitle>
-          <AlertDialogDescription>
-            Wollen Sie {frage?.label} wirklich auf{' '}
-            {frage?.text ? <strong className={cn('text-text', frage.mono && 'mono')}>„{frage.text}“</strong> : 'leer'}{' '}
-            zurücksetzen?
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={() => frage && zuruecksetzen(frage.feld)}>Zurücksetzen</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(offen) => !offen && blocker.reset?.()}>
-        <AlertDialogContent>
-          <AlertDialogTitle>Änderungen nicht gespeichert</AlertDialogTitle>
-          <AlertDialogDescription>
-            Die Änderungen an Beleg {beleg.rechnungsnummer ?? beleg.titel} konnten nicht gespeichert werden
-            {status === 'fehlgeschlagen' ? '.' : ' – einige Eingaben sind ungültig.'} Beim Verlassen gehen sie verloren.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>Weiter bearbeiten</AlertDialogCancel>
-            <button type="button" className="btn btn-gefaehrlich" onClick={() => blocker.proceed?.()}>
-              Verwerfen und verlassen
-            </button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </form>
+    </>
   )
 }

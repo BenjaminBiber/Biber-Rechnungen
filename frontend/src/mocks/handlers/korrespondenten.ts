@@ -112,6 +112,8 @@ function uebernehme(k: KorrespondentDatensatz, eingabe: KorrespondentAendern): K
     istKunde: eingabe.istKunde,
     defaultKategorie: kategorie ? { id: kategorie.id, name: kategorie.name } : null,
     matching: eingabe.matching,
+    // Wie im Backend: Speichern gilt als Prüfung, der Korrespondent ist danach nicht mehr „neu“.
+    istNeu: false,
   }
 }
 
