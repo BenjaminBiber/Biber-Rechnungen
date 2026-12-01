@@ -1,0 +1,86 @@
+{
+  "anzeigen": {
+    "Zahl": [
+      "Keine"
+    ],
+    "Balken": [
+      "Monat",
+      "Quartal",
+      "Jahr",
+      "Kategorie",
+      "Oberkategorie",
+      "Korrespondent",
+      "Tag",
+      "Zahlstatus",
+      "Belegart"
+    ],
+    "Linie": [
+      "Monat",
+      "Quartal",
+      "Jahr"
+    ],
+    "Ring": [
+      "Kategorie",
+      "Oberkategorie",
+      "Korrespondent",
+      "Zahlstatus",
+      "Belegart"
+    ],
+    "Rangliste": [
+      "Kategorie",
+      "Oberkategorie",
+      "Korrespondent",
+      "Tag",
+      "Zahlstatus",
+      "Belegart"
+    ],
+    "Tabelle": [
+      "Keine",
+      "Monat",
+      "Quartal",
+      "Jahr",
+      "Kategorie",
+      "Oberkategorie",
+      "Korrespondent",
+      "Tag",
+      "Zahlstatus",
+      "Belegart"
+    ]
+  },
+  "zeitachsen": [
+    "Monat",
+    "Quartal",
+    "Jahr"
+  ],
+  "ringOhneKennzahlen": [
+    "DurchschnittBrutto"
+  ],
+  "unterteilung": {
+    "anzeigen": [
+      "Balken",
+      "Tabelle"
+    ],
+    "dimensionen": [
+      "Kategorie",
+      "Oberkategorie",
+      "Korrespondent",
+      "Zahlstatus",
+      "Belegart"
+    ],
+    "ohneGruppierungen": [
+      "Keine",
+      "Tag"
+    ],
+    "ohneKennzahlen": [
+      "DurchschnittBrutto"
+    ]
+  },
+  "ohneVorjahr": [
+    "Gesamt"
+  ],
+  "limit": {
+    "minimum": 1,
+    "maximum": 50
+  },
+  "maxFilterIds": 50
+}

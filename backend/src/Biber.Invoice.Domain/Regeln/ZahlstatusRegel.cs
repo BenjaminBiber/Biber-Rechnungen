@@ -9,7 +9,7 @@ namespace Biber.Invoice.Domain.Regeln;
 /// <see cref="LastschriftModus.SofortBezahlt"/> oder keine Fälligkeit oder Fälligkeit erreicht). Wird eingezogen =
 /// kein Zahlungs-Tag, Lastschrift-Tag, Modus <see cref="LastschriftModus.WirdEingezogen"/>, Fälligkeit nach heute.
 /// Offen = weder Zahlungs- noch Lastschrift-Tag und keine Dublette. Überfällig = offen und Fälligkeit vor heute.
-/// Die Ausdrücke übersetzt EF in SQL; <see cref="Ermitteln"/> ist dieselbe Regel für Daten im Speicher.
+/// Offen und nicht überfällig = offen und Fälligkeit fehlt oder ist heute oder später. Die Ausdrücke übersetzt EF in SQL; <see cref="Ermitteln"/> ist dieselbe Regel für Daten im Speicher.
 /// </summary>
 public static class ZahlstatusRegel
 {
@@ -43,6 +43,12 @@ public static class ZahlstatusRegel
         b => b.DuplikatVonId == null
             && !b.Tags.Any(t => t.Tag!.IstZahlungsTag || t.Tag.IstLastschriftTag)
             && b.Faelligkeitsdatum < heute;
+
+    /// <summary>Offen und nicht überfällig – die Gruppe „Offen" einer Auswertung nach Zahlstatus.</summary>
+    public static Expression<Func<Beleg, bool>> OffenNichtUeberfaellig(DateOnly heute) =>
+        b => b.DuplikatVonId == null
+            && !b.Tags.Any(t => t.Tag!.IstZahlungsTag || t.Tag.IstLastschriftTag)
+            && (b.Faelligkeitsdatum == null || b.Faelligkeitsdatum >= heute);
 
     public static bool IstOffen(bool zahlungsTag, bool lastschriftTag, bool dublette) =>
         !zahlungsTag && !lastschriftTag && !dublette;

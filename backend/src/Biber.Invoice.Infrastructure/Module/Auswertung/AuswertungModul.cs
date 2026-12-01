@@ -11,6 +11,7 @@ public sealed class AuswertungModul : IDienstModul
     public void Registrieren(IServiceCollection dienste, IConfiguration konfiguration)
     {
         dienste.AddScoped<IAuswertungsDienst, AuswertungsDienst>();
+        dienste.AddScoped<IAuswertungsAbfrage, AuswertungsAbfrage>();
         dienste.AddScoped<SystemStatusSammler>();
     }
 }

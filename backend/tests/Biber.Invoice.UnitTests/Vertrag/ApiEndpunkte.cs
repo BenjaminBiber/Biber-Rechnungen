@@ -13,6 +13,7 @@ using Biber.Invoice.Contracts.Dto.Sonstiges;
 using Biber.Invoice.Contracts.Dto.Tags;
 using Biber.Invoice.Domain.Enums;
 using static Biber.Invoice.Contracts.ApiRouten;
+using AuswertungRouten = Biber.Invoice.Contracts.ApiRouten.Auswertung;
 using R = Biber.Invoice.Contracts.Richtlinien;
 
 namespace Biber.Invoice.UnitTests.Vertrag;
@@ -181,10 +182,16 @@ internal static class ApiEndpunkte
         Delete(Stammartikel.Artikel, R.Bearbeiten, "Artikel aus dem Stammartikel lösen"),
 
         // Auswertung und System
-        Get(Auswertung.Dashboard, R.Lesen, "Dashboard") with
+        // Alias, weil der Test-Namensraum Biber.Invoice.UnitTests.Auswertung den Namen „Auswertung" verdeckt.
+        Get(AuswertungRouten.Dashboard, R.Lesen, "Dashboard") with
         {
             Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr],
             Antwort = typeof(DashboardDto),
+        },
+        Post(AuswertungRouten.Abfrage, R.Lesen, "Auswertung einer Kachel berechnen (Editor-Vorschau)") with
+        {
+            Body = typeof(AuswertungAbfrageDto),
+            Antwort = typeof(AuswertungErgebnisDto),
         },
         Get(SystemInfo.Status, R.Lesen, "Systemstatus aller Module") with { Antwort = typeof(SystemStatusEintragDto[]) },
         Get(SystemInfo.Backup, R.Lesen, "Stand der Datenbank-Sicherung") with { Antwort = typeof(BackupStatusDto) },

@@ -3,11 +3,11 @@ import { useKategorien, useTags } from '@/api/tags'
 import { formatDatum, formatZahl } from '@/lib/format'
 import { vollerKategorieName } from '@/lib/kategorien'
 import { zeitraumVorgabe, zeitraumVorgaben, type ZeitraumVorgabeId } from '@/lib/zeitraum'
-import { quelleText, zahlstatusText, type BelegeSuche } from './suche'
+import { belegartText, quelleText, richtungText, zahlstatusText, type BelegeSuche } from './suche'
 
 /** Filter, deren gesetzten Wert die Filterleiste als Kurztext anzeigt. */
 export type FilterArt =
-  'korrespondent' | 'tags' | 'kategorie' | 'datum' | 'zahlstatus' | 'brutto' | 'netto' | 'herkunft'
+  'korrespondent' | 'tags' | 'kategorie' | 'datum' | 'zahlstatus' | 'brutto' | 'netto' | 'herkunft' | 'belegart'
 
 const euroKurz = (n: number) => `${formatZahl(n)} €`
 
@@ -70,5 +70,11 @@ export function filterWert(art: FilterArt, suche: BelegeSuche, namen: Namen, heu
     }
     case 'herkunft':
       return (suche.quellen ?? []).map((q) => quelleText[q]).join(', ')
+    case 'belegart':
+      // Richtung („Eingang“/„Ausgang“) und Belegarten in einem Kurztext, z. B. „Ausgang, Gutschrift“.
+      return [
+        ...(suche.richtung ? [richtungText[suche.richtung]] : []),
+        ...(suche.belegarten ?? []).map((b) => belegartText[b]),
+      ].join(', ')
   }
 }

@@ -1242,6 +1242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auswertung/abfrage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Auswertung einer Kachel berechnen (Editor-Vorschau) */
+        post: operations["postAuswertungAbfrage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/status": {
         parameters: {
             query?: never;
@@ -1959,6 +1976,93 @@ export interface components {
         AufteilenTeilDto: {
             seiten: number[];
         };
+        AuswertungAbfrageDto: {
+            kachel: components["schemas"]["AuswertungKachelDto"];
+            zeitraum: components["schemas"]["DashboardZeitraum"];
+            /** Format: int32 */
+            jahr?: number | null;
+        };
+        /** @enum {string} */
+        AuswertungAnzeige: "Zahl" | "Balken" | "Linie" | "Ring" | "Rangliste" | "Tabelle";
+        AuswertungErgebnisDto: {
+            zeitraum: components["schemas"]["AuswertungsZeitraumDto"];
+            zeilen: components["schemas"]["AuswertungZeileDto"][];
+            /** Format: decimal */
+            summe: number;
+            /** Format: decimal */
+            summeVorjahr?: number | null;
+            /** Format: decimal */
+            aenderungProzent?: number | null;
+            /** Format: int32 */
+            anzahlBelege: number;
+            mehrfachzuordnung: boolean;
+            hinweise: string[];
+        };
+        AuswertungFilterDto: {
+            /** @default Eingang */
+            richtung: components["schemas"]["Richtung"] | null;
+            belegarten: components["schemas"]["Belegart"][];
+            ansicht: components["schemas"]["BelegAnsicht"];
+            zahlstatus?: components["schemas"]["Zahlstatus"] | null;
+            kategorieIds: string[];
+            korrespondentIds: string[];
+            tagIds: string[];
+        };
+        /** @enum {string} */
+        AuswertungGruppierung: "Keine" | "Monat" | "Quartal" | "Jahr" | "Kategorie" | "Oberkategorie" | "Korrespondent" | "Tag" | "Zahlstatus" | "Belegart";
+        AuswertungKachelDto: {
+            kennzahl: components["schemas"]["AuswertungKennzahl"];
+            nebenkennzahl?: components["schemas"]["AuswertungKennzahl"] | null;
+            gruppierung: components["schemas"]["AuswertungGruppierung"];
+            unterteilung?: components["schemas"]["AuswertungGruppierung"] | null;
+            zeitraum: components["schemas"]["AuswertungZeitraum"];
+            /** @default false */
+            vergleichVorjahr: boolean;
+            /** Format: int32 */
+            limit?: number | null;
+            /** @default false */
+            leereGruppeAusblenden: boolean;
+            filter: components["schemas"]["AuswertungFilterDto"];
+            anzeige: components["schemas"]["AuswertungAnzeige"];
+        };
+        /** @enum {string} */
+        AuswertungKennzahl: "Brutto" | "Netto" | "Steuer" | "Anzahl" | "DurchschnittBrutto";
+        AuswertungTeilDto: {
+            schluessel: string;
+            bezeichnung: string;
+            /** Format: uuid */
+            id?: string | null;
+            farbe?: string | null;
+            /** Format: decimal */
+            wert: number;
+        };
+        AuswertungZeileDto: {
+            schluessel: string;
+            bezeichnung: string;
+            /** Format: uuid */
+            id?: string | null;
+            farbe?: string | null;
+            logo?: components["schemas"]["LogoDto"] | null;
+            /** Format: decimal */
+            wert: number;
+            /** Format: decimal */
+            nebenwert?: number | null;
+            /** Format: decimal */
+            vorjahr?: number | null;
+            /** Format: int32 */
+            anzahlBelege: number;
+            teile: components["schemas"]["AuswertungTeilDto"][];
+        };
+        /** @enum {string} */
+        AuswertungZeitraum: "Dashboard" | "Monat" | "Quartal" | "Jahr" | "JahrBisStichtag" | "Letzte12Monate" | "Vorjahr" | "Gesamt";
+        AuswertungsZeitraumDto: {
+            /** Format: date */
+            von?: string | null;
+            /** Format: date */
+            bis?: string | null;
+            bezeichnung: string;
+            vergleichsbezeichnung?: string | null;
+        };
         AuthStatusDto: {
             eingerichtet: boolean;
             angemeldet: boolean;
@@ -2122,6 +2226,8 @@ export interface components {
             betragBis?: number | null;
             betragArt: components["schemas"]["BetragArt"];
             zahlstatus?: components["schemas"]["Zahlstatus"] | null;
+            richtung?: components["schemas"]["Richtung"] | null;
+            belegarten: components["schemas"]["Belegart"][];
             quellen: components["schemas"]["ImportQuelle"][];
             /** @default true */
             dublettenAusschliessen: boolean;
@@ -2310,6 +2416,8 @@ export interface components {
             /** Format: int32 */
             aeltesteTage?: number | null;
         };
+        /** @enum {string} */
+        DashboardZeitraum: "Monat" | "Quartal" | "Jahr";
         /** @enum {string} */
         DateiRolle: "Original" | "EingebettetesXml" | "Visualisierung" | "Vorschau" | "DiAnalyse";
         DiAnalyseDto: {
@@ -3145,6 +3253,8 @@ export interface components {
             email: string;
             passwort: string;
         };
+        /** @enum {string} */
+        Richtung: "Eingang" | "Ausgang";
         /** @enum {string} */
         Rolle: "Admin" | "Benutzer" | "NurLesen";
         /** @enum {string} */
@@ -4066,6 +4176,8 @@ export interface operations {
                 betragBis?: number;
                 betragArt?: components["schemas"]["BetragArt"];
                 zahlstatus?: components["schemas"]["Zahlstatus"];
+                richtung?: components["schemas"]["Richtung"];
+                belegarten?: components["schemas"]["Belegart"][];
                 quellen?: components["schemas"]["ImportQuelle"][];
                 dublettenAusschliessen?: boolean;
                 sortierung?: components["schemas"]["BelegSortierung"];
@@ -4186,6 +4298,8 @@ export interface operations {
                 betragBis?: number;
                 betragArt?: components["schemas"]["BetragArt"];
                 zahlstatus?: components["schemas"]["Zahlstatus"];
+                richtung?: components["schemas"]["Richtung"];
+                belegarten?: components["schemas"]["Belegart"][];
                 quellen?: components["schemas"]["ImportQuelle"][];
                 dublettenAusschliessen?: boolean;
                 sortierung?: components["schemas"]["BelegSortierung"];
@@ -5869,6 +5983,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardDto"];
+                };
+            };
+            400: components["responses"]["Ungueltig"];
+            401: components["responses"]["NichtAngemeldet"];
+            403: components["responses"]["KeinRecht"];
+        };
+    };
+    postAuswertungAbfrage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuswertungAbfrageDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuswertungErgebnisDto"];
                 };
             };
             400: components["responses"]["Ungueltig"];

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import * as artikel from './artikel'
 import * as aufbewahrung from './aufbewahrung'
 import * as auth from './auth'
+import * as auswertung from './auswertung'
 import * as bankleitzahlen from './bankleitzahlen'
 import * as belege from './belege'
 import * as benachrichtigungen from './benachrichtigungen'
@@ -26,6 +27,7 @@ const module = {
   artikel,
   aufbewahrung,
   auth,
+  auswertung,
   bankleitzahlen,
   belege,
   benachrichtigungen,
@@ -132,6 +134,7 @@ const zuordnung: Record<string, `${keyof typeof module}.${string}` | null> = {
   putStammartikelEinzeln: 'artikel.useStammartikelAendern',
   deleteStammartikelArtikel: 'artikel.useStammartikelArtikelEntfernen',
   getAuswertungDashboard: 'dashboard.useDashboard',
+  postAuswertungAbfrage: 'auswertung.useAuswertungVorschau',
   getSystemInfoStatus: 'dashboard.useSystemStatus',
   getSystemInfoBackup: 'dashboard.useBackupStatus',
   postExportVorschau: 'export.useExportVorschau',

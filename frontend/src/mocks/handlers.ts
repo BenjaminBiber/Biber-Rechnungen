@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'msw'
 import { artikelRouten } from './handlers/artikel'
 import { authRouten } from './handlers/auth'
+import { auswertungRouten } from './handlers/auswertung'
 import { belegeRouten } from './handlers/belege'
 import { benutzerRouten } from './handlers/benutzer'
 import { dashboardRouten } from './handlers/dashboard'
@@ -27,6 +28,7 @@ export const routen: Route[] = [
   ...tagsRouten,
   ...artikelRouten,
   ...dashboardRouten,
+  ...auswertungRouten,
   ...exportRouten,
   ...einstellungenRouten,
   ...systemRouten,

@@ -73,6 +73,12 @@ public sealed record BelegFilterDto
 
     public Zahlstatus? Zahlstatus { get; init; }
 
+    /// <summary><c>null</c> = beide Richtungen.</summary>
+    public Richtung? Richtung { get; init; }
+
+    /// <summary>Leer = alle Belegarten.</summary>
+    public Belegart[] Belegarten { get; init; } = [];
+
     public ImportQuelle[] Quellen { get; init; } = [];
 
     /// <summary>Standardmäßig an: Dubletten hängen am Original und erscheinen nicht als eigene Belege.</summary>

@@ -181,6 +181,22 @@ describe('Belegliste', () => {
       await waitFor(() => expect(letzte().getAll('quellen')).toEqual(['Mail']))
     })
 
+    it('Belegart: Richtung und Belegarten', async () => {
+      const { nutzer, letzte, router } = renderBelege('/belege?darstellung=klein')
+      await kartenGeladen()
+      await filterHinzufuegen(nutzer, 'Belegart')
+      await nutzer.click(await screen.findByRole('menuitemradio', { name: 'Ausgang' }))
+      await waitFor(() => expect(letzte().get('richtung')).toBe('Ausgang'))
+      await nutzer.click(await screen.findByRole('menuitemcheckbox', { name: /Gutschrift/ }))
+      await waitFor(() => expect(letzte().getAll('belegarten')).toEqual(['Gutschrift']))
+      await nutzer.keyboard('{Escape}')
+      expect(within(filterleiste()).getByRole('button', { name: /^Belegart: Ausgang, Gutschrift/ })).toBeInTheDocument()
+      await nutzer.click(within(filterleiste()).getByRole('button', { name: 'Filter Belegart entfernen' }))
+      await waitFor(() => expect(letzte().get('richtung')).toBeNull())
+      expect(letzte().get('belegarten')).toBeNull()
+      expect(router.state.location.search).toEqual({ darstellung: 'klein' })
+    })
+
     it('anfangs nur „Filter hinzufügen“; das × einer Pill entfernt ihren Filter', async () => {
       const { nutzer, letzte } = renderBelege('/belege?darstellung=klein&quellen=Mail')
       await kartenGeladen()
