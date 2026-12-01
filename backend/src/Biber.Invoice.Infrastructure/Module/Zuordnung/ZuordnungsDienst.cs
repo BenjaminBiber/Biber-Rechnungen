@@ -48,15 +48,40 @@ public sealed class ZuordnungsDienst(BiberDbContext db, TimeProvider zeit) : IZu
 
     public async Task LastschriftTagSetzenAsync(Beleg beleg, CancellationToken ct)
     {
-        var tag = await db.Tags.FirstOrDefaultAsync(t => t.IstLastschriftTag, ct);
-        if (tag is null
-            || beleg.Tags.Any(t => t.TagId == tag.Id)
-            || await db.BelegTags.AnyAsync(t => t.BelegId == beleg.Id && t.TagId == tag.Id, ct))
+        if (await db.Tags.Where(t => t.IstLastschriftTag).Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct) is { } tagId)
+        {
+            await TagSetzenAsync(beleg, tagId, ct);
+        }
+    }
+
+    public async Task SkontoTagAbgleichenAsync(Beleg beleg, bool entfernen, CancellationToken ct)
+    {
+        if (await db.Tags.Where(t => t.IstSkontoTag).Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct) is not { } tagId)
         {
             return;
         }
 
-        beleg.Tags.Add(new BelegTag { BelegId = beleg.Id, TagId = tag.Id, GesetztAm = zeit.GetUtcNow(), GesetztVonId = null });
+        if (beleg.SkontoProzent is not null)
+        {
+            await TagSetzenAsync(beleg, tagId, ct);
+        }
+        else if (entfernen)
+        {
+            // Einzeln entfernen, damit der Audit-Interceptor es protokolliert.
+            db.BelegTags.RemoveRange(await db.BelegTags.Where(t => t.BelegId == beleg.Id && t.TagId == tagId).ToListAsync(ct));
+            beleg.Tags.RemoveAll(t => t.TagId == tagId);
+        }
+    }
+
+    private async Task TagSetzenAsync(Beleg beleg, Guid tagId, CancellationToken ct)
+    {
+        if (beleg.Tags.Any(t => t.TagId == tagId)
+            || await db.BelegTags.AnyAsync(t => t.BelegId == beleg.Id && t.TagId == tagId, ct))
+        {
+            return;
+        }
+
+        beleg.Tags.Add(new BelegTag { BelegId = beleg.Id, TagId = tagId, GesetztAm = zeit.GetUtcNow(), GesetztVonId = null });
     }
 
     public async Task<MatchingTestErgebnisDto> TestenAsync(MatchingTestDto anfrage, CancellationToken ct)

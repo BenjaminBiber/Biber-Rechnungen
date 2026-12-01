@@ -182,6 +182,54 @@ public sealed class MigrationTests(ApiFabrik fabrik)
     }
 
     [Fact]
+    public async Task SkontoTag_legt_Tag_an_und_taggt_Rechnungen_mit_Skonto_nach()
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("AbZuschlaege");
+        var mitSkonto = await BelegEinfuegenAsync(db);
+        await db.Database.ExecuteSqlAsync($"UPDATE beleg SET skonto_prozent = 2 WHERE id = {mitSkonto}");
+        var ohneSkonto = await BelegEinfuegenAsync(db);
+
+        await migrator.MigrateAsync();
+
+        var tag = await db.Tags.AsNoTracking().SingleAsync(t => t.IstSkontoTag);
+        tag.ShouldSatisfyAllConditions(
+            t => t.Name.ShouldBe("Skonto"),
+            t => t.Farbe.ShouldBe("gruen"),
+            t => t.IstSystem.ShouldBeFalse(),
+            t => t.IstZahlungsTag.ShouldBeFalse(),
+            t => t.Matching.Algorithmus.ShouldBe(MatchingAlgorithmus.Keiner));
+        (await TagIdsAsync(db, mitSkonto)).ShouldBe([tag.Id]);
+        (await TagIdsAsync(db, ohneSkonto)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task SkontoTag_uebernimmt_vorhandenen_Tag_nur_ohne_Sonderform(bool zahlungsTag, bool uebernommen)
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("AbZuschlaege");
+        var vorhanden = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO tag (id, name, farbe, ist_inbox, ist_zahlungs_tag, ist_system, ist_lastschrift_tag,
+                matching_algorithmus, matching_muster, matching_gross_klein)
+            VALUES ({vorhanden}, 'SKONTO', 'rot', false, {zahlungsTag}, false, false, 'Keiner', NULL, false)
+            """);
+
+        await migrator.MigrateAsync();
+
+        var tag = await db.Tags.AsNoTracking().SingleAsync(t => t.IstSkontoTag);
+        (tag.Id == vorhanden).ShouldBe(uebernommen);
+        tag.Name.ShouldBe(uebernommen ? "SKONTO" : "Skonto (automatisch)");
+    }
+
+    [Fact]
     public void Modell_hat_keine_ausstehenden_Aenderungen()
     {
         using var scope = fabrik.ErzeugeScope();

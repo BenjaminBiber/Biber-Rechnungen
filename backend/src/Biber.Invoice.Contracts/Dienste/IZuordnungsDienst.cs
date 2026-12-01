@@ -12,6 +12,12 @@ public interface IZuordnungsDienst
     /// <summary>Setzt den Lastschrift-Tag, falls es einen gibt und der Beleg ihn noch nicht hat; speichert nicht.</summary>
     Task LastschriftTagSetzenAsync(Beleg beleg, CancellationToken ct);
 
+    /// <summary>
+    /// Gleicht den Skonto-Tag mit der Skonto-Angabe ab: Mit Skonto wird er gesetzt; ohne Skonto nur dann entfernt,
+    /// wenn <paramref name="entfernen"/> gilt. Ohne Skonto-Tag passiert nichts; speichert nicht.
+    /// </summary>
+    Task SkontoTagAbgleichenAsync(Beleg beleg, bool entfernen, CancellationToken ct);
+
     /// <summary>Wertet eine noch nicht gespeicherte Regel gegen den Bestand aus.</summary>
     /// <exception cref="ArgumentException">Unbekanntes Ziel.</exception>
     Task<MatchingTestErgebnisDto> TestenAsync(MatchingTestDto anfrage, CancellationToken ct);
