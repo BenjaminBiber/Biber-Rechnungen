@@ -4,9 +4,15 @@ import { formatEuro, formatProzent } from '@/lib/format'
 import { DashboardKarte } from './gemeinsam'
 
 /** „Größte Preisänderungen“: Artikel mit altem und neuem Preis; gestiegen orange, gefallen grün. */
-export function PreisaenderungenKarte({ eintraege }: { eintraege: Preisaenderung[] }) {
+export function PreisaenderungenKarte({
+  titel = 'Größte Preisänderungen',
+  eintraege,
+}: {
+  titel?: string
+  eintraege: Preisaenderung[]
+}) {
   return (
-    <DashboardKarte titel="Größte Preisänderungen">
+    <DashboardKarte titel={titel}>
       {eintraege.length === 0 && <p className="gedaempft m-0 text-sm">Keine Preisänderungen.</p>}
       {eintraege.map((e) => (
         <div key={e.id} className="flex items-center gap-2.5 border-t border-[var(--color-linie)] py-2 text-sm">

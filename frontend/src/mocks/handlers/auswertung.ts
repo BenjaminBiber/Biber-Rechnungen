@@ -1,5 +1,5 @@
 import { HttpResponse } from 'msw'
-import type { AuswertungAbfrage, AuswertungErgebnis, AuswertungZeile } from '@/api/typen'
+import type { AuswertungAbfrage, AuswertungErgebnis, AuswertungZeile, DashboardKennzahl } from '@/api/typen'
 import { db } from '../db'
 import { jsonKoerper, route, type Route } from './gemeinsam'
 
@@ -31,13 +31,63 @@ const zeile = (
   ...teil,
 })
 
+/** Die Kennzahl des festen Dashboards, die einer Zahl-Kachel ohne Gruppierung entspricht. */
+function kennzahlFuer({ kachel }: AuswertungAbfrage): DashboardKennzahl {
+  const dashboard = db.dashboard
+  switch (kachel.filter.ansicht) {
+    case 'Offen':
+      return dashboard.offen
+    case 'Ueberfaellig':
+      return dashboard.ueberfaellig
+    case 'Inbox':
+      return dashboard.inbox
+    case 'ZuPruefen':
+      return dashboard.zuPruefen
+    default:
+      return kachel.zeitraum === 'Jahr' || kachel.zeitraum === 'JahrBisStichtag'
+        ? dashboard.kostenJahr
+        : dashboard.kosten
+  }
+}
+
 /**
- * Vereinfachte Engine des Mocks: Kosten pro Monat, Top-Korrespondenten und die Kosten-Kennzahl des Designs.
+ * Vereinfachte Engine des Mocks: Kosten pro Monat, Top-Korrespondenten und die Kennzahlen des festen Dashboards.
  * Rechnet aus den Dashboard-Fixtures, damit Vorschau und festes Dashboard im Mock dieselben Zahlen zeigen.
  */
-export function auswertung({ kachel, jahr }: AuswertungAbfrage): AuswertungErgebnis {
+export function auswertung(abfrage: AuswertungAbfrage): AuswertungErgebnis {
+  const { kachel, jahr } = abfrage
   const dashboard = db.dashboard
   const jahrText = String(jahr ?? new Date().getFullYear())
+  if (kachel.gruppierung === 'Keine') {
+    const kennzahl = kennzahlFuer(abfrage)
+    const anzahl = kachel.kennzahl === 'Anzahl'
+    const wert = anzahl ? kennzahl.anzahl : (kennzahl.betrag ?? 0)
+    const gesamt = kachel.zeitraum === 'Gesamt'
+    const vergleich = kachel.vergleichVorjahr && !gesamt
+    return {
+      zeitraum: {
+        von: gesamt ? null : `${jahrText}-01-01`,
+        bis: gesamt ? null : `${jahrText}-12-31`,
+        bezeichnung: gesamt ? 'Gesamt' : jahrText,
+        vergleichsbezeichnung: vergleich ? kennzahl.vergleichszeitraum : null,
+      },
+      zeilen: [
+        zeile({
+          schluessel: 'gesamt',
+          bezeichnung: 'Gesamt',
+          wert,
+          nebenwert: kachel.nebenkennzahl === 'Anzahl' ? kennzahl.anzahl : null,
+          anzahlBelege: kennzahl.anzahl,
+        }),
+      ],
+      summe: wert,
+      summeVorjahr: null,
+      aenderungProzent: vergleich ? kennzahl.aenderungProzent : null,
+      anzahlBelege: kennzahl.anzahl,
+      mehrfachzuordnung: false,
+      hinweise: [],
+    }
+  }
   let zeilen: AuswertungZeile[]
   if (kachel.gruppierung === 'Monat') {
     zeilen = dashboard.kostenProMonat.map((m) =>
@@ -68,15 +118,6 @@ export function auswertung({ kachel, jahr }: AuswertungAbfrage): AuswertungErgeb
         anzahlBelege: t.anzahlBelege,
       }),
     )
-  } else if (kachel.gruppierung === 'Keine') {
-    zeilen = [
-      zeile({
-        schluessel: 'gesamt',
-        bezeichnung: 'Gesamt',
-        wert: dashboard.kosten.betrag ?? 0,
-        anzahlBelege: dashboard.kosten.anzahl,
-      }),
-    ]
   } else {
     zeilen = []
   }

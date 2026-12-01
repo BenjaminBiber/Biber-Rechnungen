@@ -84,6 +84,7 @@ export const dashboards: DashboardDefinition[] = [
       fertig(k.ablage, 'Ablage und Sicherung', [0, 12, 4, 5], 'AblageUndSicherung'),
       fertig(k.preisaenderungen, 'Preisänderungen', [4, 12, 4, 5], 'Preisaenderungen'),
       fertig(k.vorsteuer, 'Vorsteuer', [8, 12, 4, 5], 'Vorsteuer'),
+      fertig(k.diVerbrauch, 'Document Intelligence', [0, 17, 4, 3], 'DiVerbrauch'),
     ],
   },
   {

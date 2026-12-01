@@ -5093,3 +5093,26 @@ Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Dashboards (Hoo
   Anzahl der Kacheln aus `kachelRegeln.dashboard`, fehlende `version` beim Löschen, fehlende `ids`, `zeitraum` und
   `jahr` der Kacheldaten); der Plan-Code hätte bei `null` im Körper 500 geliefert. Die Kombinationsregeln einzelner
   Kacheln prüft der Mock nicht.
+
+### Entscheidungen und Abweichungen Phase 3 (MCA-0114)
+
+- **DI-Verbrauch im „Überblick“:** Abweichend von Phase 2 („in keinem Standard-Dashboard“) steht die Fertigkachel
+  `DiVerbrauch` jetzt bei (0, 17, 4, 3) im Standard-Dashboard „Überblick“, weil die Abnahme von Phase 3 sie dort
+  verlangt. Bestehende, schon gespeicherte Standard-Dashboards bekommen sie nicht nachträglich.
+- **Zahlstatus „Offen“ ohne Drill-down:** Der Listenfilter `zahlstatus=Offen` zeigt auch Überfälliges; die Gruppe
+  „Offen“ einer Zahlstatus-Kachel ist deshalb nicht verlinkt. „Sonstige“, „Weitere“ und „Ohne …“ ebenfalls nicht.
+- **Raster:** 12 Spalten als CSS-Grid, Zeilen `minmax(56px, auto)`, damit Kacheln mit dem Inhalt wachsen statt
+  abzuschneiden. Unter 1024 px einspaltig in Lesereihenfolge (y, dann x).
+- **Fertigkarten:** `ZuPruefenKarte`, `OffenKarte`, `SkontoKarte`, `SystemKarte`, `PreisaenderungenKarte` und
+  `VorsteuerKarte` bekommen eine optionale Prop `titel` (Vorgabe: der bisherige Titel), damit der Kacheltitel gilt.
+  `DashboardKarte` hat statt `className` die Prop `kompakt`.
+- **Vorsteuer ohne Daten:** `vorsteuer: null` (Kleinunternehmer) zeigt den Leerzustand der Kachel statt einer leeren
+  Karte.
+- **Balken:** Das Vorjahr steht nur im Tooltip und in der Screenreader-Tabelle, nicht als eigener Balken. Die
+  Summenbeschriftung über den Balken entfällt mobil, weil sie sich dort überlappt.
+- **Unterteilungen:** höchstens 8 Reihen; die 7 größten bleiben, der Rest wird zu „Weitere“. Farben aus
+  `--color-diagramm-1…8` (hell und dunkel).
+- **Mock:** Zahl-Kacheln ohne Gruppierung liefern im MSW-Handler dieselben Werte wie das feste Dashboard, damit der
+  Vergleich in Unit- und e2e-Tests eindeutig ist.
+- **System-e2e:** `12-dashboard.spec.ts` vergleicht die Zahl-Kacheln des „Überblicks“ mit `/api/dashboard`;
+  `07-stammdaten` und `11-mobil` lesen die neuen Kacheln.

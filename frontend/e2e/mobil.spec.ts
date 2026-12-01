@@ -13,10 +13,13 @@ test.describe('Mobile Ansichten', () => {
 
   test('Übersicht → Zu prüfen → Liste → Beleg', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await expect(page.getByText('Gesamtkosten pro Monat')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Gesamtkosten pro Monat' })).toBeVisible()
+    // Nur das Mobil-Dashboard, ohne Reiter
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 2, name: 'Skonto' })).toHaveCount(0)
     await scrolltNichtHorizontal(page)
 
-    await page.getByRole('link', { name: /^Zu prüfen\s*5$/ }).click()
+    await page.getByRole('link', { name: /^Zu prüfen:\s?5/ }).click()
     await expect(page).toHaveURL(/\/belege\?ansicht=ZuPruefen/)
     const liste = page.getByRole('list', { name: 'Belege' })
     await expect(liste.getByRole('listitem')).toHaveCount(5)
