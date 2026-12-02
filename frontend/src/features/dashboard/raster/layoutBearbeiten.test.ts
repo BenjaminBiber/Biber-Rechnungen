@@ -135,6 +135,17 @@ describe('layoutBearbeiten', () => {
       expect(von(ergebnis, 'a')).toEqual({ x: 0, y: 3, b: 4, h: 3 })
     })
 
+    it('an einer breiteren Kachel vorbei: die Kachel landet darunter, die übrigen behalten ihre Plätze', () => {
+      const ueberblick = verdichten(dashboards[0].kacheln)
+      const lage = (ks: Kachel[], titel: string) => ks.find((k) => k.titel === titel)!.layout
+      // „Kosten“ (0, 0) steht über dem breiten Diagramm (0, 3, Breite 8, Höhe 6).
+      const runter = bewegen(ueberblick, ueberblick[0].id, 0, 1)
+      expect(runter[0].layout).toEqual({ x: 0, y: 9, b: 2, h: 3 })
+      // Das Diagramm und die Liste daneben tauschen dabei nicht die Plätze.
+      for (const titel of ['Gesamtkosten pro Monat', 'Top-Korrespondenten', 'Offen und überfällig', 'Skonto'])
+        expect(lage(runter, titel), titel).toEqual(lage(ueberblick, titel))
+    })
+
     it('hin und zurück ergibt dieselbe Anordnung', () => {
       const ueberblick = verdichten(dashboards[0].kacheln)
       let bewegt = 0

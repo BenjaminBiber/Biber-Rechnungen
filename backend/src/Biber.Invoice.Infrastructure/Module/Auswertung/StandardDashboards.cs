@@ -24,14 +24,14 @@ public static class StandardDashboards
     [
         Neu(Ueberblick, 0, istMobil: false, jetzt,
         [
-            Kachel("Kosten", 0, 0, 2, 2, new AuswertungKachelDto { VergleichVorjahr = true }),
-            Kachel("Kosten im Jahr", 2, 0, 2, 2, new AuswertungKachelDto { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true }),
-            Kachel("Offen", 4, 0, 2, 2, Stand(BelegAnsicht.Offen)),
-            Kachel("Überfällig", 6, 0, 2, 2, Stand(BelegAnsicht.Ueberfaellig)),
-            Kachel("Inbox", 8, 0, 2, 2, Zaehler(BelegAnsicht.Inbox)),
-            Kachel("Zu prüfen", 10, 0, 2, 2, Zaehler(BelegAnsicht.ZuPruefen)),
-            Kachel("Gesamtkosten pro Monat", 0, 2, 8, 5, KostenProMonat with { Unterteilung = G.Kategorie }),
-            Kachel("Top-Korrespondenten", 8, 2, 4, 5, new AuswertungKachelDto
+            Kachel("Kosten", 0, 0, 2, 3, new AuswertungKachelDto { VergleichVorjahr = true }),
+            Kachel("Kosten im Jahr", 2, 0, 2, 3, new AuswertungKachelDto { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true }),
+            Kachel("Offen", 4, 0, 2, 3, Stand(BelegAnsicht.Offen)),
+            Kachel("Überfällig", 6, 0, 2, 3, Stand(BelegAnsicht.Ueberfaellig)),
+            Kachel("Inbox", 8, 0, 2, 3, Zaehler(BelegAnsicht.Inbox)),
+            Kachel("Zu prüfen", 10, 0, 2, 3, Zaehler(BelegAnsicht.ZuPruefen)),
+            Kachel("Gesamtkosten pro Monat", 0, 3, 8, 6, KostenProMonat with { Unterteilung = G.Kategorie }),
+            Kachel("Top-Korrespondenten", 8, 3, 4, 6, new AuswertungKachelDto
             {
                 Gruppierung = G.Korrespondent,
                 Zeitraum = Z.Jahr,
@@ -39,13 +39,13 @@ public static class StandardDashboards
                 LeereGruppeAusblenden = true,
                 Anzeige = A.Rangliste,
             }),
-            Kachel("Zu prüfen", 0, 7, 4, 5, FertigKachel.ZuPruefenListe),
-            Kachel("Offen und überfällig", 4, 7, 4, 5, FertigKachel.OffenUndUeberfaellig),
-            Kachel("Skonto", 8, 7, 4, 5, FertigKachel.Skonto),
-            Kachel("Ablage und Sicherung", 0, 12, 4, 5, FertigKachel.AblageUndSicherung),
-            Kachel("Preisänderungen", 4, 12, 4, 5, FertigKachel.Preisaenderungen),
-            Kachel("Vorsteuer", 8, 12, 4, 5, FertigKachel.Vorsteuer),
-            Kachel("Document Intelligence", 0, 17, 4, 3, FertigKachel.DiVerbrauch),
+            Kachel("Zu prüfen", 0, 9, 4, 7, FertigKachel.ZuPruefenListe),
+            Kachel("Offen und überfällig", 4, 9, 4, 7, FertigKachel.OffenUndUeberfaellig),
+            Kachel("Skonto", 8, 9, 4, 7, FertigKachel.Skonto),
+            Kachel("Ablage und Sicherung", 0, 16, 4, 7, FertigKachel.AblageUndSicherung),
+            Kachel("Preisänderungen", 4, 16, 4, 7, FertigKachel.Preisaenderungen),
+            Kachel("Vorsteuer", 8, 16, 4, 7, FertigKachel.Vorsteuer),
+            Kachel("Document Intelligence", 0, 23, 4, 3, FertigKachel.DiVerbrauch),
         ]),
         Neu(Mobil, 1, istMobil: true, jetzt,
         [
@@ -54,7 +54,7 @@ public static class StandardDashboards
             Kachel("Offen", 0, 2, 6, 2, Stand(BelegAnsicht.Offen)),
             Kachel("Überfällig", 6, 2, 6, 2, Stand(BelegAnsicht.Ueberfaellig)),
             Kachel("Gesamtkosten pro Monat", 0, 4, 12, 5, KostenProMonat),
-            Kachel("Zu prüfen", 0, 9, 12, 5, FertigKachel.ZuPruefenListe),
+            Kachel("Zu prüfen", 0, 9, 12, 7, FertigKachel.ZuPruefenListe),
         ]),
     ];
 

@@ -90,7 +90,8 @@ describe('KachelPanel', () => {
     expect(knopf('Nach links')).toBeDisabled()
     expect(knopf('Nach oben')).toBeDisabled()
     expect(knopf('Schmaler')).toBeDisabled()
-    expect(knopf('Niedriger')).toBeDisabled()
+    // Die Kennzahl steht im Standard-Dashboard eine Zeile über ihrer Mindesthöhe.
+    expect(knopf('Niedriger')).toBeEnabled()
 
     knopf('Nach rechts').focus()
     await user.keyboard('{Enter}')
@@ -105,6 +106,9 @@ describe('KachelPanel', () => {
     // Wie Markieren und Überschreiben (jsdom kann in Zahlenfeldern nicht markieren).
     fireEvent.change(hoehe, { target: { value: '4' } })
     expect(stand().layout.h).toBe(4)
+    fireEvent.change(hoehe, { target: { value: '2' } })
+    expect(stand().layout.h).toBe(2)
+    expect(knopf('Niedriger')).toBeDisabled()
   })
 
   it('Fertigkachel: nur Titel, Position und Größe, Löschen', async () => {
@@ -112,7 +116,7 @@ describe('KachelPanel', () => {
     expect(within(panel()).getByLabelText('Titel')).toHaveValue('Skonto')
     expect(within(panel()).queryByLabelText('Kennzahl')).not.toBeInTheDocument()
     expect(within(panel()).queryByRole('radiogroup')).not.toBeInTheDocument()
-    expect(within(panel()).getByLabelText('Zeile')).toHaveValue(8)
+    expect(within(panel()).getByLabelText('Zeile')).toHaveValue(10)
     await user.click(within(panel()).getByRole('button', { name: 'Kachel löschen' }))
     expect(onLoeschen).toHaveBeenCalled()
   })

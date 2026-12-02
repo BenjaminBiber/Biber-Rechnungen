@@ -13,7 +13,7 @@ const neueFertigkachel: Kachel = {
   id: 'neu',
   titel: 'Skonto 2',
   art: 'Fertig',
-  layout: { x: 0, y: 20, b: 4, h: 3 },
+  layout: { x: 0, y: 26, b: 4, h: 3 },
   auswertung: null,
   fertig: 'Skonto',
 }
@@ -29,10 +29,10 @@ describe('Entwurf', () => {
   it('eine Basis mit Lücken gilt nach dem Verdichten nicht als geändert', () => {
     const basis = ueberblick()
     basis.kacheln = basis.kacheln.map((k) =>
-      k.layout.y >= 7 ? { ...k, layout: { ...k.layout, y: k.layout.y + 3 } } : k,
+      k.layout.y >= 9 ? { ...k, layout: { ...k.layout, y: k.layout.y + 3 } } : k,
     )
     const entwurf = entwurfAus(basis)
-    expect(kachel(entwurf, kachelIds.skonto).layout.y).toBe(7)
+    expect(kachel(entwurf, kachelIds.skonto).layout.y).toBe(9)
     expect(istGeaendert(entwurf)).toBe(false)
   })
 
@@ -50,8 +50,8 @@ describe('Entwurf', () => {
   it('kachelHinzu hängt an und verdichtet', () => {
     const entwurf = entwurfReducer(entwurfAus(ueberblick()), { art: 'kachelHinzu', kachel: neueFertigkachel })
     expect(entwurf.kacheln).toHaveLength(dashboards[0].kacheln.length + 1)
-    // Unter „Document Intelligence“ (0, 17, Höhe 3) ist ab Zeile 20 Platz.
-    expect(kachel(entwurf, 'neu').layout).toEqual({ x: 0, y: 20, b: 4, h: 3 })
+    // Unter „Document Intelligence“ (0, 23, Höhe 3) ist ab Zeile 26 Platz.
+    expect(kachel(entwurf, 'neu').layout).toEqual({ x: 0, y: 26, b: 4, h: 3 })
     expect(istGeaendert(entwurf)).toBe(true)
   })
 
@@ -70,7 +70,7 @@ describe('Entwurf', () => {
   it('kachelAendern hebt eine zu kleine Kachel auf die Mindestgröße der neuen Anzeigeart', () => {
     const vorher = entwurfAus(ueberblick())
     const kosten = kachel(vorher, kachelIds.kosten)
-    expect(kosten.layout).toEqual({ x: 0, y: 0, b: 2, h: 2 })
+    expect(kosten.layout).toEqual({ x: 0, y: 0, b: 2, h: 3 })
     const entwurf = entwurfReducer(vorher, {
       art: 'kachelAendern',
       id: kosten.id,
@@ -86,8 +86,8 @@ describe('Entwurf', () => {
     const vorher = entwurfAus(ueberblick())
     const entwurf = entwurfReducer(vorher, { art: 'kachelLoeschen', id: kachelIds.kostenProMonat })
     expect(entwurf.kacheln.some((k) => k.id === kachelIds.kostenProMonat)).toBe(false)
-    // „Zu prüfen“ (Liste) stand unter dem Diagramm (0, 7) und rückt nach oben.
-    expect(kachel(entwurf, kachelIds.zuPruefenListe).layout.y).toBe(2)
+    // „Zu prüfen“ (Liste) stand unter dem Diagramm (0, 9) und rückt nach oben.
+    expect(kachel(entwurf, kachelIds.zuPruefenListe).layout.y).toBe(3)
   })
 
   it('kacheln übernimmt das Ergebnis eines Layout-Helfers; hin und zurück ist ungeändert', () => {

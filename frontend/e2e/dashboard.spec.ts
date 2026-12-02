@@ -83,6 +83,62 @@ test.describe('Dashboard', () => {
     await scrolltNichtHorizontal(page)
   })
 
+  test('12er-Raster: jede Kachel hat genau die gespeicherte Höhe, im „Überblick“ scrollt bei 1440 px nichts', async ({
+    page,
+  }) => {
+    await page.goto('/?jahr=2026')
+    await expect(page.getByRole('heading', { level: 2, name: 'Preisänderungen' })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // Höhe aus dem gespeicherten Layout: h Zeilen zu 56 px und h − 1 Abstände zu 16 px.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll<HTMLElement>('[data-raster] [data-kachel]'))
+            .map((k) => {
+              const h = Number(k.style.getPropertyValue('--raster-zeile').split('span ')[1])
+              return { titel: k.querySelector('h2')?.textContent, soll: h * 56 + (h - 1) * 16, ist: k.offsetHeight }
+            })
+            .filter((k) => k.soll !== k.ist),
+        ),
+      )
+      .toEqual([])
+    await expect(page.locator('[data-raster] [data-kachel]')).toHaveCount(15)
+    await expect(page.locator('[data-kachel-inhalt][data-scrollt]')).toHaveCount(0)
+  })
+
+  test('zu hoher Inhalt scrollt in der Kachel, die Überschrift bleibt stehen; per Tastatur erreichbar', async ({
+    page,
+  }) => {
+    // Bei 1190 px stehen „Offen“ und „Überfällig“ in der Kachel untereinander – der Inhalt ist höher als der Platz.
+    await page.setViewportSize({ width: 1190, height: 900 })
+    await page.goto('/?jahr=2026')
+    const kachel = page.locator('[data-kachel]', {
+      has: page.getByRole('heading', { level: 2, name: 'Offen und überfällig' }),
+    })
+    const bereich = kachel.getByRole('group', { name: 'Offen und überfällig' })
+    await expect(bereich).toHaveAttribute('tabindex', '0')
+    expect(await kachel.evaluate((k) => (k as HTMLElement).offsetHeight)).toBe(7 * 56 + 6 * 16)
+
+    // Lage der Überschrift in der Kachel (die Seite selbst darf beim Fokussieren scrollen).
+    const ueberschrift = () =>
+      kachel.evaluate((k) => k.querySelector('h2')!.getBoundingClientRect().y - k.getBoundingClientRect().y)
+    const vorher = await ueberschrift()
+    await bereich.focus()
+    await page.keyboard.press('End')
+    await expect.poll(() => bereich.evaluate((b) => b.scrollTop)).toBeGreaterThan(0)
+    expect(await ueberschrift()).toBe(vorher)
+    await scrolltNichtHorizontal(page)
+  })
+
+  test('kompaktes Raster (1024 px): Kacheln wachsen mit dem Inhalt, nichts scrollt', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await page.goto('/?jahr=2026')
+    await expect(page.getByRole('heading', { level: 2, name: 'Preisänderungen' })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('[data-kachel-inhalt]')).toHaveCount(15)
+    await expect(page.locator('[data-kachel-inhalt][data-scrollt]')).toHaveCount(0)
+  })
+
   // Kleine Laptops mit offener Seitenleiste: Beträge, Kacheltitel samt Zusatz und die Rangliste dürfen nicht gekürzt sein.
   for (const breite of [1024, 1190, 1200, 1280, 1366, 1440]) {
     test(`„Überblick“ bei ${breite} px: nichts abgeschnitten, kein horizontaler Überlauf`, async ({ page }) => {

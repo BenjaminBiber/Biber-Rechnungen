@@ -1,12 +1,11 @@
 import type { Layout, LayoutItem } from 'react-grid-layout'
-import { getAllCollisions, moveElement, verticalCompactor } from 'react-grid-layout/core'
+import { verticalCompactor } from 'react-grid-layout/core'
 import type { Kachel, KachelLayout } from '@/api/typen'
 import { kachelRegeln } from '../regeln'
 
 /*
- * Reine Layout-Helfer des Editors. Eingaben bleiben unverändert (die Funktionen aus `react-grid-layout/core` mutieren
- * ihre Argumente, deshalb arbeiten sie hier nur auf Kopien); jedes Ergebnis ist vertikal verdichtet und damit gültig
- * für `KachelRegeln` (im Raster, keine Überlappung).
+ * Reine Layout-Helfer des Editors. Eingaben bleiben unverändert (gearbeitet wird auf Kopien); jedes Ergebnis ist
+ * vertikal verdichtet und damit gültig für `KachelRegeln` (im Raster, keine Überlappung).
  */
 
 const { spalten, maxHoehe } = kachelRegeln.layout
@@ -69,36 +68,55 @@ export function layoutUebernehmen(kacheln: readonly Kachel[], layout: Layout): K
   return zurueck(kacheln, rasterLayout(neu))
 }
 
+const ueberlappt = (p: LayoutItem, q: LayoutItem) =>
+  p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h
+
 /**
- * Setzt eine Kachel auf `ziel` (in den Grenzen): erst die Größe, dann die Lage per `moveElement` wie beim Ziehen;
- * was danach noch überlappt, rutscht unter die Kachel. Zum Schluss wird verdichtet.
+ * Macht Platz für `fest`: Was mit ihr überlappt, rutscht unter sie, was dadurch überlappt, rutscht weiter – nur nach
+ * unten, `fest` selbst bleibt liegen. Anders als `moveElement` der Bibliothek tauscht das nie Kacheln nach oben;
+ * die Reihenfolge der übrigen Kacheln bleibt also erhalten, und das Ergebnis hängt nicht vom Weg dorthin ab.
+ */
+function platzMachen(layout: LayoutItem[], fest: LayoutItem) {
+  const offen = [fest]
+  for (let oben = offen.shift(); oben; oben = offen.shift()) {
+    for (const l of layout) {
+      if (l === oben || l === fest || !ueberlappt(l, oben)) continue
+      l.y = oben.y + oben.h
+      offen.push(l)
+    }
+  }
+}
+
+/**
+ * Setzt eine Kachel auf `ziel` (in den Grenzen); was dann überlappt, rutscht nach unten (`platzMachen`). Zum Schluss
+ * wird verdichtet.
  */
 function anwenden(kacheln: readonly Kachel[], id: string, ziel: (layout: KachelLayout) => KachelLayout): Kachel[] {
   const kachel = kacheln.find((k) => k.id === id)
   if (!kachel) return verdichten(kacheln)
   const { x, y, b, h } = begrenzen(kachel, ziel(kachel.layout))
-  let layout = rasterLayout(kacheln)
+  const layout = rasterLayout(kacheln)
   const item = layout.find((l) => l.i === id)!
-  item.w = b
-  item.h = h
-  layout = moveElement(layout, item, x, y, true, false, 'vertical', spalten)
-  for (const kollision of getAllCollisions(layout, item).sort((p, q) => p.y - q.y)) {
-    layout = moveElement(layout, kollision, undefined, item.y + item.h, false, false, 'vertical', spalten)
-  }
+  Object.assign(item, { x, y, w: b, h })
+  platzMachen(layout, item)
   return zurueck(kacheln, layout)
 }
 
 /**
  * Verschiebt eine Kachel um `dx` Spalten und `dy` Zeilen; an der Grenze bleibt die Anordnung gleich. Senkrecht
- * würde die Verdichtung einen Schritt um eine Zeile meist zurücknehmen; deshalb wächst der Schritt, bis sich die
- * Anordnung ändert (die Kachel tauscht dann mit ihrer Nachbarin darüber bzw. darunter).
+ * würde die Verdichtung einen Schritt um eine Zeile meist zurücknehmen; deshalb wächst der Schritt, bis die Kachel
+ * selbst in der gewünschten Richtung angekommen ist (sie tauscht dann mit ihrer Nachbarin darüber bzw. darunter).
+ * Ein Zwischenschritt, der nur andere Kacheln umsortiert und die Kachel an ihren Platz zurückfallen lässt, zählt nicht.
  */
 export function bewegen(kacheln: readonly Kachel[], id: string, dx: number, dy: number): Kachel[] {
   const vorher = verdichten(kacheln)
+  const alt = vorher.find((k) => k.id === id)?.layout
+  if (!alt) return vorher
   const schritte = dy === 0 ? 1 : unten(kacheln) + 1
   for (let faktor = 1; faktor <= schritte; faktor++) {
     const ergebnis = anwenden(kacheln, id, (l) => ({ ...l, x: l.x + dx, y: l.y + dy * faktor }))
-    if (JSON.stringify(ergebnis) !== JSON.stringify(vorher)) return ergebnis
+    const neu = ergebnis.find((k) => k.id === id)!.layout
+    if (Math.sign(neu.x - alt.x) === Math.sign(dx) && Math.sign(neu.y - alt.y) === Math.sign(dy)) return ergebnis
   }
   return vorher
 }
