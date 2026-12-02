@@ -8,12 +8,20 @@ const zeitraumText: Record<Vorsteuer['zeitraum'], string> = {
   Jaehrlich: 'je Jahr',
 }
 
-/** „Vorsteuer <Jahr>“ je UStVA-Zeitraum; ohne Vorsteuer (Kleinunternehmer) wird nichts gerendert. */
-export function VorsteuerKarte({ vorsteuer, jahr }: { vorsteuer: Vorsteuer | null | undefined; jahr: number }) {
+/** „Vorsteuer <Jahr>“ je UStVA-Zeitraum (Umsatzsteuer-Voranmeldung); ohne Vorsteuer (Kleinunternehmer) nichts. */
+export function VorsteuerKarte({
+  titel = 'Vorsteuer',
+  vorsteuer,
+  jahr,
+}: {
+  titel?: string
+  vorsteuer: Vorsteuer | null | undefined
+  jahr: number
+}) {
   if (vorsteuer == null) return null
   return (
     <DashboardKarte
-      titel={`Vorsteuer ${jahr}`}
+      titel={`${titel} ${jahr}`}
       zusatz={<span className="gedaempft">{zeitraumText[vorsteuer.zeitraum]}</span>}
     >
       {vorsteuer.zeilen.map((z) => (

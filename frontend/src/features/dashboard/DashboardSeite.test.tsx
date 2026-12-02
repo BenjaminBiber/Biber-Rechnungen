@@ -2,18 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
+import { dashboardIds, kachelIds } from '@/mocks/fixtures/ids'
 import { server } from '@/mocks/server'
 import { szenario } from '@/mocks/szenarien'
 import { routeTree } from '@/routeTree.gen'
 
-/** Rendert die echte App ab `pfad` und merkt sich die Query-Parameter aller Dashboard-Anfragen. */
+/** Rendert die echte App ab `pfad` und merkt sich die Anfragen der Kacheldaten und des festen Dashboards. */
 function renderDashboard(pfad = '/?jahr=2026') {
-  const anfragen: URLSearchParams[] = []
+  const kachelAnfragen: URL[] = []
   const mitschnitt = ({ request }: { request: Request }) => {
     const url = new URL(request.url)
-    if (url.pathname === '/api/dashboard') anfragen.push(url.searchParams)
+    if (/\/api\/dashboards\/.+\/daten$/.test(url.pathname)) kachelAnfragen.push(url)
   }
   server.events.on('request:start', mitschnitt)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -29,103 +31,123 @@ function renderDashboard(pfad = '/?jahr=2026') {
   )
   return {
     router,
-    anfragen,
+    kachelAnfragen,
     ende: () => server.events.removeListener('request:start', mitschnitt),
   }
 }
 
-const karte = (name: RegExp | string) => screen.findByRole('link', { name }, { timeout: 5000 })
+const zahl = (name: RegExp) => screen.findByRole('link', { name }, { timeout: 5000 })
+/** Platz einer Kachel im Raster (wartet, bis das Dashboard geladen ist). */
+const kachel = (id: string) =>
+  waitFor(() => {
+    const element = document.querySelector<HTMLElement>(`[data-kachel="${id}"]`)
+    expect(element).not.toBeNull()
+    return element!
+  })
 
 describe('Dashboard', () => {
-  it('zeigt die Kennzahlen der Fixtures mit den richtigen Linkzielen', async () => {
-    const { ende } = renderDashboard('/?jahr=2026&zeitraum=Jahr')
-    const kosten = await karte(/^Kosten (?!2026)/)
-    expect(kosten).toHaveTextContent('1.704,00 €')
-    expect(kosten).toHaveTextContent('+5,8 % ggü. Nov 2025')
-    expect(kosten.getAttribute('href')).toMatch(/^\/belege\?.*von=2026-/)
-
-    const jahr = await karte(/^Kosten 2026/)
-    expect(jahr).toHaveTextContent('20.845,00 €')
-    expect(jahr).toHaveAttribute('href', '/export')
-
-    const erwartet: Array<[RegExp, string, string]> = [
-      [/^Offen\d/, '9', 'Offen'],
-      [/^Überfällig/, '2', 'Ueberfaellig'],
-      [/^Inbox/, '12', 'Inbox'],
-      [/^Zu prüfen\d/, '5', 'ZuPruefen'],
-    ]
-    for (const [name, wert, ansicht] of erwartet) {
-      const link = await karte(name)
-      expect(link).toHaveTextContent(wert)
-      expect(link).toHaveAttribute('href', `/belege?ansicht=${ansicht}`)
-    }
-    ende()
+  it('zeigt die gespeicherten Dashboards als Reiter, „Überblick“ zuerst', async () => {
+    renderDashboard()
+    const reiter = await screen.findAllByRole('tab')
+    expect(reiter.map((r) => r.textContent)).toEqual(['Überblick', expect.stringMatching(/^Mobil/)])
+    expect(reiter[0]).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('lädt beim Umschalten des Zeitraums neu', async () => {
-    const { router, anfragen, ende } = renderDashboard()
-    await karte(/^Kosten 2026/)
-    await waitFor(() => expect(anfragen.at(-1)?.get('zeitraum')).toBe('Jahr'))
-    expect(anfragen.at(-1)?.get('jahr')).toBe('2026')
+  it('Reiterwechsel schreibt ?dashboard=…; ein unbekannter Wert fällt auf das erste zurück', async () => {
+    const { router } = renderDashboard('/?jahr=2026&dashboard=gibt-es-nicht')
+    const mobil = await screen.findByRole('tab', { name: /^Mobil/ })
+    expect(screen.getByRole('tab', { name: 'Überblick' })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.click(mobil)
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ dashboard: dashboardIds.mobil }))
+    expect(mobil).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('link', { name: /^Inbox:/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Skonto' })).not.toBeInTheDocument()
+  })
+
+  it('zeigt die Kennzahlen der Fixtures mit den richtigen Linkzielen', async () => {
+    renderDashboard('/?jahr=2026&zeitraum=Jahr')
+    const jahr = await zahl(/^Kosten im Jahr:/)
+    expect(jahr).toHaveTextContent('20.845,00 €')
+    expect(jahr.getAttribute('href')).toMatch(/^\/belege\?von=2026-01-01&bis=2026-12-31&richtung=Eingang$/)
+
+    const offen = await zahl(/^Offen:/)
+    expect(offen).toHaveTextContent('9 Belege')
+    expect(offen).toHaveAttribute('href', '/belege?ansicht=Offen&richtung=Eingang&belegarten=%5B%22Rechnung%22%5D')
+    expect(await zahl(/^Überfällig:/)).toHaveTextContent('2 Belege')
+    expect(await zahl(/^Inbox:/)).toHaveTextContent('12')
+    expect(await zahl(/^Inbox:/)).toHaveAttribute('href', '/belege?ansicht=Inbox')
+    expect(await zahl(/^Zu prüfen:/)).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
+  })
+
+  it('Zeitraum und Jahr gehen in die Kachel-Anfragen', async () => {
+    const { router, kachelAnfragen, ende } = renderDashboard()
+    await zahl(/^Kosten im Jahr:/)
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Jahr'))
+    expect(kachelAnfragen.at(-1)?.searchParams.get('jahr')).toBe('2026')
 
     await userEvent.click(screen.getByRole('button', { name: 'Monat' }))
-    await waitFor(() => expect(anfragen.at(-1)?.get('zeitraum')).toBe('Monat'))
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Monat'))
     expect(router.state.location.search).toMatchObject({ zeitraum: 'Monat', jahr: 2026 })
     expect(screen.getByRole('button', { name: 'Monat' })).toHaveAttribute('aria-pressed', 'true')
-
-    await userEvent.selectOptions(screen.getByLabelText('Jahr'), String(new Date().getFullYear() - 1))
-    await waitFor(() => expect(anfragen.at(-1)?.get('jahr')).toBe(String(new Date().getFullYear() - 1)))
     ende()
   })
 
-  it('zeigt Listen, Top-Korrespondenten und Systemstatus', async () => {
+  it('der Fehler einer Kachel lässt die anderen stehen; „Erneut versuchen“ lädt nur sie nach', async () => {
+    let fehler = true
+    server.use(
+      http.get(`*/api/dashboards/:id/kacheln/${kachelIds.kostenProMonat}/daten`, () =>
+        fehler ? HttpResponse.json({ title: 'Fehler' }, { status: 500 }) : undefined,
+      ),
+    )
     renderDashboard()
-    expect(await screen.findByRole('heading', { name: 'Top-Korrespondenten 2026' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Autohaus Brenner GmbH/ })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^\/korrespondenten\/.+/),
-    )
-    expect(screen.getByRole('link', { name: 'Alle' })).toHaveAttribute('href', '/korrespondenten')
-    expect(screen.getByRole('link', { name: /Druckerei Weller.*Leistungsdatum fehlt/ })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^\/belege\/.+/),
-    )
-    expect(screen.getByRole('link', { name: 'Liste öffnen' })).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
-    expect(screen.getByText('überfällig seit 28.10.2026')).toBeInTheDocument()
-    expect(screen.getByText('fällig 26.11.2026')).toBeInTheDocument()
-    expect(await screen.findByText('Integritätsprüfung ohne Befund')).toBeInTheDocument()
-    expect(screen.getByText('Größte Preisänderungen')).toBeInTheDocument()
-    expect(screen.getByText('-12,5 %')).toBeInTheDocument()
+    const kosten = await kachel(kachelIds.kostenProMonat)
+    const knopf = await within(kosten).findByRole('button', { name: 'Erneut versuchen: Gesamtkosten pro Monat' })
+    expect(await zahl(/^Kosten im Jahr:/)).toHaveTextContent('20.845,00 €')
+    const top = await kachel(kachelIds.topKorrespondenten)
+    expect((await within(top).findAllByRole('link')).length).toBeGreaterThan(0)
+
+    fehler = false
+    await userEvent.click(knopf)
+    expect(await within(kosten).findByRole('table', { name: 'Gesamtkosten pro Monat 2026' })).toBeInTheDocument()
   })
 
-  it('zeigt die Skonto-Kachel mit laufenden Fristen und möglicher Ersparnis', async () => {
-    renderDashboard()
-    const kachel = (await screen.findByRole('heading', { level: 2, name: 'Skonto' })).closest('section')!
-    expect(within(kachel).getByText('2 Rechnungen')).toBeInTheDocument()
-    expect(within(kachel).getByText('16,71 €')).toBeInTheDocument()
-    // Nächste Frist zuerst: Druckerei Weller (25.11.), dann Hostwerk Süd (27.11.); abgelaufene und bezahlte fehlen.
-    const links = within(kachel).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual([
-      expect.stringMatching(/^Druckerei Weller3 %.*−6,93\s€/),
-      expect.stringMatching(/^Hostwerk Süd GmbH2 %.*−9,78\s€/),
-    ])
-    expect(links[0]).toHaveAttribute('href', expect.stringMatching(/^\/belege\/.+/))
-  })
-
-  it('enthält eine Screenreader-Tabelle mit 12 Monaten', async () => {
+  it('Diagramm mit Screenreader-Tabelle, Rangliste in die gefilterte Belegliste', async () => {
     renderDashboard()
     const tabelle = await screen.findByRole('table', { name: 'Gesamtkosten pro Monat 2026' })
-    expect(within(tabelle).getAllByRole('row')).toHaveLength(13)
-    expect(within(tabelle).getByRole('rowheader', { name: 'Nov' })).toBeInTheDocument()
+    expect(within(tabelle).getAllByRole('row')).toHaveLength(14)
+    expect(within(tabelle).getByRole('rowheader', { name: 'November 2026' })).toBeInTheDocument()
+
+    const top = await kachel(kachelIds.topKorrespondenten)
+    const brenner = await within(top).findByRole('link', { name: /Autohaus Brenner GmbH/ })
+    expect(brenner.getAttribute('href')).toMatch(
+      /^\/belege\?von=2026-01-01&bis=2026-12-31&richtung=Eingang&korrespondenten=/,
+    )
   })
 
-  it('blendet die Vorsteuer-Karte bei vorsteuer: null aus und zeigt sie sonst', async () => {
+  it('zeigt die Fertigkacheln: Listen, Skonto, Systemstatus, Preisänderungen, DI-Verbrauch', async () => {
     renderDashboard()
-    await karte(/^Kosten 2026/)
-    expect(screen.queryByRole('heading', { name: /^Vorsteuer/ })).not.toBeInTheDocument()
+    const zuPruefen = await screen.findByRole('link', { name: /Druckerei Weller.*Leistungsdatum fehlt/ })
+    expect(zuPruefen).toHaveAttribute('href', expect.stringMatching(/^\/belege\/.+/))
+    expect(screen.getByRole('link', { name: 'Liste öffnen' })).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
+    expect(screen.getByRole('heading', { name: 'Offen und überfällig' })).toBeInTheDocument()
+    expect(screen.getByText('überfällig seit 28.10.2026')).toBeInTheDocument()
+    expect(await screen.findByText('Integritätsprüfung ohne Befund')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Preisänderungen' })).toBeInTheDocument()
+    expect(screen.getByText('-12,5 %')).toBeInTheDocument()
+    const skonto = (await screen.findByRole('heading', { level: 2, name: 'Skonto' })).closest('section')!
+    expect(within(skonto).getByText('2 Rechnungen')).toBeInTheDocument()
+    expect(within(skonto).getByText('16,71 €')).toBeInTheDocument()
+    const di = screen.getByRole('meter', { name: 'Verbrauch Document Intelligence' })
+    expect(di).toHaveAttribute('aria-valuenow', '82')
   })
 
-  it('zeigt die Vorsteuer-Karte, wenn Vorsteuer vorhanden ist', async () => {
+  it('Vorsteuer: Leerzustand bei vorsteuer: null, sonst die Zeilen', async () => {
+    renderDashboard()
+    expect(await screen.findByText(/Kleinunternehmer-Regelung/)).toBeInTheDocument()
+  })
+
+  it('zeigt die Vorsteuer, wenn Vorsteuer vorhanden ist', async () => {
     db.dashboard = {
       ...db.dashboard,
       vorsteuer: { zeitraum: 'Quartalsweise', zeilen: [{ bezeichnung: 'Q4', betrag: 812.5 }], summe: 812.5 },
@@ -141,13 +163,23 @@ describe('Dashboard', () => {
     expect(await screen.findByText('Systemstatus konnte nicht geladen werden.')).toBeInTheDocument()
   })
 
-  it('zeigt bei Fehler „Erneut versuchen“ und lädt nach', async () => {
+  it('Fertigkacheln haben bei Fehler ein eigenes „Erneut versuchen“', async () => {
     szenario.fehler('/api/dashboard', 500)
     renderDashboard()
-    const knopf = await screen.findByRole('button', { name: /Erneut versuchen/ })
+    const knopf = await screen.findByRole('button', { name: 'Erneut versuchen: Skonto' })
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
     db.fehler = []
     await userEvent.click(knopf)
-    expect(await karte(/^Kosten 2026/)).toBeInTheDocument()
+    expect(await screen.findByText('16,71 €')).toBeInTheDocument()
+  })
+
+  it('zeigt bei Fehler der Dashboard-Liste „Erneut versuchen“ und lädt nach', async () => {
+    szenario.fehler('/api/dashboards', 500, 'GET')
+    renderDashboard()
+    const knopf = await screen.findByRole('button', { name: /^Erneut versuchen$/ })
+    db.fehler = []
+    await userEvent.click(knopf)
+    expect(await screen.findByRole('tab', { name: 'Überblick' })).toBeInTheDocument()
   })
 
   it('zeigt beim Laden Skelette', async () => {
@@ -155,12 +187,17 @@ describe('Dashboard', () => {
     expect(await screen.findByLabelText('Dashboard wird geladen')).toBeInTheDocument()
   })
 
+  it('weist auf übersprungene Kacheln hin', async () => {
+    db.dashboards[0] = { ...db.dashboards[0], uebersprungeneKacheln: 2 }
+    renderDashboard()
+    expect(await screen.findByText(/2 Kacheln konnten nicht gelesen werden/)).toBeInTheDocument()
+  })
+
   it('zeigt bei leerem Bestand keine Hochladen-Kachel', async () => {
     szenario.leer()
     renderDashboard()
     expect(await screen.findByRole('heading', { name: 'Gesamtkosten pro Monat' })).toBeInTheDocument()
     expect(screen.queryByText('Noch keine Belege – lade den ersten hoch')).not.toBeInTheDocument()
-    // Nur die Navigation führt noch zum Hochladen, das Dashboard selbst nicht.
     const inhalt = screen.getByRole('heading', { level: 1, name: 'Dashboard' }).closest('main')!
     expect(within(inhalt).queryByRole('link', { name: 'Hochladen' })).not.toBeInTheDocument()
   })

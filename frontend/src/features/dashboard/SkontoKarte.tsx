@@ -19,9 +19,17 @@ function fristText(iso: string, heute: Date): string {
 }
 
 /** „Skonto“: offene Rechnungen mit laufender Skontofrist, die nächste Frist zuerst; endet sie bis morgen, orange. */
-export function SkontoKarte({ skonto, heute }: { skonto: SkontoUebersicht; heute: Date }) {
+export function SkontoKarte({
+  titel = 'Skonto',
+  skonto,
+  heute,
+}: {
+  titel?: string
+  skonto: SkontoUebersicht
+  heute: Date
+}) {
   return (
-    <DashboardKarte titel="Skonto">
+    <DashboardKarte titel={titel}>
       <div className="flex flex-wrap gap-2.5">
         <div className="grow rounded-[10px] bg-[var(--color-flaeche)] p-3">
           <div className="gedaempft text-xs">Mit laufender Frist</div>

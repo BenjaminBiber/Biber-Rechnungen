@@ -31,7 +31,7 @@ public sealed class StandardDashboardsTests
         var kacheln = dashboards.Select(d => DashboardDefinition.Lesen(d.Definition).Kacheln).ToArray();
 
         kacheln[0].Count(k => k.Art == KachelArt.Auswertung).ShouldBe(8);
-        kacheln[0].Count(k => k.Art == KachelArt.Fertig).ShouldBe(6);
+        kacheln[0].Count(k => k.Art == KachelArt.Fertig).ShouldBe(7);
         kacheln[1].Count(k => k.Art == KachelArt.Auswertung).ShouldBe(5);
         kacheln[1].Count(k => k.Art == KachelArt.Fertig).ShouldBe(1);
         kacheln.SelectMany(k => k).Select(k => k.Id).ShouldBeUnique();

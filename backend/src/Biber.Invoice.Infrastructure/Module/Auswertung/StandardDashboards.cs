@@ -45,6 +45,7 @@ public static class StandardDashboards
             Kachel("Ablage und Sicherung", 0, 12, 4, 5, FertigKachel.AblageUndSicherung),
             Kachel("Preisänderungen", 4, 12, 4, 5, FertigKachel.Preisaenderungen),
             Kachel("Vorsteuer", 8, 12, 4, 5, FertigKachel.Vorsteuer),
+            Kachel("Document Intelligence", 0, 17, 4, 3, FertigKachel.DiVerbrauch),
         ]),
         Neu(Mobil, 1, istMobil: true, jetzt,
         [

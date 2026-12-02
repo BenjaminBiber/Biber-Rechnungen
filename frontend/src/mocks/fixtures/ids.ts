@@ -91,6 +91,7 @@ export const kachelIds = reihe('d1', [
   'mobilUeberfaellig',
   'mobilKosten',
   'mobilZuPruefenListe',
+  'diVerbrauch',
 ] as const)
 
 export function importVorgangId(nr: number): string {
