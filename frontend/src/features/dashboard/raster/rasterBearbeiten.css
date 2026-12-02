@@ -1,0 +1,39 @@
+/* Anpassungen von react-grid-layout an die Tokens der App; nur im Editor geladen (RasterBearbeiten.tsx). */
+
+.raster-bearbeiten .react-grid-item.react-grid-placeholder {
+  background: var(--color-akzent);
+  border-radius: var(--radius-karte);
+  opacity: 0.15;
+}
+
+/* Griff zum Ändern der Größe: immer sichtbar (nicht erst beim Überfahren) und im Dunkelmodus lesbar. */
+.raster-bearbeiten .react-grid-item > .react-resizable-handle {
+  z-index: 2;
+  opacity: 1;
+}
+
+.raster-bearbeiten .react-grid-item > .react-resizable-handle::after {
+  right: 5px;
+  bottom: 5px;
+  width: 7px;
+  height: 7px;
+  border-color: var(--color-gedaempft);
+}
+
+/* Abgeschnittener Inhalt der Vorschau: dezenter Verlauf an der Unterkante (VorschauRahmen setzt das Attribut). */
+.raster-bearbeiten .vorschau-rahmen[data-abgeschnitten]::after {
+  content: '';
+  position: absolute;
+  inset: auto 1px 1px;
+  height: 16px;
+  border-radius: 0 0 var(--radius-karte) var(--radius-karte);
+  background: linear-gradient(transparent, var(--color-karte));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raster-bearbeiten .react-grid-layout,
+  .raster-bearbeiten .react-grid-item {
+    transition: none;
+  }
+}

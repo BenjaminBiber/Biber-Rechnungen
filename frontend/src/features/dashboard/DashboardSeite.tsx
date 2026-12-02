@@ -1,13 +1,19 @@
+import { lazy, Suspense, useState } from 'react'
 import { useDashboards } from '@/api/dashboards'
 import type { DashboardDefinition } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { Seitenkopf } from '@/components/Seitenkopf'
+import { useRolle } from '@/components/shell/useRolle'
 import { LadeBereich, SkelettKarte, SkelettKennzahlen } from '@/components/ui/skelett'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { type DashboardZeitraum } from './gemeinsam'
+import { NeuesDashboard } from './NeuesDashboard'
 import { Raster } from './raster/Raster'
 
 const zeitraeume: DashboardZeitraum[] = ['Monat', 'Quartal', 'Jahr']
+
+/** Der Editor (mit `react-grid-layout`) liegt in einem eigenen Chunk und lädt erst beim Bearbeiten. */
+const Editor = lazy(() => import('./editor/Editor'))
 
 export type DashboardWahl = { zeitraum?: DashboardZeitraum; jahr?: number; dashboard?: string }
 
@@ -42,7 +48,10 @@ export function UebersprungeneKacheln({ anzahl }: { anzahl: number }) {
   )
 }
 
-/** Gespeicherte Dashboards als Reiter mit Zeitraum- und Jahreswahl; `onWahl` schreibt die Auswahl in die URL. */
+/**
+ * Gespeicherte Dashboards als Reiter mit Zeitraum- und Jahreswahl; `onWahl` schreibt die Auswahl in die URL. Admins
+ * bearbeiten das gewählte Dashboard hier direkt (Zustand nur lokal, nicht in der URL); solange sind die Reiter gesperrt.
+ */
 export function DashboardSeite({
   zeitraum,
   jahr,
@@ -57,8 +66,11 @@ export function DashboardSeite({
   heute?: Date
 }) {
   const dashboards = useDashboards()
+  const { istAdmin } = useRolle()
+  const [bearbeiten, setBearbeiten] = useState(false)
   const jahre = Array.from({ length: 5 }, (_, i) => heute.getFullYear() - i)
   const aktiv = dashboards.data && gewaehltesDashboard(dashboards.data, dashboardId)
+  const umgebung = { zeitraum, jahr, heute }
 
   return (
     <main className="seite flex flex-col gap-5">
@@ -67,7 +79,14 @@ export function DashboardSeite({
         className="mb-0"
         aktionen={
           <>
-            {aktiv && nutztDashboardZeitraum(aktiv) && (
+            {aktiv && istAdmin && !bearbeiten && (
+              <button type="button" className="btn" onClick={() => setBearbeiten(true)}>
+                <Icon name="edit" />
+                Bearbeiten
+              </button>
+            )}
+            {/* Im Modus immer: eine neue Kachel kann dem Zeitraum des Dashboards folgen. */}
+            {aktiv && (bearbeiten || nutztDashboardZeitraum(aktiv)) && (
               <div className="segment" role="group" aria-label="Zeitraum">
                 {zeitraeume.map((z) => (
                   <button key={z} type="button" aria-pressed={z === zeitraum} onClick={() => onWahl({ zeitraum: z })}>
@@ -122,20 +141,48 @@ export function DashboardSeite({
 
       {aktiv && (
         <Tabs value={aktiv.id} onValueChange={(id) => onWahl({ dashboard: id })} className="flex flex-col gap-4">
-          <TabsList aria-label="Dashboards">
-            {dashboards.data.map((d) => (
-              <TabsTrigger key={d.id} value={d.id}>
-                {d.name}
-                {d.istMobil && <Icon name="smartphone" label="auf dem Handy" className="text-[16px]" />}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className="flex items-end gap-3">
+            <TabsList aria-label="Dashboards" className="min-w-0 flex-1">
+              {dashboards.data.map((d) => (
+                <TabsTrigger
+                  key={d.id}
+                  value={d.id}
+                  disabled={bearbeiten}
+                  title={bearbeiten ? 'Erst speichern oder verwerfen' : undefined}
+                >
+                  {d.name}
+                  {d.istMobil && <Icon name="smartphone" label="auf dem Handy" className="text-[16px]" />}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {istAdmin && !bearbeiten && (
+              <NeuesDashboard
+                onAngelegt={(neu) => {
+                  onWahl({ dashboard: neu.id })
+                  setBearbeiten(true)
+                }}
+              />
+            )}
+          </div>
           <TabsContent value={aktiv.id} className="flex flex-col gap-4">
             <UebersprungeneKacheln anzahl={aktiv.uebersprungeneKacheln} />
-            {aktiv.kacheln.length === 0 ? (
+            {bearbeiten ? (
+              <Suspense fallback={<Raster dashboard={aktiv} umgebung={umgebung} />}>
+                <Editor
+                  key={aktiv.id}
+                  dashboard={aktiv}
+                  umgebung={umgebung}
+                  onFertig={() => setBearbeiten(false)}
+                  onGeloescht={() => {
+                    setBearbeiten(false)
+                    onWahl({ dashboard: undefined })
+                  }}
+                />
+              </Suspense>
+            ) : aktiv.kacheln.length === 0 ? (
               <KeineKacheln />
             ) : (
-              <Raster dashboard={aktiv} umgebung={{ zeitraum, jahr, heute }} />
+              <Raster dashboard={aktiv} umgebung={umgebung} />
             )}
           </TabsContent>
         </Tabs>

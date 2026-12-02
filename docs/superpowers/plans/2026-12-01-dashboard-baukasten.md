@@ -5012,15 +5012,240 @@ Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Dashboards (Hoo
 4. `DashboardSeite` mit Reitern und Suchparameter `dashboard=<id>`; `MobilDashboard`; `routes/_app/index.tsx`.
 5. Alte feste Komponenten und `MobilUebersicht` löschen; Seiten- und e2e-Tests umschreiben.
 
-## Phase 4 – Editor (MCA-0115, Gliederung)
+## Phase 4 – Editor (MCA-0115)
 
-1. Probe: `react-grid-layout` 2.x unter React 19, Tailwind v4 und jsdom. Fällt sie durch: Position und Größe nur
-   über Panel und Knöpfe.
-2. `useDashboardEntwurf` (Reducer, eingefrorene Basis), `EditorLeiste` (Speichern, Verwerfen, Anlegen, Umbenennen,
-   Löschen, „Mobil"-Schalter, `useBlocker`).
-3. `KachelPanel` mit Vorschau (300 ms entprellt über `useAuswertungVorschau`), `KatalogDialog`,
-   Tastatur-Alternative für Position und Größe.
-4. Konflikt-Toast bei 409, e2e-Test des ganzen Ablaufs.
+**Ziel:** Admins bearbeiten ein Dashboard am Desktop direkt auf der Seite: Kacheln ziehen, in der Größe ändern,
+hinzufügen, konfigurieren (mit Vorschau), löschen; Dashboards anlegen, umbenennen, löschen, als mobil markieren und
+umsortieren. Nur Frontend; das Backend aus Phase 2 bleibt unverändert.
+
+**Probe (Task 20, erledigt am 02.12.2026):** `react-grid-layout` 2.3.0 (fest gepinnt, `--save-exact`; 2.4.0 war am Tag
+der Probe erst einen Tag alt) rendert unter React 19.3 und jsdom ohne `console.error`. Ziehen per Maus-Events liefert
+`onDragStop` mit neuem `x` – in jsdom nur mit nachgebildetem `offsetParent`, weil jsdom kein Layout kennt.
+`moveElement` und `verticalCompactor.compact` aus `react-grid-layout/core` laufen ohne React. Folge: Raster im
+Bearbeitungsmodus mit `react-grid-layout`, das echte Ziehen prüft der e2e-Test im Browser.
+
+### Vorgaben Phase 4
+
+- Board-Schritt einer Task: `nexus board step MCA-0115 <n> --by claude` (Task 20 → 1, 21 → 2, 22 → 3, 23 → 4,
+  24 → 5, 25 → 6).
+- **Verdichtung:** Im Bearbeitungsmodus gilt die vertikale Verdichtung von `react-grid-layout` (Kacheln rutschen nach
+  oben, Ziehen schiebt andere weg). So ist jedes Ergebnis gültig für `KachelRegeln` (keine Überlappung). Der Entwurf
+  startet mit dem einmal verdichteten Layout der Basis; „geändert“ heißt: ungleich dieser verdichteten Basis.
+- **Maße:** 12 Spalten, Zeilenhöhe 56 px, Abstand 16 px, kein Innenabstand – wie das lesende Raster. Mindestgröße je
+  Kachel aus `kachelRegeln.layout` (`mindestgroesse[anzeige]` bzw. `fertigMindestgroesse`), `maxH` 24.
+- **Lazy:** `react-grid-layout` und sein CSS werden nur über `editor/Editor.tsx` importiert; `DashboardSeite` lädt
+  `Editor` per `lazy()`. Kein statischer Import aus `editor/` oder von `react-grid-layout` außerhalb von `editor/`
+  und `raster/RasterBearbeiten.tsx`/`raster/layoutBearbeiten.ts` (die nur der Editor importiert).
+- **Kein Bearbeiten unter 1024 px:** Die Route zeigt dort `MobilDashboard`; es gibt dort keinen Knopf.
+- **Regeln** kommen nur aus `features/dashboard/regeln.ts` (`pruefeKachel`, `erlaubteGruppierungen`,
+  `unterteilungErlaubt`, `limitErlaubt`, `vorjahrErlaubt`, `kachelRegeln`). Keine zweite Kopie.
+- Icons nur über `components/Icon.tsx` (Material-Ligaturen). Deutsche Bezeichner und Texte. Vorhandene Bausteine
+  nutzen: `components/ui/{dialog,alert-dialog,switch,select,input,label,checkbox}`, `components/shell/Seitenpanel`,
+  `components/auswahl/{KategorieAuswahl,KorrespondentAuswahl,TagAuswahl}`, `components/toast` (`useToast`, Toast mit
+  `aktion`), `useRolle().istAdmin`, `api/client` (`istApiFehler`).
+- Der Mock (`src/mocks/handlers/dashboards.ts`) kann schon anlegen, speichern (409 bei alter Version), löschen und
+  umsortieren; er prüft die Kacheln selbst nicht.
+
+### Dateien Phase 4
+
+| Datei | Aufgabe |
+| --- | --- |
+| `editor/entwurf.ts` (+ Test) | Typ `Entwurf`, Reducer, `istGeaendert`, `alsSpeichern`, `entwurfFehler` |
+| `editor/useDashboardEntwurf.ts` | `useReducer` um den Reducer; Basis eingefroren, bis `zuruecksetzen` |
+| `editor/kachelForm.ts` (+ Test) | `kachelAnpassen`: eine Feldänderung samt Folgekorrekturen; Optionslisten mit Sperrgrund |
+| `editor/katalog.ts` (+ Test) | Vorlagen für Auswertungen und alle Fertigkacheln, `neueKachel(vorlage, kacheln)` |
+| `raster/layoutBearbeiten.ts` (+ Test) | reine Layout-Helfer über `react-grid-layout/core` |
+| `raster/RasterBearbeiten.tsx` | `ReactGridLayout` mit Griff, Auswahl, Vorschau je Kachel |
+| `editor/KachelVorschau.tsx` | Kachel aus dem Entwurf: Fertigkachel unverändert, Auswertung über `useAuswertungVorschau` |
+| `editor/KachelPanel.tsx` (+ Test) | Seitenpanel: Felder der Kachel, Position und Größe, Löschen |
+| `editor/KatalogDialog.tsx` | Dialog „Kachel hinzufügen“ |
+| `editor/EditorLeiste.tsx` | Name, Mobil, Reihenfolge, Hinzufügen, Verwerfen, Speichern, Löschen |
+| `editor/Editor.tsx` (+ Test) | setzt alles zusammen; Speichern, 409, Blocker; `export default` für `lazy()` |
+| `kachel/AuswertungKachel.tsx` | Darstellung nach `AuswertungInhalt` herausziehen (für Anzeige und Vorschau) |
+| `DashboardSeite.tsx` (+ Test) | Knopf „Bearbeiten“ (Admin), „Neues Dashboard“, Bearbeitungsmodus |
+| `e2e/dashboard-editor.spec.ts` | ganzer Ablauf mit Maus und nur mit Tastatur |
+
+### Task 21: Entwurf und Layout-Helfer (Board-Schritt 2)
+
+`raster/layoutBearbeiten.ts` – alle Funktionen rein, Eingaben bleiben unverändert, Ergebnis immer verdichtet:
+
+```ts
+export function verdichten(kacheln: readonly Kachel[]): Kachel[]
+export function layoutUebernehmen(kacheln: readonly Kachel[], layout: Layout): Kachel[] // aus onDragStop/onResizeStop
+export function mindestgroesse(kachel: Kachel): { b: number; h: number }
+export function bewegen(kacheln: readonly Kachel[], id: string, dx: number, dy: number): Kachel[]
+export function groesseAendern(kacheln: readonly Kachel[], id: string, db: number, dh: number): Kachel[]
+export function platzieren(kacheln: readonly Kachel[], id: string, layout: KachelLayout): Kachel[] // Felder im Panel
+export function unten(kacheln: readonly Kachel[]): number // erste freie Zeile
+```
+
+Grenzen: `0 ≤ x`, `x + b ≤ 12`, `mindestgroesse ≤ b`, `mindestgroesse.h ≤ h ≤ 24`, `y ≥ 0`. `bewegen` nutzt
+`moveElement(…, true, false, 'vertical', 12)` und danach `verticalCompactor.compact`; ein Schritt gegen die Grenze
+gibt dieselbe Anordnung zurück (gleiche Werte). `groesseAendern` setzt `b`/`h`, schiebt Kollisionen nach unten
+(`moveElement` der Kachel auf ihre eigene Position bzw. Verdichtung über `verticalCompactor`) und verdichtet.
+
+`editor/entwurf.ts`:
+
+```ts
+export type Entwurf = { basis: DashboardDefinition; name: string; istMobil: boolean; kacheln: Kachel[] }
+export type EntwurfAktion =
+  | { art: 'name'; name: string }
+  | { art: 'mobil'; istMobil: boolean }
+  | { art: 'kachelHinzu'; kachel: Kachel }
+  | { art: 'kachelAendern'; id: string; kachel: Kachel } // Titel, Auswertung; Layout wird auf die Mindestgröße gehoben
+  | { art: 'kachelLoeschen'; id: string }
+  | { art: 'kacheln'; kacheln: Kachel[] } // Ergebnis eines Layout-Helfers
+  | { art: 'zuruecksetzen'; basis: DashboardDefinition }
+export function entwurfAus(basis: DashboardDefinition): Entwurf // Kacheln einmal verdichtet
+export function entwurfReducer(entwurf: Entwurf, aktion: EntwurfAktion): Entwurf
+export function istGeaendert(entwurf: Entwurf): boolean // gegen entwurfAus(entwurf.basis), Vergleich über JSON
+export function alsSpeichern(entwurf: Entwurf): DashboardSpeichern // name getrimmt, version der Basis
+export function entwurfFehler(entwurf: Entwurf): string[] // Name leer/zu lang, > 40 Kacheln, Titel leer/zu lang, pruefeKachel
+```
+
+Tests: jede Aktion; `istGeaendert` ist nach `entwurfAus` falsch und nach Hin-und-zurück-Bewegen wieder falsch;
+eine Basis mit Lücken gilt nach dem Verdichten nicht als geändert; `kachelAendern` hebt eine zu kleine Kachel auf die
+Mindestgröße der neuen Anzeigeart; Layout-Helfer: Grenzen, Überlappung nie (Eigenschaftstest über die Standard-
+Dashboards aus `mocks/fixtures/dashboards.ts`: nach jeder Operation keine zwei Kacheln überlappend, alle in 12 Spalten).
+
+### Task 22: Raster im Bearbeitungsmodus und Einstieg (Board-Schritt 3)
+
+- `AuswertungKachel` teilen: `AuswertungInhalt({ titel, definition, abfrage })` enthält die bisherige Statuslogik und
+  Darstellung; `AuswertungKachel` ruft `useKachelDaten` und reicht weiter. Verhalten der Anzeige bleibt gleich
+  (bestehende Tests grün, unverändert).
+- `KachelVorschau({ kachel, zeitraum, jahr, heute })`: Fertigkachel → `FertigKachel`. Auswertung: hat `pruefeKachel`
+  Fehler, zeigt die Hülle den ersten Fehlertext statt einer Anfrage; sonst `useAuswertungVorschau` mit der um 300 ms
+  entprellten Definition (`{ kachel, zeitraum, jahr }`) und `AuswertungInhalt`.
+- `RasterBearbeiten({ kacheln, gewaehlt, onWahl, onKacheln, umgebung })`: `useContainerWidth`, `ReactGridLayout` mit
+  `gridConfig { cols: 12, rowHeight: 56, margin: [16, 16], containerPadding: [0, 0] }`,
+  `dragConfig { handle: '[data-griff]' }`, `resizeConfig { handles: ['se'] }`, Layout aus den Kacheln mit `minW`,
+  `minH`, `maxH`. `onDragStop`/`onResizeStop` → `onKacheln(layoutUebernehmen(…))` (nicht `onLayoutChange`, damit das
+  erste Rendern den Entwurf nicht ändert). Je Kachel: Rahmen mit Griff (`data-griff`, Icon `drag_indicator`,
+  `aria-hidden`), ein Knopf „Kachel ‹Titel› bearbeiten“ (`aria-pressed` = gewählt) über der ganzen Kachel, der Inhalt
+  darunter `inert` (Links in der Vorschau navigieren nicht) und mit `overflow: hidden`. Die gewählte Kachel hat einen
+  sichtbaren Rahmen (nicht nur Farbe: 2 px Kontur). DOM-Reihenfolge = Lesereihenfolge.
+- `Editor.tsx` (default export): hält `useDashboardEntwurf(dashboard)`, zeigt `EditorLeiste` (hier zunächst nur
+  „Verwerfen“ und „Speichern“), `RasterBearbeiten` und – ab Task 23 – das Panel. `onFertig()` beendet den Modus.
+- `DashboardSeite`: Zustand `bearbeiten` (lokal, nicht in der URL). Knopf „Bearbeiten“ (Icon `edit`) im Seitenkopf nur
+  bei `istAdmin` und geladenem Dashboard. Im Modus: Reiter gesperrt (`disabled`, mit `title` „Erst speichern oder
+  verwerfen“), statt `Raster` der per `lazy()` geladene `Editor` in `Suspense` (Fallback: das lesende `Raster`).
+  Zeitraum-Umschalter und Jahreswahl bleiben; der Umschalter erscheint im Modus immer (eine neue Kachel kann den
+  Zeitraum `Dashboard` nutzen).
+- Speichern: `useDashboardSpeichern`; Erfolg → Toast „Dashboard gespeichert“, Modus beenden. 409 → Fehler-Toast
+  „Inzwischen von jemand anderem geändert.“ mit Aktion „Neu laden“ (lädt `useDashboards` neu und setzt den Entwurf
+  auf den neuen Stand zurück; der Modus bleibt). 400 → Text aus dem Problem (`istApiFehler`) in der Leiste
+  (`role="alert"`). Der Knopf „Speichern“ ist ohne Änderung oder mit `entwurfFehler` gesperrt; die Fehler stehen
+  als Liste in der Leiste.
+- Verwerfen: mit Änderungen fragt ein `AlertDialog` nach, sonst endet der Modus sofort.
+
+Tests (`Editor.test.tsx`, `DashboardSeite.test.tsx`): kein Knopf für Benutzer und NurLesen; Bearbeiten zeigt das
+Raster mit Griffen; Speichern schickt `PUT` mit Version und beendet den Modus; 409 zeigt den Toast, „Neu laden“ setzt
+zurück; Verwerfen stellt den Stand wieder her. Nach `npm run build`: eigener Chunk mit `react-grid-layout`, der
+Einstiegs-Chunk enthält es nicht (per `grep` über `dist/assets` belegen).
+
+### Task 23: Panel mit Vorschau (Board-Schritt 4)
+
+`editor/kachelForm.ts`:
+
+```ts
+export function kachelAnpassen(kachel: AuswertungKachel, aenderung: Partial<AuswertungKachel>): AuswertungKachel
+export function anzeigeOptionen(kachel: AuswertungKachel): { wert: AuswertungAnzeige; grund?: string }[]
+export function unterteilungOptionen(kachel: AuswertungKachel): { wert: AuswertungGruppierung; grund?: string }[]
+```
+
+`kachelAnpassen` übernimmt die Änderung und korrigiert in dieser Reihenfolge: passt die Anzeige nicht mehr zur
+Gruppierung (oder Ring zu `DurchschnittBrutto`) → `Zahl` bei `Keine`, sonst `Balken`; Unterteilung weg, wenn
+`unterteilungErlaubt` falsch ist oder sie der Gruppierung gleicht; Limit weg, wenn `limitErlaubt` falsch;
+`vergleichVorjahr` aus, wenn `vorjahrErlaubt` falsch; Nebenkennzahl weg, wenn sie der Kennzahl gleicht. Ergebnis:
+`pruefeKachel` meldet für jede einzelne Feldänderung an einer gültigen Kachel nichts (Test über alle Werte aller
+Auswahlfelder). `anzeigeOptionen` nennt für gesperrte Anzeigearten den Grund (z. B. „Nur ohne Gruppierung“, „Nur bei
+Monat, Quartal oder Jahr“, „Nicht mit Durchschnitt“).
+
+`KachelPanel({ kachel, kacheln, onAendern, onKacheln, onLoeschen, onSchliessen })` im `Seitenpanel` (nicht modal):
+
+- Titel (Pflicht, höchstens 100 Zeichen).
+- Nur Auswertung: Kennzahl, Nebenkennzahl („Keine“ möglich), Gruppierung, Unterteilung, Zeitraum, Vergleich
+  Vorjahr, Limit (1–50, leer = alle), Leere Gruppe ausblenden, Anzeigeart als Optionsgruppe (gesperrte Optionen
+  `aria-disabled` mit sichtbarem Grund), Filter: Richtung (Eingang/Ausgang/Beide), Belegarten, Ansicht, Zahlstatus,
+  Kategorien, Korrespondenten, Tags (vorhandene Auswahl-Komponenten; höchstens 50 je Liste).
+- Position und Größe: Zahlenfelder Spalte, Zeile, Breite, Höhe (1-basiert angezeigt) und Knöpfe „Nach links“,
+  „Nach rechts“, „Nach oben“, „Nach unten“, „Schmaler“, „Breiter“, „Niedriger“, „Höher“. Jede Änderung über die
+  Helfer aus Task 21; das Ergebnis wird in einer `aria-live="polite"`-Zeile angesagt („Spalte 5, Zeile 1, Breite 4,
+  Höhe 3“). Knöpfe an der Grenze sind gesperrt.
+- „Kachel löschen“ (ohne Rückfrage; „Verwerfen“ stellt wieder her). Der Fokus geht danach auf „Kachel hinzufügen“.
+- Wird eine Kachel gewählt, geht der Fokus ins Panel (Titel-Feld); Schließen gibt ihn an den Knopf der Kachel zurück.
+- Pfeiltasten auf dem fokussierten Kachel-Knopf im Raster verschieben die Kachel, mit `Shift` ändern sie die Größe
+  (gleiche Helfer, gleiche Ansage).
+
+Tests (`kachelForm.test.ts`, `KachelPanel.test.tsx`): Folgekorrekturen; gesperrte Anzeigearten mit Grund; nur per
+Tastatur Titel ändern, Gruppierung wählen, verschieben und Größe ändern (Ansage geprüft); Fertigkachel zeigt nur
+Titel, Position/Größe und Löschen.
+
+### Task 24: Leiste, Katalog, Dashboards verwalten (Board-Schritt 5)
+
+- `katalog.ts`: Vorlagen `{ id, titel, beschreibung, icon, erzeugen(): Pick<Kachel, 'titel' | 'art' | 'auswertung' | 'fertig'>, groesse }`
+  – Auswertungen: „Kennzahl“ (Zahl, Brutto, Zeitraum Dashboard), „Verlauf pro Monat“ (Balken, Monat, Jahr),
+  „Verlauf als Linie“, „Verteilung“ (Ring, Kategorie), „Rangliste“ (Korrespondent, Limit 5), „Tabelle“ (Kategorie);
+  dazu alle sieben Fertigkacheln mit den Titeln aus `StandardDashboards`. `neueKachel(vorlage, kacheln)` vergibt
+  `crypto.randomUUID()` und setzt die Kachel in die erste freie Zeile (`unten`). Test: jede Auswertungs-Vorlage
+  besteht `pruefeKachel`, jede Größe ≥ Mindestgröße, `satisfies Record<FertigKachel, …>` deckt alle Fertigkacheln ab.
+- `KatalogDialog`: `Dialog` mit zwei Abschnitten („Auswertungen“, „Fertige Kacheln“); Wahl fügt hinzu, schließt den
+  Dialog und wählt die neue Kachel (Panel offen). Bei 40 Kacheln ist „Kachel hinzufügen“ gesperrt und nennt den Grund.
+- `EditorLeiste`: Name (Feld, Fehler darunter), Schalter „Auf dem Handy anzeigen“ (ist das Dashboard schon mobil:
+  gesperrt mit Hinweis „Markiere stattdessen ein anderes Dashboard“ – der Server lehnt das Abwählen ab), „Kachel
+  hinzufügen“, „Nach links“/„Nach rechts“ für die Reihenfolge der Reiter (sofort `useDashboardReihenfolge`, nur ohne
+  ungespeicherte Änderungen aktiv), „Dashboard löschen“ (`AlertDialog`; beim letzten Dashboard gesperrt mit Grund;
+  danach erstes Dashboard wählen, Modus beenden), „Verwerfen“, „Speichern“. Hinweis bei
+  `basis.uebersprungeneKacheln > 0`: „Beim Speichern gehen ‹n› nicht lesbare Kacheln verloren.“
+- „Neues Dashboard“ (Knopf mit Icon `add` neben den Reitern, nur Admin, nicht im Modus): Dialog mit Name →
+  `useDashboardAnlegen` (`istMobil: false`, `version: 0`, `kacheln: []`) → neues Dashboard wählen und den Modus
+  starten. Namensfehler des Servers (schon vergeben) am Feld.
+- Verlassen: `useBlocker` (`shouldBlockFn` bei `istGeaendert`, `enableBeforeUnload`, `withResolver`) mit `AlertDialog`
+  „Ungespeicherte Änderungen verwerfen?“.
+- Neue Serverdaten ersetzen den Entwurf nicht: Die Basis wird nur beim Start, nach „Neu laden“ und nach dem Speichern
+  gesetzt.
+
+Tests: Katalog fügt hinzu und wählt; Löschen des letzten Dashboards gesperrt; Mobil-Schalter; Anlegen; Blocker.
+
+### Task 25: e2e und Prüfung (Board-Schritt 6)
+
+`e2e/dashboard-editor.spec.ts` (nur Projekt `desktop`):
+
+1. Bearbeiten → „Kachel hinzufügen“ → „Rangliste“ → im Panel Titel und Gruppierung ändern, die Vorschau zeigt Zeilen
+   → Kachel am Griff ziehen (`page.mouse`), an der Ecke größer ziehen → Speichern → neu laden: Titel und
+   `data-kachel`-Position (Bounding-Box) wie vor dem Neuladen.
+2. Derselbe Ablauf nur mit Tastatur (Tab, Enter, Pfeiltasten, Knöpfe im Panel).
+3. Zweite Sitzung ändert das Dashboard (direkter `fetch` auf den Mock) → Speichern zeigt den Toast mit „Neu laden“.
+4. Als NurLesen gibt es keinen Knopf „Bearbeiten“.
+5. Verlassen mit ungespeicherten Änderungen fragt nach.
+
+Danach: `npm run lint`, `typecheck`, `test`, `build`, `e2e` (dashboard, dashboard-editor, mobil); im Browser gegen den
+Mock: Ablauf aus der Abnahme mit Maus und Tastatur, Dunkelmodus, 1024 und 1440 px, kein horizontaler Überlauf.
+
+### Abweichungen bei der Umsetzung von Phase 4
+
+- **Senkrecht verschieben:** Durch die Verdichtung ändert ein Schritt um eine Zeile meist nichts. `bewegen` vergrößert
+  den senkrechten Schritt, bis sich die Anordnung ändert (die Kachel tauscht mit ihrer Nachbarin).
+- **Kollisionen bei Größenänderung:** `moveElement` kehrt bei unveränderter Position sofort zurück. Überlappende
+  Kacheln werden deshalb einzeln unter die geänderte Kachel geschoben (`getAllCollisions`), danach wird verdichtet.
+- **Griff:** Lasche mittig auf der Oberkante statt oben rechts – dort verdeckte er Zusatztext und Pfeil-Link der Kachel.
+- **Panel:** `Seitenpanel` hat die neue Option `schmal` (400 px statt 40 % des Fensters); mit der Standardbreite blieben
+  dem Raster bei 1440 px nur 560 px. Oben im Panel steht zusätzlich eine eigene Vorschau der gewählten Kachel
+  (`PanelVorschau`, höchstens 320 px hoch, bleibt beim Scrollen stehen), weil das Raster neben dem Panel schmal ist.
+- **Höhe im Editor und in der Anzeige:** Das lesende Raster lässt Zeilen mit dem Inhalt wachsen, der Editor zeigt die
+  gespeicherte Höhe. Abgeschnittener Inhalt bekommt im Editor unten einen Verlauf. Ein Umbau des lesenden Rasters auf
+  feste Höhen mit Scrollen (wie in der Spec) ist offen.
+- **Filter im Panel:** Kategorien und Korrespondenten über die vorhandene Einzelauswahl als „hinzufügen“ mit Chips
+  zum Entfernen; Tags als Mehrfachauswahl.
+- **Reiter-Knöpfe** heißen „Reiter nach links/rechts“, damit sie nicht mit „Nach links/rechts“ im Panel kollidieren.
+- **e2e gegen den Mock:** kein `page.reload()` (die Mock-Datenbank lebt nur im Speicher); geprüft werden der
+  `PUT`-Körper und der Stand nach Verlassen und Zurückkehren. Das echte Neuladen prüft
+  `e2e-system/tests/13-dashboard-editor.spec.ts` gegen das Backend – dort werden auch alle Vorlagen des Katalogs
+  gespeichert, weil der Mock Kacheln nicht prüft. NurLesen ohne Knopf „Bearbeiten“ deckt nur Vitest ab (der Mock kennt
+  im Browser nur die Rolle Admin).
+- **Nicht umgesetzt:** Vorschau und Rasterinhalt sind im Bearbeitungsmodus `inert` – Screenreader erreichen die
+  Vorschaudaten dort nicht. Wird das Fenster beim Bearbeiten schmaler als 1024 px, erscheint das Mobil-Dashboard und der
+  Entwurf geht ohne Nachfrage verloren.
 
 ## Phase 5 – Aufräumen (MCA-0116, Gliederung)
 
