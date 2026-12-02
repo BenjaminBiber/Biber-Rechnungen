@@ -25,9 +25,10 @@ export function ZahlAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
     >
       <span className="sr-only">{titel}: </span>
       {/* Schriftgröße folgt der Kachelbreite (cqi), damit „999.999,99 €“ auch in schmalen Kacheln ganz passt;
-          `truncate` bleibt nur als letzte Sicherung, dann mit dem vollen Wert im Tooltip. */}
+          `truncate` bleibt nur als letzte Sicherung, dann mit dem vollen Wert im Tooltip. 14.5cqi statt des
+          rechnerischen Maximums (~16cqi): Linux rundet jede Glyphenbreite auf ganze Pixel, das kostet bis zu 6 px. */}
       <span
-        className="num truncate text-left leading-tight font-semibold [font-size:clamp(15px,15.5cqi,1.5rem)]"
+        className="num truncate text-left leading-tight font-semibold [font-size:clamp(15px,14.5cqi,1.5rem)]"
         title={wert}
         data-zahl
       >

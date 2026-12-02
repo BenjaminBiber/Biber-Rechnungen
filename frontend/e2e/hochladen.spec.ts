@@ -29,7 +29,8 @@ test.describe('Desktop', () => {
     await page.goto('/hochladen')
     const tabelle = page.getByRole('table')
     await page.getByRole('button', { name: 'Letzte 30 Tage' }).click()
-    await expect(tabelle.getByRole('row')).toHaveCount(8)
+    // Kopfzeile plus die acht Vorgänge aus `mocks/fixtures/import.ts`.
+    await expect(tabelle.getByRole('row')).toHaveCount(9)
     await page.getByRole('button', { name: 'MCP' }).click()
     await expect(tabelle.getByRole('row')).toHaveCount(2)
     await expect(tabelle.getByText('hardware_rechnung.pdf')).toBeVisible()
