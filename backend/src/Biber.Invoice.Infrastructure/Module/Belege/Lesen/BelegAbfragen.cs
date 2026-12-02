@@ -49,13 +49,13 @@ public static class BelegAbfragen
 
     public static IQueryable<Beleg> MitZahlstatus(
         this IQueryable<Beleg> belege, Zahlstatus? status, LastschriftModus modus, DateOnly heute) => status switch
-    {
-        Zahlstatus.Offen => belege.NurOffene(),
-        Zahlstatus.Bezahlt => belege.NurBezahlte(modus, heute),
-        Zahlstatus.Ueberfaellig => belege.NurUeberfaellige(heute),
-        Zahlstatus.WirdEingezogen => belege.NurWirdEingezogen(modus, heute),
-        _ => belege,
-    };
+        {
+            Zahlstatus.Offen => belege.NurOffene(),
+            Zahlstatus.Bezahlt => belege.NurBezahlte(modus, heute),
+            Zahlstatus.Ueberfaellig => belege.NurUeberfaellige(heute),
+            Zahlstatus.WirdEingezogen => belege.NurWirdEingezogen(modus, heute),
+            _ => belege,
+        };
 
     /// <summary><c>null</c> = beide Richtungen.</summary>
     public static IQueryable<Beleg> MitRichtung(this IQueryable<Beleg> belege, Richtung? richtung) =>

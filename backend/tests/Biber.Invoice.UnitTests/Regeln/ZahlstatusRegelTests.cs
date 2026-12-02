@@ -38,13 +38,13 @@ public sealed class ZahlstatusRegelTests
     {
         var daten = new TheoryData<bool, bool, int?, bool, LastschriftModus>();
         foreach (var z in new[] { false, true })
-        foreach (var l in new[] { false, true })
-        foreach (var f in new int?[] { -1, 0, 1, null })
-        foreach (var d in new[] { false, true })
-        foreach (var m in Enum.GetValues<LastschriftModus>())
-        {
-            daten.Add(z, l, f, d, m);
-        }
+            foreach (var l in new[] { false, true })
+                foreach (var f in new int?[] { -1, 0, 1, null })
+                    foreach (var d in new[] { false, true })
+                        foreach (var m in Enum.GetValues<LastschriftModus>())
+                        {
+                            daten.Add(z, l, f, d, m);
+                        }
 
         return daten;
     }
