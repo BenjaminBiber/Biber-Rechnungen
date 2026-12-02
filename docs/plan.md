@@ -215,7 +215,7 @@ OAuth (OpenIddict) für claude.ai-Connectoren kommt später; ohne Zugriff von au
 
 | Seite | Inhalt |
 |---|---|
-| Dashboard | Kosten pro Monat (gestapelt nach Kategorie), Vorjahresvergleich, Top-Korrespondenten, größte Preisänderungen, offene/überfällige Belege, Inbox und „zu prüfen“ mit Gründen, Vorsteuer je Zeitraum (nur bei Regelbesteuerung bzw. „unbekannt“), DI-Verbrauch. Zeitbasis: immer Rechnungsdatum (R4-5) |
+| Dashboard | Baukasten: mehrere benannte Dashboards als Reiter, gemeinsam für alle; Admins stellen Kacheln, Werte und Anzeigeart auf der Seite ein (Spec `docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md`). Ausgeliefert werden „Überblick“ und „Mobil“ mit Kosten pro Monat (gestapelt nach Kategorie), Vorjahresvergleich, Top-Korrespondenten, größten Preisänderungen, offenen/überfälligen Belegen, Inbox und „zu prüfen“ mit Gründen, Vorsteuer je Zeitraum (nur bei Regelbesteuerung bzw. „unbekannt“) und DI-Verbrauch. Zeitbasis: immer Rechnungsdatum (R4-5) |
 | Belege | Tabelle mit Filtern, Sortierung und Volltextsuche; Massenaktionen (Tags, Kategorie, bestätigen) |
 | Beleg-Detail | PDF-Viewer bzw. XRechnung-Visualisierung neben den Daten; Positionen, Steuerzeilen, Tags, Prüfbefunde, Historie, Dubletten, „Aufteilen“, „Erneut auslesen“ |
 | Upload | Drag & Drop, mehrere Dateien |

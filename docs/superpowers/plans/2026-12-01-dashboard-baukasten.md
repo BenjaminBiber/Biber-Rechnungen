@@ -5247,11 +5247,24 @@ Mock: Ablauf aus der Abnahme mit Maus und Tastatur, Dunkelmodus, 1024 und 1440 p
   Vorschaudaten dort nicht. Wird das Fenster beim Bearbeiten schmaler als 1024 px, erscheint das Mobil-Dashboard und der
   Entwurf geht ohne Nachfrage verloren.
 
-## Phase 5 – Aufräumen (MCA-0116, Gliederung)
+## Phase 5 – Aufräumen (MCA-0116)
 
 1. `docs/design/README.md` ergänzen.
 2. Optional: die ersetzten Felder aus `DashboardDto` entfernen (`Kosten`, `KostenJahr`, `Inbox`, `ZuPruefen`,
    `KostenProMonat`, `TopKorrespondenten`), wenn keine Fertigkachel und kein MCP-Tool sie mehr braucht.
+
+### Umsetzung von Phase 5
+
+- **Doku:** `docs/design/README.md` hat den Abschnitt „Dashboard-Baukasten“, `docs/plan.md` beschreibt das Dashboard
+  in der Seitentabelle als Baukasten, die Spec trägt den Status „umgesetzt“.
+- **Altlasten im Frontend:** keine. Die festen Komponenten (`Kennzahlen`, `KostenProMonat`, `TopKorrespondenten`,
+  `MobilUebersicht`) sind seit Phase 3 gelöscht; eine Suche im Repo findet außerhalb dieses Plans keinen Verweis mehr.
+- **`DashboardDto` bleibt unverändert.** Die Fertigkacheln lesen `ZuPruefen`, `ZuPruefenListe`, `Offen`,
+  `Ueberfaellig`, `WirdEingezogen`, `OffeneBelege`, `Skonto`, `Preisaenderungen`, `Vorsteuer` und `DiVerbrauch`.
+  Ohne Abnehmer in der Oberfläche sind `Kosten`, `KostenJahr`, `Inbox`, `KostenProMonat` und `TopKorrespondenten`.
+  Sie bleiben vorerst, weil die Gleichwertigkeitstests (`AuswertungTests.Abfrage.cs`) und der System-Test
+  `e2e-system/tests/12-dashboard.spec.ts` sie als Vergleichswert für die Abfrage-Engine nutzen. Wer sie entfernt,
+  stellt diese Tests vorher auf feste Erwartungswerte um und schreibt OpenAPI, `gen:api` und die MSW-Fixtures neu.
 
 ## Abweichungen vom freigegebenen Gesamtplan
 

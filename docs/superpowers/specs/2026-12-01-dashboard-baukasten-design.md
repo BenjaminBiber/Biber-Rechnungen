@@ -1,6 +1,6 @@
 # Dashboard-Baukasten
 
-Stand: 2026-12-01 · Status: abgestimmt, Umsetzung läuft · Plan: `docs/superpowers/plans/2026-12-01-dashboard-baukasten.md`
+Stand: 2026-12-01 · Status: umgesetzt (Abweichungen stehen im Plan) · Plan: `docs/superpowers/plans/2026-12-01-dashboard-baukasten.md`
 · Tickets: MCA-0112 bis MCA-0116
 
 ## Problem

@@ -48,3 +48,31 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 - Icons: Google Material Symbols Outlined (Ligaturnamen wie im Design, z. B. `receipt_long`).
 - Chips: Höhe 22 px, Radius 11 px, 12 px/500. Buttons: Höhe 36 px (klein 30 px), Radius 8 px.
 - Toasts unten rechts, verschwinden nach 6 s; Fehler bleiben stehen.
+
+## Dashboard-Baukasten
+
+`Main.dc.html` und `MobilDashboard.dc.html` zeigen das Dashboard im Auslieferungszustand: die Standard-Dashboards
+„Überblick“ und „Mobil“. Seit dem Baukasten ist die Anordnung nicht mehr fest – Admins stellen Kacheln, Werte und
+Anzeigeart auf der Seite selbst ein. Für den Bearbeitungsmodus gibt es kein Artboard; maßgeblich sind die Spec
+`docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md` und die Regeln hier. Der Code liegt unter
+`frontend/src/features/dashboard/`.
+
+- **Kachel:** Karte wie überall (Fläche `karte`, Rand, Radius 12 px) mit Titel, optionalem Link „Belege ansehen“ und
+  eigenem Lade-, Fehler- und Leerzustand. Zwei Arten: Auswertung (Kennzahl × Gruppierung × Zeitraum × Filter ×
+  Anzeigeart) und Fertigkachel (die Spezialkarten aus dem Design, unverändert).
+- **Raster:** 12 Spalten, Zeilenhöhe 56 px, Abstand 16 px. Ist der Raster-Container schmaler als 900 px, fließen die
+  Kacheln in einem 6er-Raster in Lesereihenfolge (Breite bis 3 → ein Drittel, 4–6 → die Hälfte, ab 7 → voll).
+  Unter 1024 px Fensterbreite erscheint nur das als mobil markierte Dashboard, einspaltig.
+- **Anzeigearten:** Zahl, Balken, Linie, Ring, Rangliste, Tabelle. Diagrammfarben kommen aus
+  `--color-diagramm-1` bis `-8` (`frontend/src/styles/tokens.css`, hell und dunkel), in dieser Reihenfolge; Kategorien
+  mit eigener Farbe behalten sie. Jedes Diagramm hat eine `sr-only`-Tabelle; die Änderung zum Vorjahr steht als Pfeil
+  mit Text da, nie nur als Farbe. Die große Zahl skaliert mit der Kachelbreite (`cqi`), damit Beträge nicht
+  abgeschnitten werden.
+- **Bearbeiten:** Leiste über dem Raster (Name, „Mobil“, Reihenfolge der Reiter, Kachel hinzufügen, Dashboard
+  löschen, Verwerfen, Speichern). Jede Kachel hat
+  eine Lasche mittig auf der Oberkante zum Ziehen und unten rechts einen Griff für die Größe; der Platzhalter beim
+  Ziehen ist die Akzentfarbe mit 15 % Deckkraft. Die gewählte Kachel bekommt einen Umriss in der Akzentfarbe. Das Panel rechts ist
+  das schmale Seitenpanel (400 px) und zeigt oben eine Vorschau der gewählten Kachel, darunter die Felder.
+- **Ohne Maus:** Lage und Größe lassen sich im Panel über Knöpfe ändern; jede Änderung wird angesagt (`aria-live`).
+- **Neue Anzeigeart oder Fertigkachel:** in `anzeigen/registry.ts` bzw. `kachel/FertigKachel.tsx` eintragen, die
+  Regeln in `regeln.ts` gegen `docs/api/kachel-regeln.json` halten und eine Vorlage in `editor/katalog.ts` ergänzen.
