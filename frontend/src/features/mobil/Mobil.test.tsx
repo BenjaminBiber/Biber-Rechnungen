@@ -58,7 +58,15 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
       'href',
       '/belege?ansicht=ZuPruefen',
     )
-    expect(await screen.findByRole('link', { name: /^Offen:.*9 Belege/ }, warte)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Offen:/ }, warte)).toHaveTextContent(
+      /^Offen:\s?2\.418,40\s€9 Belege$/,
+    )
+    const ueberfaellig = await screen.findByRole('link', { name: /^Überfällig:/ }, warte)
+    expect(ueberfaellig).toHaveTextContent(/^Überfällig:\s?412,30\s€2 Belege$/)
+    expect(ueberfaellig).toHaveAttribute(
+      'href',
+      '/belege?ansicht=Ueberfaellig&richtung=Eingang&belegarten=%5B%22Rechnung%22%5D',
+    )
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
     // Kacheln stehen in Lesereihenfolge untereinander, ohne Rasterposition.
@@ -67,6 +75,12 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
     expect(plaetze.every((p) => !p.style.gridColumn)).toBe(true)
     expect(await screen.findByRole('table', { name: 'Gesamtkosten pro Monat 2026' }, warte)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Skonto' })).not.toBeInTheDocument()
+  })
+
+  it('ein mobiles Dashboard ohne Kacheln zeigt denselben Leertext wie am Desktop', async () => {
+    db.dashboards = db.dashboards.map((d) => (d.istMobil ? { ...d, kacheln: [] } : d))
+    renderApp('/?jahr=2026')
+    expect(await screen.findByText('Dieses Dashboard hat noch keine Kacheln.', undefined, warte)).toBeInTheDocument()
   })
 
   it('folgt der Mobil-Markierung', async () => {
@@ -79,8 +93,9 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
     breite(false)
     renderApp('/?jahr=2026')
     expect(await screen.findByRole('heading', { name: 'Dashboard' }, warte)).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
     expect(await screen.findByRole('tab', { name: 'Überblick' }, warte)).toBeInTheDocument()
+    // Der Umschalter erscheint mit dem Dashboard, weil „Überblick“ Kacheln mit dem Zeitraum des Dashboards hat.
+    expect(screen.getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
   })
 })
 

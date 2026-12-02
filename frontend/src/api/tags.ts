@@ -61,10 +61,11 @@ export function useTagLoeschen() {
 }
 
 /** GET /api/kategorien – mit Anzahl und Summe je Kategorie im Jahr. */
-export function useKategorien(jahr?: number) {
+export function useKategorien(jahr?: number, { aktiv = true }: { aktiv?: boolean } = {}) {
   return useQuery({
     queryKey: kategorienKeys.liste(jahr),
     queryFn: ({ signal }) => daten(api.GET('/api/kategorien', { params: { query: { jahr } }, signal })),
+    enabled: aktiv,
   })
 }
 

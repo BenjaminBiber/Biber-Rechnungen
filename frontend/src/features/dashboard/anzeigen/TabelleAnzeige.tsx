@@ -1,15 +1,20 @@
 import { Link } from '@tanstack/react-router'
-import { zeilenSuche } from '../links'
 import { formatWert, kennzahlText } from '../texte'
-import { reihenAus, teilWerte, type AnzeigeProps } from './typen'
+import { gesamtText, MEHRFACH_HINWEIS, reihenAus, teilWerte, type AnzeigeProps } from './typen'
+import { useZeilenSuche } from './useZeileOeffnen'
 
-/** Sichtbare Tabelle: je Zeile Wert, Nebenwert, Vorjahr und bei Unterteilung je Teil eine Spalte; unten die Summe. */
+/**
+ * Sichtbare Tabelle: je Zeile Wert, Nebenwert, Vorjahr und bei Unterteilung je Teil eine Spalte; unten Summe bzw.
+ * Durchschnitt – bei Mehrfachzuordnung statt der Summe ein Hinweis.
+ */
 export function TabelleAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
   const { zeilen } = ergebnis
+  const { fuerZeile } = useZeilenSuche({ kachel, ergebnis })
   const reihen = reihenAus(zeilen)
   const neben = kachel.nebenkennzahl
   const mitVorjahr = zeilen.some((z) => z.vorjahr != null)
   const zelle = 'border-t border-[var(--color-linie)] px-2 py-1.5'
+  const fuss = 'border-t border-[var(--color-rand)] px-2 py-1.5'
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-auto">
       <table className="w-full border-collapse text-sm">
@@ -43,7 +48,7 @@ export function TabelleAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
         </thead>
         <tbody>
           {zeilen.map((z) => {
-            const suche = zeilenSuche(kachel, ergebnis.zeitraum, z)
+            const suche = fuerZeile(z)
             const teile = teilWerte(z, reihen)
             return (
               <tr key={z.schluessel}>
@@ -76,27 +81,33 @@ export function TabelleAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
             )
           })}
         </tbody>
-        {!ergebnis.mehrfachzuordnung && (
-          <tfoot>
-            <tr className="font-semibold">
-              <th scope="row" className="border-t border-[var(--color-rand)] px-2 py-1.5 text-left">
-                Summe
-              </th>
+        <tfoot>
+          {ergebnis.mehrfachzuordnung ? (
+            <tr>
               <td
-                colSpan={reihen.length + 1}
-                className="num border-t border-[var(--color-rand)] px-2 py-1.5 text-right"
+                colSpan={2 + reihen.length + (neben ? 1 : 0) + (mitVorjahr ? 1 : 0)}
+                className={`${fuss} gedaempft text-xs`}
               >
+                {MEHRFACH_HINWEIS}
+              </td>
+            </tr>
+          ) : (
+            <tr className="font-semibold">
+              <th scope="row" className={`${fuss} text-left`}>
+                {gesamtText(kachel.kennzahl)}
+              </th>
+              <td colSpan={reihen.length + 1} className={`${fuss} num text-right`}>
                 {formatWert(kachel.kennzahl, ergebnis.summe)}
               </td>
-              {neben && <td className="border-t border-[var(--color-rand)]" />}
+              {neben && <td className={fuss} />}
               {mitVorjahr && (
-                <td className="num border-t border-[var(--color-rand)] px-2 py-1.5 text-right">
+                <td className={`${fuss} num text-right`}>
                   {ergebnis.summeVorjahr != null ? formatWert(kachel.kennzahl, ergebnis.summeVorjahr) : '–'}
                 </td>
               )}
             </tr>
-          </tfoot>
-        )}
+          )}
+        </tfoot>
       </table>
     </div>
   )

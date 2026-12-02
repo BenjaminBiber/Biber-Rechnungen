@@ -1,7 +1,7 @@
 import { useDashboards } from '@/api/dashboards'
 import { Icon } from '@/components/Icon'
 import { LadeBereich, SkelettKarte } from '@/components/ui/skelett'
-import { UebersprungeneKacheln } from './DashboardSeite'
+import { KeineKacheln, UebersprungeneKacheln } from './DashboardSeite'
 import { KachelAnzeige } from './raster/Raster'
 import { lesereihenfolge } from './raster/layout'
 
@@ -39,6 +39,7 @@ export function MobilDashboard({ jahr, heute = new Date() }: { jahr: number; heu
     <main className="flex w-full min-w-0 flex-col gap-3.5 px-4 pt-4 pb-6 text-text">
       <h1 className="sr-only">Dashboard</h1>
       {mobil && <UebersprungeneKacheln anzahl={mobil.uebersprungeneKacheln} />}
+      {mobil?.kacheln.length === 0 && <KeineKacheln />}
       {mobil &&
         lesereihenfolge(mobil.kacheln).map((k) => (
           <div key={k.id} className="grid min-w-0" data-kachel={k.id}>

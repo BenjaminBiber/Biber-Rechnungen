@@ -1,9 +1,10 @@
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { AuswertungKennzahl } from '@/api/typen'
 import { formatZahl } from '@/lib/format'
 import { useIstMobil } from '@/lib/useIstMobil'
 import { formatWert } from '../texte'
 import { SrTabelle } from './SrTabelle'
+import { TooltipKarte } from './TooltipKarte'
 import { achsenText, reihenAus, teilWerte, type AnzeigeProps, type Reihe } from './typen'
 import { useZeileOeffnen } from './useZeileOeffnen'
 
@@ -25,10 +26,7 @@ function BalkenTooltip({
   if (!active || !payload?.length) return null
   const punkt = payload[0].payload
   return (
-    <div className="karte p-3 text-[13px] shadow-[var(--shadow-popover)]">
-      <div className="mb-1 font-semibold">
-        {punkt.name}: {formatWert(kennzahl, punkt.summe)}
-      </div>
+    <TooltipKarte titel={`${punkt.name}: ${formatWert(kennzahl, punkt.summe)}`}>
       {reihen
         .filter((r) => Number(punkt[r.schluessel] ?? 0) !== 0)
         .map((r) => (
@@ -39,19 +37,19 @@ function BalkenTooltip({
           </div>
         ))}
       {mitVorjahr && <div className="gedaempft mt-1">Vorjahr: {formatWert(kennzahl, punkt.vorjahr)}</div>}
-    </div>
+    </TooltipKarte>
   )
 }
 
 /** Balken je Zeile; mit Unterteilung gestapelt. Das Vorjahr steht im Tooltip und in der Screenreader-Tabelle. */
 export function BalkenAnzeige(props: AnzeigeProps) {
   const { kachel, ergebnis } = props
-  const oeffnen = useZeileOeffnen(props)
+  const { oeffnen, klickbar } = useZeileOeffnen(props)
   const istMobil = useIstMobil()
   const reihen = reihenAus(ergebnis.zeilen)
   const mitVorjahr = ergebnis.zeilen.some((z) => z.vorjahr != null)
   const punkte: Punkt[] = ergebnis.zeilen.map((z) => {
-    const punkt: Punkt = { name: achsenText(kachel, z), summe: z.wert, vorjahr: z.vorjahr ?? 0 }
+    const punkt: Punkt = { name: achsenText(kachel, z, ergebnis.zeilen), summe: z.wert, vorjahr: z.vorjahr ?? 0 }
     for (const [schluessel, wert] of teilWerte(z, reihen)) punkt[schluessel] = wert
     return punkt
   })
@@ -60,17 +58,16 @@ export function BalkenAnzeige(props: AnzeigeProps) {
 
   return (
     <>
-      <div className="min-h-[160px] min-w-0 flex-1 cursor-pointer" aria-hidden="true">
+      {/* Für Tastatur und Screenreader zählt die Tabelle darunter; das Diagramm selbst ist nur fürs Auge. */}
+      {/* Geklickt wird der Balken selbst: Er kennt seinen Index, auch bei einem Tipp ohne vorheriges Überfahren. */}
+      <div className="min-h-[160px] min-w-0 flex-1" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%" debounce={120}>
-          <BarChart
-            data={punkte}
-            margin={{ top: 18, right: 0, bottom: 0, left: 0 }}
-            onClick={(zustand) => oeffnen(zustand?.activeIndex)}
-          >
+          <BarChart data={punkte} accessibilityLayer={false} margin={{ top: 18, right: 0, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-linie)" />
             <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: 'var(--color-schalter-aus)' }} fontSize={11} />
             <YAxis
               tickFormatter={(v: number) => formatZahl(v, 0)}
+              allowDecimals={kachel.kennzahl !== 'Anzahl'}
               tickLine={false}
               axisLine={false}
               fontSize={11}
@@ -88,7 +85,11 @@ export function BalkenAnzeige(props: AnzeigeProps) {
                 stackId="wert"
                 fill={r.farbe}
                 maxBarSize={56}
+                onClick={(_, index) => oeffnen(index)}
               >
+                {punkte.map((p, index) => (
+                  <Cell key={`${p.name}-${index}`} cursor={klickbar(index) ? 'pointer' : 'default'} />
+                ))}
                 {/* Auf schmalen Bildschirmen überlappen die Summen über den Balken; dort reicht der Tooltip. */}
                 {i === stapel.length - 1 && !istMobil && (
                   <LabelList

@@ -10,3 +10,36 @@ export function lesereihenfolge(kacheln: readonly Kachel[]): Kachel[] {
 export function rasterPosition({ x, y, b, h }: KachelLayout): CSSProperties {
   return { gridColumn: `${x + 1} / span ${b}`, gridRow: `${y + 1} / span ${h}` }
 }
+
+/** Spalten des kompakten Rasters (schmaler Raster-Container). */
+export const KOMPAKT_SPALTEN = 6
+
+/**
+ * Breite einer Kachel im kompakten 6er-Raster aus ihrer gespeicherten Breite im 12er-Raster: bis 3 ein Drittel,
+ * 4–6 die Hälfte, ab 7 die volle Breite. So stehen schmale Kennzahlen zu dritt in einer Reihe statt gekürzt zu sechst.
+ */
+export function kompaktSpalten(b: number): number {
+  if (b <= 3) return 2
+  if (b <= 6) return 3
+  return KOMPAKT_SPALTEN
+}
+
+/** Platz im kompakten Raster: nur Spannweite und gespeicherte Höhe; die Kacheln fließen in Lesereihenfolge. */
+export function kompaktPosition({ b, h }: KachelLayout): CSSProperties {
+  return { gridColumn: `span ${kompaktSpalten(b)}`, gridRow: `span ${h}` }
+}
+
+/**
+ * Beide Plätze als CSS-Variablen. Inline-Styles lassen sich von einer Container-Query nicht überschreiben;
+ * das Stylesheet (`.dashboard-raster`) wählt deshalb je nach Breite des Raster-Containers die passende Variable.
+ */
+export function rasterVariablen(layout: KachelLayout): Record<`--${string}`, string> {
+  const raster = rasterPosition(layout)
+  const kompakt = kompaktPosition(layout)
+  return {
+    '--raster-spalte': String(raster.gridColumn),
+    '--raster-zeile': String(raster.gridRow),
+    '--kompakt-spalte': String(kompakt.gridColumn),
+    '--kompakt-zeile': String(kompakt.gridRow),
+  }
+}

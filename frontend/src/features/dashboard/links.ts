@@ -1,4 +1,11 @@
-import type { AuswertungKachel, AuswertungsZeitraum, AuswertungZeile, Belegart, Zahlstatus } from '@/api/typen'
+import type {
+  AuswertungErgebnis,
+  AuswertungKachel,
+  AuswertungsZeitraum,
+  AuswertungZeile,
+  Belegart,
+  Zahlstatus,
+} from '@/api/typen'
 import type { BelegeSuche } from '@/features/belege/liste/suche'
 
 const zwei = (n: number) => String(n).padStart(2, '0')
@@ -38,32 +45,64 @@ export function kachelSuche(kachel: AuswertungKachel, zeitraum: AuswertungsZeitr
   return suche
 }
 
+/** Sammelzeilen der Engine und der Anzeige; sie lassen sich nicht als Filter der Belegliste ausdrücken. */
+const SAMMEL_SCHLUESSEL = new Set(['sonstige', 'ohne', 'gesamt', 'weitere'])
+
+/** Zeitachse der Engine: Gruppierungen, deren Zeilen Zeitabschnitte sind. */
+export function istZeitachse(gruppierung: AuswertungKachel['gruppierung']): boolean {
+  return gruppierung === 'Monat' || gruppierung === 'Quartal' || gruppierung === 'Jahr'
+}
+
+/** Schnitt zweier Zeiträume (ISO-Daten sind als Text vergleichbar); fehlende Grenze = unbegrenzt, leer = `null`. */
+function schnitt(
+  abschnitt: { von: string; bis: string },
+  zeitraum: AuswertungsZeitraum,
+): { von: string; bis: string } | null {
+  const von = zeitraum.von && zeitraum.von > abschnitt.von ? zeitraum.von : abschnitt.von
+  const bis = zeitraum.bis && zeitraum.bis < abschnitt.bis ? zeitraum.bis : abschnitt.bis
+  return von <= bis ? { von, bis } : null
+}
+
 /**
  * Suchparameter für eine Zeile (Balken, Ranglisteneintrag, Tabellenzeile): die Kachelmenge, eingeschränkt auf die
- * Gruppe. `null`, wenn sich die Gruppe nicht als Filter der Belegliste ausdrücken lässt („Sonstige“, „Ohne …“).
+ * Gruppe. `null`, wenn sich die Gruppe nicht genau als Filter der Belegliste ausdrücken lässt – lieber kein Link als
+ * einer auf eine größere Menge.
+ *
+ * `kategorienMitUnter`: IDs der Kategorien, die Unterkategorien haben. Der Listenfilter `kategorien` schließt
+ * Unterkategorien ein, die Gruppierung `Kategorie` zählt aber genau die eine Kategorie; solche Zeilen bleiben ohne Link.
  */
 export function zeilenSuche(
   kachel: AuswertungKachel,
   zeitraum: AuswertungsZeitraum,
   zeile: AuswertungZeile,
+  kategorienMitUnter?: ReadonlySet<string>,
 ): BelegeSuche | null {
+  if (SAMMEL_SCHLUESSEL.has(zeile.schluessel)) return null
   const basis = kachelSuche(kachel, zeitraum)
+  const { filter } = kachel
   switch (kachel.gruppierung) {
     case 'Keine':
       return basis
     case 'Monat':
     case 'Quartal':
     case 'Jahr': {
+      // Die Engine summiert nur innerhalb des Kachel-Zeitraums; angeschnittene Abschnitte am Rand gelten nur teilweise.
       const grenzen = zeitschluesselGrenzen(zeile.schluessel)
-      return grenzen ? { ...basis, ...grenzen } : null
+      const teil = grenzen && schnitt(grenzen, zeitraum)
+      return teil ? { ...basis, ...teil } : null
     }
     case 'Kategorie':
+      if (!zeile.id || kategorienMitUnter?.has(zeile.id)) return null
+      return { ...basis, kategorien: [zeile.id] }
     case 'Oberkategorie':
-      return zeile.id ? { ...basis, kategorien: [zeile.id] } : null
+      // Der Listenfilter auf die Oberkategorie ersetzte den Kategorie-Filter der Kachel und zeigte mehr.
+      if (!zeile.id || filter.kategorieIds.length > 0) return null
+      return { ...basis, kategorien: [zeile.id] }
     case 'Korrespondent':
       return zeile.id ? { ...basis, korrespondenten: [zeile.id] } : null
     case 'Tag':
-      return zeile.id ? { ...basis, tags: [zeile.id] } : null
+      // Der Listenfilter `tags` verknüpft mit UND: die Tags der Kachel bleiben, der Tag der Zeile kommt dazu.
+      return zeile.id ? { ...basis, tags: [...new Set([...filter.tagIds, zeile.id])] } : null
     case 'Zahlstatus':
       // Die Gruppe „Offen“ meint „offen, nicht überfällig“; der Listenfilter `zahlstatus=Offen` zeigt auch die
       // überfälligen. Lieber kein Link als einer auf eine größere Menge.
@@ -71,4 +110,23 @@ export function zeilenSuche(
     case 'Belegart':
       return { ...basis, belegarten: [zeile.schluessel as Belegart] }
   }
+}
+
+/** Zeilenindex aus einem Diagramm-Ereignis; recharts liefert außerhalb der Balken `null` (und `Number(null)` wäre 0). */
+export function zeileIndex(wert: unknown): number | null {
+  if (typeof wert === 'number') return Number.isInteger(wert) && wert >= 0 ? wert : null
+  if (typeof wert === 'string' && /^\d+$/.test(wert)) return Number(wert)
+  return null
+}
+
+/** Ziel eines Klicks auf Balken, Punkt oder Segment mit diesem Index; `null`, wenn der Klick nichts tun soll. */
+export function zeileZiel(
+  kachel: AuswertungKachel,
+  ergebnis: AuswertungErgebnis,
+  index: unknown,
+  kategorienMitUnter?: ReadonlySet<string>,
+): BelegeSuche | null {
+  const i = zeileIndex(index)
+  const zeile = i == null ? undefined : ergebnis.zeilen[i]
+  return zeile ? zeilenSuche(kachel, ergebnis.zeitraum, zeile, kategorienMitUnter) : null
 }

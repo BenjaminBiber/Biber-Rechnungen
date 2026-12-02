@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 export type DashboardZeitraum = 'Monat' | 'Quartal' | 'Jahr'
 
@@ -30,22 +30,24 @@ export function DashboardKarte({
   zusatz,
   children,
   kompakt = false,
+  ref,
 }: {
   titel: ReactNode
   zusatz?: ReactNode
   children: ReactNode
   /** Kennzahl-Kachel: kleine, gedämpfte Überschrift und weniger Abstand. */
   kompakt?: boolean
+  ref?: Ref<HTMLElement>
 }) {
   return (
-    <section className={`karte flex h-full min-w-0 flex-col ${kompakt ? 'gap-1.5 p-4' : 'gap-3 p-5'}`}>
+    <section ref={ref} className={`karte flex h-full min-w-0 flex-col ${kompakt ? 'gap-1.5 p-4' : 'gap-3 p-5'}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2
-          className={
+          className={`m-0 min-w-0 break-words ${
             kompakt
-              ? 'm-0 text-[13px] font-normal text-[var(--color-gedaempft-stark)]'
-              : 'm-0 text-base font-semibold text-text'
-          }
+              ? 'text-[13px] font-normal text-[var(--color-gedaempft-stark)]'
+              : 'text-base font-semibold text-text'
+          }`}
         >
           {titel}
         </h2>
