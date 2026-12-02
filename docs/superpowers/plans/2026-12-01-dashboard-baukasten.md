@@ -5232,9 +5232,9 @@ Mock: Ablauf aus der Abnahme mit Maus und Tastatur, Dunkelmodus, 1024 und 1440 p
 - **Panel:** `Seitenpanel` hat die neue Option `schmal` (400 px statt 40 % des Fensters); mit der Standardbreite blieben
   dem Raster bei 1440 px nur 560 px. Oben im Panel steht zusätzlich eine eigene Vorschau der gewählten Kachel
   (`PanelVorschau`, höchstens 320 px hoch, bleibt beim Scrollen stehen), weil das Raster neben dem Panel schmal ist.
-- **Höhe im Editor und in der Anzeige:** Das lesende Raster lässt Zeilen mit dem Inhalt wachsen, der Editor zeigt die
-  gespeicherte Höhe. Abgeschnittener Inhalt bekommt im Editor unten einen Verlauf. Ein Umbau des lesenden Rasters auf
-  feste Höhen mit Scrollen (wie in der Spec) ist offen.
+- **Höhe im Editor und in der Anzeige:** Das lesende Raster ließ Zeilen zunächst mit dem Inhalt wachsen, der Editor
+  zeigte die gespeicherte Höhe. Behoben mit MCA-0118 (siehe „Nachtrag: Feste Kachelhöhen“): Beide zeigen jetzt die
+  gespeicherte Höhe. Abgeschnittener Inhalt bekommt im Editor unten einen Verlauf.
 - **Filter im Panel:** Kategorien und Korrespondenten über die vorhandene Einzelauswahl als „hinzufügen“ mit Chips
   zum Entfernen; Tags als Mehrfachauswahl.
 - **Reiter-Knöpfe** heißen „Reiter nach links/rechts“, damit sie nicht mit „Nach links/rechts“ im Panel kollidieren.
@@ -5246,6 +5246,28 @@ Mock: Ablauf aus der Abnahme mit Maus und Tastatur, Dunkelmodus, 1024 und 1440 p
 - **Nicht umgesetzt:** Vorschau und Rasterinhalt sind im Bearbeitungsmodus `inert` – Screenreader erreichen die
   Vorschaudaten dort nicht. Wird das Fenster beim Bearbeiten schmaler als 1024 px, erscheint das Mobil-Dashboard und der
   Entwurf geht ohne Nachfrage verloren.
+
+### Nachtrag: Feste Kachelhöhen (MCA-0118)
+
+Vom Nutzer am 02.12.2026 entschieden: Das lesende Raster zeigt Kacheln in der gespeicherten Höhe, wie in der Spec.
+
+- **Raster:** Im 12er-Raster (Raster-Container ab 900 px) sind die Zeilen fest 56 px hoch. Das kompakte 6er-Raster
+  und das Mobil-Dashboard wachsen weiter mit dem Inhalt, weil die Kacheln dort eine andere Breite haben als beim
+  Einrichten.
+- **Scrollen:** `DashboardKarte` legt den Inhalt in einen eigenen Bereich unter der Überschrift. Ist er höher als sein
+  Platz, scrollt er dort; `useScrollbereich` gibt ihm dann einen Tab-Stopp und die Rolle `group` mit der Überschrift
+  als Name. Passt der Inhalt, gibt es keinen zusätzlichen Tab-Stopp.
+- **Standard-Dashboards:** Mit den bisherigen Höhen hätte der Inhalt mehrerer Kacheln gescrollt (gemessen bei 1190 bis
+  1920 px). Neu in „Überblick“: Kennzahlen Höhe 3 (vorher 2; „Kosten im Jahr“ bricht bis 1440 px in Titel und
+  Vergleich um), Diagramm und Rangliste 6 (vorher 5), die beiden Reihen mit Fertigkacheln 7 (vorher 5). In „Mobil“
+  hat die Liste „Zu prüfen“ Höhe 7. Ab 1366 px scrollt damit im „Überblick“ mit den Beispieldaten nichts; bei 1280 px
+  scrollt „Offen und überfällig“, bei 1190 px zusätzlich „Zu prüfen“. **Schon gespeicherte Dashboards behalten ihre
+  Höhen** – es gibt keine Migration; sie lassen sich im Editor anpassen.
+- **`bewegen`, `groesseAendern`, `platzieren`:** Mit dem neuen Layout zeigte sich ein Fehler: „Nach unten“ ließ eine
+  Kennzahl stehen und vertauschte stattdessen Diagramm und Liste. Ursache war `moveElement` der Bibliothek, das
+  Kacheln auch nach oben tauscht. Die Helfer schieben jetzt selbst (`platzMachen`: was überlappt, rutscht nach unten,
+  danach wird verdichtet), und `bewegen` nimmt nur ein Ergebnis an, bei dem die Kachel selbst in der gewünschten
+  Richtung angekommen ist. Das Ziehen mit der Maus läuft weiter über die Bibliothek.
 
 ## Phase 5 – Aufräumen (MCA-0116)
 

@@ -60,9 +60,13 @@ Anzeigeart auf der Seite selbst ein. Für den Bearbeitungsmodus gibt es kein Art
 - **Kachel:** Karte wie überall (Fläche `karte`, Rand, Radius 12 px) mit Titel, optionalem Link „Belege ansehen“ und
   eigenem Lade-, Fehler- und Leerzustand. Zwei Arten: Auswertung (Kennzahl × Gruppierung × Zeitraum × Filter ×
   Anzeigeart) und Fertigkachel (die Spezialkarten aus dem Design, unverändert).
-- **Raster:** 12 Spalten, Zeilenhöhe 56 px, Abstand 16 px. Ist der Raster-Container schmaler als 900 px, fließen die
-  Kacheln in einem 6er-Raster in Lesereihenfolge (Breite bis 3 → ein Drittel, 4–6 → die Hälfte, ab 7 → voll).
-  Unter 1024 px Fensterbreite erscheint nur das als mobil markierte Dashboard, einspaltig.
+- **Raster:** 12 Spalten, Zeilenhöhe 56 px, Abstand 16 px. Eine Kachel ist genau so hoch wie gespeichert
+  (h × 56 px + (h − 1) × 16 px) – in der Anzeige wie im Editor. Passt der Inhalt nicht, bleibt die Überschrift stehen
+  und der Inhalt scrollt in der Kachel (schmale Bildlaufleiste, per Tastatur erreichbar).
+- **Schmale Fenster:** Ist der Raster-Container schmaler als 900 px, fließen die Kacheln in einem 6er-Raster in
+  Lesereihenfolge (Breite bis 3 → ein Drittel, 4–6 → die Hälfte, ab 7 → voll); die gespeicherte Höhe ist dort nur
+  die Mindesthöhe, die Kachel wächst mit dem Inhalt. Unter 1024 px Fensterbreite erscheint nur das als mobil
+  markierte Dashboard, einspaltig und ebenfalls ohne Scrollen in der Kachel.
 - **Anzeigearten:** Zahl, Balken, Linie, Ring, Rangliste, Tabelle. Diagrammfarben kommen aus
   `--color-diagramm-1` bis `-8` (`frontend/src/styles/tokens.css`, hell und dunkel), in dieser Reihenfolge; Kategorien
   mit eigener Farbe behalten sie. Jedes Diagramm hat eine `sr-only`-Tabelle; die Änderung zum Vorjahr steht als Pfeil

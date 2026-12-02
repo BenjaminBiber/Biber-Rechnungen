@@ -31,8 +31,8 @@ const pfeile: Partial<Record<string, [number, number]>> = {
 const knopf = (id: string) => document.querySelector<HTMLElement>(`[data-kachel="${id}"] > button`)
 
 /**
- * Rahmen der Vorschau: schneidet ab (die gespeicherte Höhe gilt, das lesende Raster wächst dagegen mit dem Inhalt)
- * und zeigt unten einen Verlauf, sobald der Inhalt höher ist als der Platz.
+ * Rahmen der Vorschau in der gespeicherten Höhe – dieselbe wie im lesenden Raster. Ist der Inhalt höher als der
+ * Platz, scrollt er dort in der Kachel; hier (die Vorschau ist `inert`) zeigt unten ein Verlauf, dass etwas fehlt.
  */
 function VorschauRahmen({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -40,8 +40,9 @@ function VorschauRahmen({ children }: { children: ReactNode }) {
     const rahmen = ref.current
     if (!rahmen || typeof ResizeObserver === 'undefined') return
     const pruefen = () => {
-      const inhalt = rahmen.firstElementChild
-      const zuHoch = [rahmen, inhalt].some((el) => el && el.scrollHeight > el.clientHeight + 1)
+      const zuHoch = [rahmen, rahmen.firstElementChild, rahmen.querySelector('[data-kachel-inhalt]')].some(
+        (el) => el && el.scrollHeight > el.clientHeight + 1,
+      )
       rahmen.toggleAttribute('data-abgeschnitten', zuHoch)
     }
     const groesse = new ResizeObserver(pruefen)
