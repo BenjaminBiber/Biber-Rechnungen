@@ -16,6 +16,7 @@ export function ZahlAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
         ? ''
         : belegeText(ergebnis.anzahlBelege)
   const vergleich = vergleichText(ergebnis)
+  const wert = formatWert(kachel.kennzahl, ergebnis.summe)
   return (
     <Link
       to="/belege"
@@ -23,8 +24,14 @@ export function ZahlAnzeige({ titel, kachel, ergebnis }: AnzeigeProps) {
       className="flex min-w-0 flex-1 flex-col justify-end gap-0.5 text-text no-underline @container hover:text-text"
     >
       <span className="sr-only">{titel}: </span>
-      <span className="num truncate text-left text-xl font-semibold @[10rem]:text-2xl">
-        {formatWert(kachel.kennzahl, ergebnis.summe)}
+      {/* Schriftgröße folgt der Kachelbreite (cqi), damit „999.999,99 €“ auch in schmalen Kacheln ganz passt;
+          `truncate` bleibt nur als letzte Sicherung, dann mit dem vollen Wert im Tooltip. */}
+      <span
+        className="num truncate text-left leading-tight font-semibold [font-size:clamp(15px,15.5cqi,1.5rem)]"
+        title={wert}
+        data-zahl
+      >
+        {wert}
       </span>
       {unterzeile && <span className="gedaempft text-xs">{unterzeile}</span>}
       {vergleich && <span className="gedaempft text-xs">{vergleich}</span>}

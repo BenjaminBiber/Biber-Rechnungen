@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { delay, http, HttpResponse } from 'msw'
+import { describe, expect, it, vi } from 'vitest'
+import type { AuswertungErgebnis } from '@/api/typen'
 import { db } from '@/mocks/db'
 import { dashboardIds, kachelIds } from '@/mocks/fixtures/ids'
+import { zeitraumAufloesen } from '@/mocks/handlers/auswertung'
 import { server } from '@/mocks/server'
 import { szenario } from '@/mocks/szenarien'
 import { routeTree } from '@/routeTree.gen'
@@ -35,6 +37,17 @@ function renderDashboard(pfad = '/?jahr=2026') {
     ende: () => server.events.removeListener('request:start', mitschnitt),
   }
 }
+
+/** Ergebnis ohne Zeilen im Jahr 2026; `teil` überschreibt einzelne Felder. */
+const leeresErgebnis = (teil: Partial<AuswertungErgebnis> = {}): AuswertungErgebnis => ({
+  zeitraum: { von: '2026-01-01', bis: '2026-12-31', bezeichnung: '2026' },
+  zeilen: [],
+  summe: 0,
+  anzahlBelege: 0,
+  mehrfachzuordnung: false,
+  hinweise: [],
+  ...teil,
+})
 
 const zahl = (name: RegExp) => screen.findByRole('link', { name }, { timeout: 5000 })
 /** Platz einer Kachel im Raster (wartet, bis das Dashboard geladen ist). */
@@ -69,7 +82,11 @@ describe('Dashboard', () => {
     renderDashboard('/?jahr=2026&zeitraum=Jahr')
     const jahr = await zahl(/^Kosten im Jahr:/)
     expect(jahr).toHaveTextContent('20.845,00 €')
-    expect(jahr.getAttribute('href')).toMatch(/^\/belege\?von=2026-01-01&bis=2026-12-31&richtung=Eingang$/)
+    // „Jahr bis Stichtag“: Der Link endet am Stichtag, den der Server mitliefert.
+    const { bis } = zeitraumAufloesen('JahrBisStichtag', 'Jahr', 2026)
+    expect(jahr).toHaveAttribute('href', `/belege?von=2026-01-01&bis=${bis}&richtung=Eingang`)
+    // „Kosten“ folgt dem Umschalter (hier: Jahr).
+    expect(await zahl(/^Kosten:/)).toHaveAttribute('href', '/belege?von=2026-01-01&bis=2026-12-31&richtung=Eingang')
 
     const offen = await zahl(/^Offen:/)
     expect(offen).toHaveTextContent('9 Belege')
@@ -90,7 +107,119 @@ describe('Dashboard', () => {
     await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Monat'))
     expect(router.state.location.search).toMatchObject({ zeitraum: 'Monat', jahr: 2026 })
     expect(screen.getByRole('button', { name: 'Monat' })).toHaveAttribute('aria-pressed', 'true')
+    // Die Kachel „Kosten“ (Zeitraum Dashboard) zeigt und verlinkt jetzt einen Monat.
+    await waitFor(async () =>
+      expect((await zahl(/^Kosten:/)).getAttribute('href')).toMatch(/^\/belege\?von=2026-\d\d-01&bis=2026-\d\d-\d\d&/),
+    )
+
+    const vorjahr = String(new Date().getFullYear() - 1)
+    await userEvent.selectOptions(screen.getByLabelText('Jahr'), vorjahr)
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('jahr')).toBe(vorjahr))
+    expect(router.state.location.search).toMatchObject({ jahr: Number(vorjahr) })
     ende()
+  })
+
+  it('Fertigkacheln teilen sich eine Anfrage, die der Zeitraum-Umschalter nicht wiederholt', async () => {
+    const anfragen: URL[] = []
+    const mitschnitt = ({ request }: { request: Request }) => {
+      const url = new URL(request.url)
+      if (url.pathname === '/api/dashboard') anfragen.push(url)
+    }
+    server.events.on('request:start', mitschnitt)
+    const { kachelAnfragen, ende } = renderDashboard()
+    expect(await screen.findByText('16,71 €')).toBeInTheDocument()
+    expect(anfragen).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Quartal' }))
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Quartal'))
+    expect(anfragen).toHaveLength(1)
+    server.events.removeListener('request:start', mitschnitt)
+    ende()
+  })
+
+  it('zeigt den Zeitraum-Umschalter nur, wenn eine Kachel den Zeitraum des Dashboards nutzt', async () => {
+    renderDashboard()
+    expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('tab', { name: /^Mobil/ }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Jahr')).toBeInTheDocument()
+  })
+
+  it('Auswertungs-Kachel: eigener Ladezustand', async () => {
+    server.use(http.get(`*/api/dashboards/:id/kacheln/${kachelIds.topKorrespondenten}/daten`, () => delay('infinite')))
+    renderDashboard()
+    const top = await kachel(kachelIds.topKorrespondenten)
+    expect(await within(top).findByLabelText('Top-Korrespondenten wird geladen')).toBeInTheDocument()
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
+  })
+
+  it('Auswertungs-Kachel: Leerzustand mit den Hinweisen der Engine', async () => {
+    server.use(
+      http.get(`*/api/dashboards/:id/kacheln/${kachelIds.topKorrespondenten}/daten`, () =>
+        HttpResponse.json(leeresErgebnis({ hinweise: ['Eine gefilterte Kategorie gibt es nicht mehr.'] })),
+      ),
+    )
+    renderDashboard()
+    const top = await kachel(kachelIds.topKorrespondenten)
+    expect(await within(top).findByText('Keine Belege im Zeitraum.')).toBeInTheDocument()
+    expect(within(top).getByText('Eine gefilterte Kategorie gibt es nicht mehr.')).toBeInTheDocument()
+  })
+
+  it('Zeitachse ohne Belege: Leertext statt leerem Achsenkreuz; Zahl-Kacheln zeigen 0', async () => {
+    const nullMonate = Array.from({ length: 12 }, (_, i) => ({
+      schluessel: `2026-${String(i + 1).padStart(2, '0')}`,
+      bezeichnung: `Monat ${i + 1}`,
+      wert: 0,
+      anzahlBelege: 0,
+      teile: [],
+    }))
+    server.use(
+      http.get(`*/api/dashboards/:id/kacheln/${kachelIds.kostenProMonat}/daten`, () =>
+        HttpResponse.json(leeresErgebnis({ zeilen: nullMonate })),
+      ),
+      http.get(`*/api/dashboards/:id/kacheln/${kachelIds.kosten}/daten`, () =>
+        HttpResponse.json(
+          leeresErgebnis({
+            zeilen: [{ schluessel: 'gesamt', bezeichnung: 'Gesamt', wert: 0, anzahlBelege: 0, teile: [] }],
+          }),
+        ),
+      ),
+    )
+    renderDashboard()
+    const monate = await kachel(kachelIds.kostenProMonat)
+    expect(await within(monate).findByText('Keine Belege im Zeitraum.')).toBeInTheDocument()
+    expect(within(monate).queryByRole('table')).not.toBeInTheDocument()
+    expect(await zahl(/^Kosten:/)).toHaveTextContent('0,00 €')
+  })
+
+  it('unbekannte Anzeigeart (neuer Server, altes Frontend): Fehler nur dieser Kachel', async () => {
+    db.dashboards[0] = {
+      ...db.dashboards[0],
+      kacheln: db.dashboards[0].kacheln.map((k) =>
+        k.id === kachelIds.topKorrespondenten
+          ? { ...k, auswertung: { ...k.auswertung!, anzeige: 'Sankey' as never } }
+          : k,
+      ),
+    }
+    renderDashboard()
+    const top = await kachel(kachelIds.topKorrespondenten)
+    expect(await within(top).findByText(/Diese Anzeigeart kennt die App noch nicht/)).toBeInTheDocument()
+    expect(await zahl(/^Kosten im Jahr:/)).toHaveTextContent('20.845,00 €')
+  })
+
+  it('Fehlergrenze je Kachel: ein Renderfehler lässt die anderen Kacheln stehen', async () => {
+    const konsole = vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.use(
+      http.get(`*/api/dashboards/:id/kacheln/${kachelIds.topKorrespondenten}/daten`, () =>
+        HttpResponse.json({ ...leeresErgebnis(), zeilen: null }),
+      ),
+    )
+    renderDashboard()
+    const top = await kachel(kachelIds.topKorrespondenten)
+    expect(await within(top).findByText('Diese Kachel konnte nicht angezeigt werden.')).toBeInTheDocument()
+    expect(within(top).getByRole('button', { name: 'Erneut versuchen: Top-Korrespondenten' })).toBeInTheDocument()
+    expect(await zahl(/^Kosten im Jahr:/)).toHaveTextContent('20.845,00 €')
+    expect(await screen.findByRole('table', { name: 'Gesamtkosten pro Monat 2026' })).toBeInTheDocument()
+    konsole.mockRestore()
   })
 
   it('der Fehler einer Kachel lässt die anderen stehen; „Erneut versuchen“ lädt nur sie nach', async () => {
@@ -110,6 +239,8 @@ describe('Dashboard', () => {
     fehler = false
     await userEvent.click(knopf)
     expect(await within(kosten).findByRole('table', { name: 'Gesamtkosten pro Monat 2026' })).toBeInTheDocument()
+    // Der Knopf ist weg; der Fokus landet auf der Überschrift der Kachel statt im Nichts.
+    await waitFor(() => expect(within(kosten).getByRole('heading', { name: 'Gesamtkosten pro Monat' })).toHaveFocus())
   })
 
   it('Diagramm mit Screenreader-Tabelle, Rangliste in die gefilterte Belegliste', async () => {

@@ -19,6 +19,16 @@ export function gewaehltesDashboard(
   return dashboards.find((d) => d.id === id) ?? dashboards[0]
 }
 
+/** Zeitraum-Umschalter nur, wenn mindestens eine Auswertungs-Kachel dem Zeitraum des Dashboards folgt. */
+export function nutztDashboardZeitraum(dashboard: DashboardDefinition): boolean {
+  return dashboard.kacheln.some((k) => k.art === 'Auswertung' && k.auswertung?.zeitraum === 'Dashboard')
+}
+
+/** Leertext eines Dashboards ohne Kacheln (Desktop und mobil). */
+export function KeineKacheln() {
+  return <p className="gedaempft m-0 text-sm">Dieses Dashboard hat noch keine Kacheln.</p>
+}
+
 /** Hinweis, wenn beim Lesen der Definition Kacheln übersprungen wurden (z. B. nach einem Update). */
 export function UebersprungeneKacheln({ anzahl }: { anzahl: number }) {
   if (anzahl === 0) return null
@@ -57,13 +67,15 @@ export function DashboardSeite({
         className="mb-0"
         aktionen={
           <>
-            <div className="segment" role="group" aria-label="Zeitraum">
-              {zeitraeume.map((z) => (
-                <button key={z} type="button" aria-pressed={z === zeitraum} onClick={() => onWahl({ zeitraum: z })}>
-                  {z}
-                </button>
-              ))}
-            </div>
+            {aktiv && nutztDashboardZeitraum(aktiv) && (
+              <div className="segment" role="group" aria-label="Zeitraum">
+                {zeitraeume.map((z) => (
+                  <button key={z} type="button" aria-pressed={z === zeitraum} onClick={() => onWahl({ zeitraum: z })}>
+                    {z}
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="btn relative">
               <Icon name="calendar_month" />
               <select
@@ -121,7 +133,7 @@ export function DashboardSeite({
           <TabsContent value={aktiv.id} className="flex flex-col gap-4">
             <UebersprungeneKacheln anzahl={aktiv.uebersprungeneKacheln} />
             {aktiv.kacheln.length === 0 ? (
-              <p className="gedaempft m-0 text-sm">Dieses Dashboard hat noch keine Kacheln.</p>
+              <KeineKacheln />
             ) : (
               <Raster dashboard={aktiv} umgebung={{ zeitraum, jahr, heute }} />
             )}

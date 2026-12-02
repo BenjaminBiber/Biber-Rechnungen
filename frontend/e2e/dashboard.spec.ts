@@ -53,13 +53,28 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Zu prüfen' })).toBeVisible()
   })
 
-  test('Klick auf einen Balken öffnet die Belegliste des Monats', async ({ page }) => {
+  test('Klick auf einen Balken öffnet die Belegliste genau dieses Monats', async ({ page }) => {
     await page.goto('/?jahr=2026')
     const kachel = page.locator('section', { has: page.getByRole('heading', { name: 'Gesamtkosten pro Monat' }) })
-    const balken = kachel.locator('.recharts-bar-rectangle path').last()
-    await expect(balken).toBeVisible()
-    await balken.click()
-    await expect(page).toHaveURL(/\/belege\?von=2026-\d\d-01&bis=2026-\d\d-\d\d/)
+    // Der Balken über der Beschriftung „Nov“: dieselbe x-Position, ein Stück oberhalb der Achse.
+    const beschriftung = kachel.locator('.recharts-xAxis-tick-labels text', { hasText: /^Nov$/ })
+    await expect(beschriftung).toBeVisible()
+    const kasten = (await beschriftung.boundingBox())!
+    await page.mouse.click(kasten.x + kasten.width / 2, kasten.y - 30)
+    await expect(page).toHaveURL(/\/belege\?von=2026-11-01&bis=2026-11-30&richtung=Eingang$/)
+  })
+
+  test('Klick auf die Achsenbeschriftung navigiert nicht', async ({ page }) => {
+    await page.goto('/?jahr=2026')
+    const kachel = page.locator('section', { has: page.getByRole('heading', { name: 'Gesamtkosten pro Monat' }) })
+    // Erst warten, bis die Balken stehen; sonst könnte ein späterer Klick zufällig „nichts“ tun.
+    await expect(kachel.locator('.recharts-bar-rectangle path').first()).toBeVisible()
+    await kachel.locator('.recharts-xAxis-tick-labels text', { hasText: /^Jan$/ }).click()
+    await kachel.locator('.recharts-xAxis-tick-labels text', { hasText: /^Mär$/ }).click()
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/\/\?jahr=2026$/)
+    // Das Diagramm ist aria-hidden; recharts darf darin keinen Tab-Stopp anlegen (accessibilityLayer aus).
+    await expect(kachel.locator('[aria-hidden="true"] [tabindex="0"]')).toHaveCount(0)
   })
 
   test('hat bei 1440 px keine horizontale Bildlaufleiste', async ({ page }) => {
@@ -67,4 +82,48 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Preisänderungen' })).toBeVisible()
     await scrolltNichtHorizontal(page)
   })
+
+  // Kleine Laptops mit offener Seitenleiste: Beträge, Kacheltitel samt Zusatz und die Rangliste dürfen nicht gekürzt sein.
+  for (const breite of [1024, 1190, 1200, 1280, 1366, 1440]) {
+    test(`„Überblick“ bei ${breite} px: nichts abgeschnitten, kein horizontaler Überlauf`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: 900 })
+      await page.goto('/?jahr=2026')
+      for (const titel of ['Kosten', 'Kosten im Jahr', 'Offen', 'Überfällig']) {
+        await expect(page.getByRole('link', { name: new RegExp(`^${titel}:\\s?\\d`) })).toBeVisible()
+      }
+      const top = page.locator('section', { has: page.getByRole('heading', { name: 'Top-Korrespondenten' }) })
+      await expect(top.getByRole('link').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const main = document.querySelector('main')!
+            const alle = (wurzel: Element, auswahl: string) => Array.from(wurzel.querySelectorAll<HTMLElement>(auswahl))
+            const top = Array.from(main.querySelectorAll('section')).filter(
+              (s) => s.querySelector('h2')?.textContent === 'Top-Korrespondenten',
+            )
+            const pruefen = [
+              ...alle(main, 'section'),
+              ...alle(main, '[data-zahl]'),
+              ...alle(main, 'section h2'),
+              ...alle(main, 'section h2 + span'),
+              ...top.flatMap((s) => alle(s, 'li span')),
+            ]
+            return pruefen.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)
+          }),
+        )
+        .toEqual([])
+      expect(await page.locator('[data-zahl]').count()).toBe(6)
+      // Größter vorgesehener Betrag: Die Schriftgröße hängt nur an der Kachelbreite, also reicht es, den Text zu tauschen.
+      const gekuerzt = await page.evaluate(
+        () =>
+          Array.from(document.querySelectorAll<HTMLElement>('main [data-zahl]')).filter((e) => {
+            e.textContent = '999.999,99 €'
+            return e.scrollWidth > e.clientWidth
+          }).length,
+      )
+      expect(gekuerzt).toBe(0)
+      await scrolltNichtHorizontal(page)
+    })
+  }
 })

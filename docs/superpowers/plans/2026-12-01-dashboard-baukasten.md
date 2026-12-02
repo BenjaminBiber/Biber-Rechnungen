@@ -5116,3 +5116,36 @@ Commit-Nachricht: „Dashboard-Baukasten: Frontend-Anbindung der Dashboards (Hoo
   Vergleich in Unit- und e2e-Tests eindeutig ist.
 - **System-e2e:** `12-dashboard.spec.ts` vergleicht die Zahl-Kacheln des „Überblicks“ mit `/api/dashboard`;
   `07-stammdaten` und `11-mobil` lesen die neuen Kacheln.
+
+### Nachbesserungen Phase 3 (MCA-0117)
+
+- **Kompaktes Raster:** Ist der Raster-Container schmaler als 900 px (Container-Query, nicht Fensterbreite, weil die
+  Seitenleiste einklappbar ist), gilt ein 6er-Raster mit automatischer Platzierung in Lesereihenfolge. Breite aus der
+  gespeicherten Breite `b`: `b ≤ 3` → 2 von 6, `b 4–6` → 3 von 6, `b ≥ 7` → 6 von 6; Höhe weiter `span h`
+  (`raster/layout.ts`, `kompaktSpalten`). Ab 900 px unverändert das 12er-Raster mit festen Plätzen. Beide Plätze gehen
+  als CSS-Variablen an die Kachel, die Container-Query wählt.
+- **Zahl-Kacheln:** Schriftgröße fließend zur Kachelbreite (`clamp(15px, 15.5cqi, 1.5rem)`); „999.999,99 €“ passt von
+  1024 bis 1440 px ganz. `truncate` bleibt als letzte Sicherung mit dem vollen Wert im `title`. Namen der Rangliste
+  brechen um (höchstens zwei Zeilen) statt gekürzt zu werden.
+- **Screenreader-Tabellen** liegen in einer `sr-only`-Box; eine Tabelle selbst ignoriert `width: 1px` und verbreiterte
+  sonst den Bildlaufbereich.
+- **Links in die Belegliste:** Zeitachsen-Zeilen verlinken den Schnitt aus Abschnitt und Kachel-Zeitraum.
+  `sonstige`, `ohne`, `gesamt` und `weitere` werden nie verlinkt, auch nicht bei Gruppierung `Keine`, Zahlstatus oder
+  Belegart. Tag-Zeilen ergänzen die Tags des Kachel-Filters (UND). Gruppierung `Kategorie`: Kategorien mit
+  Unterkategorien (aus `useKategorien`, gecacht) bleiben ohne Link, bis die Stammdaten da sind auch alle anderen;
+  Gruppierung `Oberkategorie` mit Kategorie-Filter der Kachel ohne Link. Klicks ohne gültigen Zeilenindex tun nichts;
+  Balken werden einzeln angeklickt (der Balken kennt seinen Index, auch bei einem Tipp ohne Überfahren), die Hand
+  erscheint nur über verlinkten Balken bzw. Segmenten.
+- **Zustände:** Hinweise der Engine auch im Leerzustand; Zeitachse ohne Belege zeigt den Leertext; unbekannte
+  Anzeigeart und Renderfehler (Fehlergrenze je Kachel) betreffen nur die eine Kachel.
+- **Ring:** negative Werte → Hinweis und Tabelle; mehr als 8 Zeilen → die 7 größten und „Weitere“ (gleiche
+  Hilfsfunktion wie die Unterteilungen). Mehrfachzuordnung zeigt statt der Summe einen Hinweis.
+- **Zeitraum-Umschalter** nur bei einer Auswertungs-Kachel mit Zeitraum `Dashboard`. Fertigkacheln fragen
+  `/api/dashboard` mit festem Zeitraum `Jahr` ab (der Zeitraum wirkt dort nur auf die Kosten-Kennzahl, die keine
+  Fertigkarte zeigt): eine Anfrage für alle, keine neue beim Umschalten.
+- **Mock:** löst den Zeitraum wie `AuswertungsZeit.Aufloesen` auf (Grenzen, Bezeichnung, Stichtag = heute);
+  „Kosten“ liefert bei `zeitraum=Jahr` den Jahreswert der Fixture. Die Werte bleiben die des festen Dashboards.
+- **Bekannte Einschränkungen:** Betrags-Kacheln verlinken auf eine Obermenge, sobald Fremdwährungs- oder Fehler-Belege
+  (ohne Brutto) existieren, weil die Belegliste nicht nach Währung filtert. Linien-Diagramme werten den Klick über
+  den Tooltip-Zustand aus; ein Tipp ohne vorheriges Überfahren kann dort ohne Wirkung bleiben. Kein Tastatur-Drill-down
+  je Balken (die Tabelle bzw. „Belege ansehen“ sind der Tastaturweg).

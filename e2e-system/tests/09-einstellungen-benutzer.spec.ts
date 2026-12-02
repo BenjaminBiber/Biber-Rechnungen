@@ -3,7 +3,7 @@ import { ADMIN_SITZUNG, aufVorgangWarten, belegLesen, einfachesPdf, einstellunge
 
 test.use({ storageState: ADMIN_SITZUNG })
 
-test('USt-Status Kleinunternehmer → Vorsteuer-Kachel und Export-Option verschwinden', async ({ page }) => {
+test('USt-Status Kleinunternehmer → Vorsteuer-Kachel zeigt Leertext, Export-Option verschwindet', async ({ page }) => {
   const jahr = new Date().getFullYear()
   await page.goto('/')
   await expect(page.getByRole('heading', { name: `Vorsteuer ${jahr}` })).toBeVisible()
@@ -15,6 +15,10 @@ test('USt-Status Kleinunternehmer → Vorsteuer-Kachel und Export-Option verschw
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard', exact: true })).toBeVisible()
+  // Die Kachel bleibt an ihrem Platz, ohne Jahreszahlen, mit Leertext statt der Vorsteuer-Zeilen.
+  const vorsteuer = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Vorsteuer', exact: true }) })
+  await expect(vorsteuer).toBeVisible()
+  await expect(vorsteuer.getByText('Keine Vorsteuer – es gilt die Kleinunternehmer-Regelung.')).toBeVisible()
   await expect(page.getByRole('heading', { name: `Vorsteuer ${jahr}` })).toHaveCount(0)
   await page.goto('/export')
   await expect(page.getByRole('checkbox', { name: 'Belegliste' })).toBeVisible()
