@@ -34,9 +34,13 @@ test('Tag „bezahlt“ als Zahlungs-Tag → Beleg bezahlt markieren → verschw
   await page.goto('/belege?ansicht=Offen')
   const zeile = page.getByRole('row').filter({ hasText: 'SCH-2026-0815' })
   await expect(zeile).toBeVisible()
-  await zeile.getByRole('button', { name: /^Aktionen für/ }).click()
-  // Mit genau einem Zahlungs-Tag ist „Als bezahlt markieren“ ein direkter Eintrag ohne Untermenü.
-  await page.getByRole('menuitem', { name: 'Als bezahlt markieren' }).click()
+  // Neben „bezahlt“ gibt es den mitgelieferten Lastschrift-Tag, deshalb ist „Als bezahlt markieren“ ein Untermenü.
+  // Ganz per Tastatur: Ein Mausklick ins gerade aufklappende Untermenü scheitert an „element is not stable“.
+  await zeile.getByRole('button', { name: /^Aktionen für/ }).press('Enter')
+  await page.getByRole('menuitem', { name: 'Als bezahlt markieren' }).press('ArrowRight')
+  const bezahlt = page.getByRole('menuitem', { name: 'bezahlt', exact: true })
+  await expect(bezahlt).toBeFocused()
+  await bezahlt.press('Enter')
   await expect(page.getByText('Als „bezahlt“ markiert')).toBeVisible()
 
   expect((await zaehler(page.request)).offen).toBe(offenVorher - 1)

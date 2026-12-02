@@ -7,11 +7,12 @@ test.use({ storageState: ADMIN_SITZUNG })
 
 type Befund = { pruefung: string; ergebnis: string; detail?: string | null }
 
-async function erkannteFelder(page: Page, belegId: string) {
+/** „Erkannte Felder“ zeigt bei E-Rechnungen den Inhalt der XML als Baum. */
+async function eRechnungInhalt(page: Page, belegId: string) {
   await page.goto(`/belege/${belegId}`)
   const original = page.getByRole('region', { name: 'Original' })
   await original.getByRole('button', { name: 'Erkannte Felder' }).click()
-  return original.getByRole('table', { name: 'Erkannte Felder' })
+  return original.getByRole('region', { name: 'Inhalt der E-Rechnung' })
 }
 
 // Abnahme Phase 1: ZUGFeRD und XRechnung werden aus dem XML gelesen – ohne Document Intelligence.
@@ -37,10 +38,12 @@ test('ZUGFeRD und XRechnung: Daten aus dem XML, azure-mock nicht aufgerufen, KoS
   expect(xr.befunde.find((b: Befund) => b.pruefung === 'Kosit')?.ergebnis).toBe('Ok')
 
   // Quelle sichtbar im Beleg.
-  const felderZf = await erkannteFelder(page, zf.id)
-  await expect(felderZf.getByRole('row', { name: /Rechnungsnummer ZF-2026-0004 ZUGFeRD/ })).toBeVisible()
-  const felderXr = await erkannteFelder(page, xr.id)
-  await expect(felderXr.getByRole('row', { name: /Rechnungsnummer 123456XX XRechnung/ })).toBeVisible()
+  const inhaltZf = await eRechnungInhalt(page, zf.id)
+  await expect(page.getByText('Aus E-Rechnung (ZUGFeRD) übernommen')).toBeVisible()
+  await expect(inhaltZf.getByRole('button', { name: /Rechnungsnummer BT-1 ZF-2026-0004/ })).toBeVisible()
+  const inhaltXr = await eRechnungInhalt(page, xr.id)
+  await expect(page.getByText('Aus E-Rechnung (XRechnung) übernommen')).toBeVisible()
+  await expect(inhaltXr.getByRole('button', { name: /Rechnungsnummer BT-1 123456XX/ })).toBeVisible()
 
   // Visualisierung der XRechnung im Viewer.
   const original = page.getByRole('region', { name: 'Original' })
