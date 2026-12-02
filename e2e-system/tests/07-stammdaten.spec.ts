@@ -43,8 +43,9 @@ test('Tag „bezahlt“ als Zahlungs-Tag → Beleg bezahlt markieren → verschw
   await page.goto('/belege?ansicht=Offen')
   await expect(page.getByRole('row').filter({ hasText: 'SCH-2026-0815' })).toHaveCount(0)
   await page.goto('/')
-  const offenKarte = page.getByRole('link').filter({ hasText: 'ohne Zahlungs-Tag' })
-  await expect(offenKarte.getByText(String(offenVorher - 1), { exact: true })).toBeVisible()
+  // Kachel „Offen“: Betrag, darunter die Anzahl als „N Belege“.
+  const offenKachel = page.getByRole('link', { name: /^Offen:/ })
+  await expect(offenKachel).toContainText(new RegExp(`€${offenVorher - 1} Belege?(\\D|$)`))
 })
 
 test('Kategorie mit EÜR-Zeile, Matching-Regel testen und anwenden', async ({ page }) => {

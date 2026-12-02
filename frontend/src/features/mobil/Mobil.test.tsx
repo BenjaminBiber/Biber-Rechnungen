@@ -49,21 +49,30 @@ afterEach(() => {
   zuruecksetzen()
 })
 
-describe('Mobile Übersicht', { timeout: 20_000 }, () => {
-  it('zeigt Kacheln, Kosten pro Monat und drei Einträge „Zu prüfen“', async () => {
+describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
+  it('zeigt nur das als mobil markierte Dashboard, einspaltig und ohne Reiter', async () => {
     renderApp('/?jahr=2026')
-    const inbox = await screen.findByRole('link', { name: /Inbox\s*12/ }, warte)
+    const inbox = await screen.findByRole('link', { name: /^Inbox:\s?12/ }, warte)
     expect(inbox).toHaveAttribute('href', '/belege?ansicht=Inbox')
-    expect(screen.getByRole('link', { name: /^Zu prüfen\s*5$/ })).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
-    expect(screen.getByText('2.418,40 €')).toBeInTheDocument()
-    expect(screen.getByText('9 Belege')).toBeInTheDocument()
-    expect(screen.getByText('412,30 €')).toBeInTheDocument()
-    expect(screen.getByText('20.845,00 €')).toBeInTheDocument()
-    expect(screen.getByText(/\+9,7 % ggü\. Jan–Nov 2025/)).toBeInTheDocument()
-    const pruefen = screen.getByRole('region', { name: 'Zu prüfen' })
-    expect(within(pruefen).getAllByRole('link', { name: /€/ })).toHaveLength(3)
-    expect(within(pruefen).getByRole('link', { name: /Bürowelt Krämer KG.*264,00\s€/ })).toBeInTheDocument()
-    expect(within(pruefen).getByRole('link', { name: 'Alle zu prüfenden Belege' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Zu prüfen:\s?5/ }, warte)).toHaveAttribute(
+      'href',
+      '/belege?ansicht=ZuPruefen',
+    )
+    expect(await screen.findByRole('link', { name: /^Offen:.*9 Belege/ }, warte)).toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+    // Kacheln stehen in Lesereihenfolge untereinander, ohne Rasterposition.
+    const plaetze = [...document.querySelectorAll<HTMLElement>('[data-kachel]')]
+    expect(plaetze).toHaveLength(6)
+    expect(plaetze.every((p) => !p.style.gridColumn)).toBe(true)
+    expect(await screen.findByRole('table', { name: 'Gesamtkosten pro Monat 2026' }, warte)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Skonto' })).not.toBeInTheDocument()
+  })
+
+  it('folgt der Mobil-Markierung', async () => {
+    db.dashboards = db.dashboards.map((d) => ({ ...d, istMobil: d.name === 'Überblick' }))
+    renderApp('/?jahr=2026')
+    expect(await screen.findByRole('heading', { name: 'Skonto' }, warte)).toBeInTheDocument()
   })
 
   it('rendert am Desktop weiterhin das Dashboard', async () => {
@@ -71,6 +80,7 @@ describe('Mobile Übersicht', { timeout: 20_000 }, () => {
     renderApp('/?jahr=2026')
     expect(await screen.findByRole('heading', { name: 'Dashboard' }, warte)).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Überblick' }, warte)).toBeInTheDocument()
   })
 })
 

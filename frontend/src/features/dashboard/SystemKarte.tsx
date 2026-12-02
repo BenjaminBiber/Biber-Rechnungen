@@ -19,10 +19,10 @@ const farben: Record<SystemStatusEintrag['schweregrad'], string> = {
 }
 
 /** „Ablage & Sicherung“: Statusmeldungen aus `/api/system/status`. */
-export function SystemKarte() {
+export function SystemKarte({ titel = 'Ablage & Sicherung' }: { titel?: string }) {
   const status = useSystemStatus()
   return (
-    <DashboardKarte titel="Ablage & Sicherung">
+    <DashboardKarte titel={titel}>
       {status.isPending && <SkelettListe zeilen={3} kompakt label="Systemstatus wird geladen" />}
       {status.isError && (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm">

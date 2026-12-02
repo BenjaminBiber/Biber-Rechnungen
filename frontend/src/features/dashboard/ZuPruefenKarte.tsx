@@ -5,12 +5,20 @@ import { Icon } from '@/components/Icon'
 import { DashboardKarte } from './gemeinsam'
 
 /** Liste der Belege, deren Prüfung fehlgeschlagen ist. */
-export function ZuPruefenKarte({ anzahl, eintraege }: { anzahl: number; eintraege: ZuPruefenEintrag[] }) {
+export function ZuPruefenKarte({
+  titel = 'Zu prüfen',
+  anzahl,
+  eintraege,
+}: {
+  titel?: string
+  anzahl: number
+  eintraege: ZuPruefenEintrag[]
+}) {
   return (
     <DashboardKarte
       titel={
         <>
-          Zu prüfen{' '}
+          {titel}{' '}
           <span className="ml-1.5">
             <Chip ton="orange">{anzahl}</Chip>
           </span>

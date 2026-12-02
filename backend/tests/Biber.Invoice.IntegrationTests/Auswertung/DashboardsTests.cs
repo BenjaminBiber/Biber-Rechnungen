@@ -29,7 +29,7 @@ public sealed partial class DashboardsTests(ApiFabrik fabrik) : IAsyncLifetime
 
         liste.Select(d => (d.Name, d.Reihenfolge, d.IstMobil, d.Version, d.UebersprungeneKacheln)).ShouldBe(
             [(StandardDashboards.Ueberblick, 0, false, 1, 0), (StandardDashboards.Mobil, 1, true, 1, 0)]);
-        liste[0].Kacheln.Length.ShouldBe(14);
+        liste[0].Kacheln.Length.ShouldBe(15);
         liste[1].Kacheln.Length.ShouldBe(6);
 
         var nochmal = await ListeAsync();
