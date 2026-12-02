@@ -1,4 +1,4 @@
-import { hinzufuegen } from './toast-store'
+import { hinzufuegen, type ToastAktion } from './toast-store'
 
 const toast = {
   /** Erfolg; verschwindet nach 6 s. Mit `rueckgaengig` erscheint der Link „Rückgängig“. */
@@ -9,9 +9,12 @@ const toast = {
   info(text: string): number {
     return hinzufuegen('info', text)
   },
-  /** Fehler; bleibt stehen, bis er geschlossen wird. Mit `erneut` erscheint der Link „Erneut“. */
-  fehler(text: string, { erneut }: { erneut?: () => void } = {}): number {
-    return hinzufuegen('fehler', text, erneut && { text: 'Erneut', ausfuehren: erneut })
+  /**
+   * Fehler; bleibt stehen, bis er geschlossen wird. Mit `erneut` erscheint der Link „Erneut“, mit `aktion` ein Link
+   * mit eigenem Text (z. B. „Neu laden“).
+   */
+  fehler(text: string, { erneut, aktion }: { erneut?: () => void; aktion?: ToastAktion } = {}): number {
+    return hinzufuegen('fehler', text, aktion ?? (erneut && { text: 'Erneut', ausfuehren: erneut }))
   },
 }
 

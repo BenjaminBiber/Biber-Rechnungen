@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
  */
 export const SeitenpanelZiel = createContext<HTMLElement | null>(null)
 
-const breite = 'w-[clamp(380px,40vw,720px)]'
+const breiten = { standard: 'w-[clamp(380px,40vw,720px)]', schmal: 'w-[400px]' }
 const weich = 'ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none'
 
 /**
@@ -29,6 +29,8 @@ const weich = 'ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none'
  *
  * `spalte`: fester Teil einer Seite (z. B. das Original im Beleg-Detail) statt eines Dialogs –
  * ohne Fokussprung beim Öffnen und ohne Escape, damit Eingaben im Seiteninhalt es nicht schließen.
+ *
+ * `schmal`: feste 400 px statt 40 % des Fensters – für Panels, neben denen der Seiteninhalt breit bleiben muss.
  */
 export function Seitenpanel({
   offen,
@@ -38,6 +40,7 @@ export function Seitenpanel({
   onSchliessen,
   onGeschlossen,
   spalte = false,
+  schmal = false,
   children,
 }: {
   offen: boolean
@@ -48,8 +51,10 @@ export function Seitenpanel({
   onSchliessen: () => void
   onGeschlossen?: () => void
   spalte?: boolean
+  schmal?: boolean
   children: ReactNode
 }) {
+  const breite = schmal ? breiten.schmal : breiten.standard
   const ziel = useContext(SeitenpanelZiel)
   const titelId = useId()
   const beschreibungId = useId()
