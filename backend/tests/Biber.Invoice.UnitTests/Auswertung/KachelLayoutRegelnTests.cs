@@ -14,7 +14,7 @@ public sealed class KachelLayoutRegelnTests
     private static KachelDto Fertig(int x, int y, int b = 4, int h = 5) =>
         new(Guid.NewGuid(), "Skonto", KachelArt.Fertig, new(x, y, b, h), null, FertigKachel.Skonto);
 
-    private static DashboardSpeichernDto Dashboard(params KachelDto[] kacheln) => new("Test", false, 1, kacheln);
+    private static DashboardSpeichernDto Dashboard(params KachelDto[] kacheln) => new(1, kacheln);
 
     [Fact]
     public void Gueltige_Kacheln_und_Dashboards_haben_keine_Fehler()
@@ -113,12 +113,10 @@ public sealed class KachelLayoutRegelnTests
     }
 
     [Fact]
-    public void Name_Kachelliste_und_ausdrueckliches_null()
+    public void Kachelliste_und_ausdrueckliches_null()
     {
         KachelRegeln.PruefenDashboard(null).Keys.ShouldBe([""]);
-        KachelRegeln.PruefenDashboard(Dashboard() with { Name = "  " }).Keys.ShouldBe(["name"]);
-        KachelRegeln.PruefenDashboard(Dashboard() with { Name = new string('x', 101) }).Keys.ShouldBe(["name"]);
-        KachelRegeln.PruefenDashboard(Dashboard() with { Name = null! }).Keys.ShouldBe(["name"]);
+        KachelRegeln.PruefenDashboard(Dashboard()).ShouldBeEmpty();
         KachelRegeln.PruefenDashboard(Dashboard() with { Kacheln = null! }).Keys.ShouldBe(["kacheln"]);
         KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0), null!)).Keys.ShouldBe(["kacheln[1]"]);
         KachelRegeln.PruefenDashboard(Dashboard(Zahl(0, 0) with { Layout = null! })).Keys.ShouldBe(["kacheln[0].layout"]);
@@ -132,6 +130,6 @@ public sealed class KachelLayoutRegelnTests
         json["layout"]!["spalten"]!.GetValue<int>().ShouldBe(12);
         json["layout"]!["mindestgroesse"]!["Balken"]!.ToJsonString().ShouldBe("""{"b":4,"h":3}""");
         json["layout"]!["fertigMindestgroesse"]!.ToJsonString().ShouldBe("""{"b":3,"h":3}""");
-        json["dashboard"]!["maxKacheln"]!.GetValue<int>().ShouldBe(40);
+        json["dashboard"]!.ToJsonString().ShouldBe("""{"maxKacheln":40,"maxTitelLaenge":100}""");
     }
 }

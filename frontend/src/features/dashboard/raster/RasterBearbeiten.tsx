@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import ReactGridLayout, { useContainerWidth, type Layout } from 'react-grid-layout'
+import ReactGridLayout, { useContainerWidth, type EventCallback } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import './rasterBearbeiten.css'
 import type { Kachel } from '@/api/typen'
@@ -9,7 +9,7 @@ import { KachelVorschau } from '../editor/KachelVorschau'
 import { KachelFehlergrenze } from '../kachel/KachelFehlergrenze'
 import { kachelRegeln } from '../regeln'
 import { lesereihenfolge } from './layout'
-import { bewegen, groesseAendern, layoutUebernehmen, rasterLayout } from './layoutBearbeiten'
+import { bewegen, groesseAendern, layoutUebernehmen, rasterLayout, verschieben } from './layoutBearbeiten'
 import type { KachelUmgebung } from './Raster'
 
 const gridConfig = {
@@ -67,7 +67,9 @@ function VorschauRahmen({ children }: { children: ReactNode }) {
  * Raster im Bearbeitungsmodus (`react-grid-layout`, gleiche Maße wie das lesende Raster): Kacheln am Griff ziehen
  * und an der Ecke unten rechts in der Größe ändern; ein Knopf über jeder Kachel wählt sie, Pfeiltasten auf ihm
  * verschieben die Kachel, mit Umschalt ändern sie die Größe. Übernommen wird erst beim Loslassen
- * (`onDragStop`/`onResizeStop`), damit das erste Rendern den Entwurf nicht ändert. Die Vorschau darunter ist `inert`:
+ * (`onDragStop`/`onResizeStop`), damit das erste Rendern den Entwurf nicht ändert. Nach dem Ziehen schließen sich
+ * die Lücken (`verschieben`): Die alte Zeile rückt auf und füllt sich, alles rückt nach links und oben zusammen –
+ * die Anordnung kann sich beim Loslassen also noch einmal ändern. Die Vorschau darunter ist `inert`:
  * ihre Links und Knöpfe sind im Modus weder klick- noch fokussierbar. `onKacheln` bekommt bei Tastatur-Änderungen die
  * ID der Kachel mit (für die Ansage).
  */
@@ -87,7 +89,12 @@ export function RasterBearbeiten({
   const { width, containerRef, mounted } = useContainerWidth()
   const hinweisId = useId()
   const fokusNach = useRef<string | null>(null)
-  const uebernehmen = (layout: Layout) => onKacheln(layoutUebernehmen(kacheln, layout))
+  const groesseUebernehmen: EventCallback = (layout) => onKacheln(layoutUebernehmen(kacheln, layout))
+  // Vom Raster zählt nur, wohin die gezogene Kachel fiel; den Rest ordnet `verschieben`.
+  const zugUebernehmen: EventCallback = (layout, _alt, gezogen) => {
+    const ziel = layout.find((l) => l.i === gezogen?.i)
+    onKacheln(ziel ? verschieben(kacheln, ziel.i, ziel) : layoutUebernehmen(kacheln, layout))
+  }
 
   // Die DOM-Reihenfolge folgt der Lage; nach einem Tastaturschritt bleibt der Fokus auf der bewegten Kachel.
   useEffect(() => {
@@ -116,8 +123,8 @@ export function RasterBearbeiten({
           gridConfig={gridConfig}
           dragConfig={dragConfig}
           resizeConfig={resizeConfig}
-          onDragStop={uebernehmen}
-          onResizeStop={uebernehmen}
+          onDragStop={zugUebernehmen}
+          onResizeStop={groesseUebernehmen}
         >
           {/* DOM-Reihenfolge = Lesereihenfolge, damit Tab und Screenreader der Anordnung folgen. */}
           {lesereihenfolge(kacheln).map((k) => {

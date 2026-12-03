@@ -3,11 +3,9 @@ import { mindestgroesse, platzieren, verdichten } from '../raster/layoutBearbeit
 import { kachelRegeln, pruefeKachel } from '../regeln'
 
 /** Ungespeicherter Stand eines Dashboards im Editor; `basis` ist der geladene Stand vom Server. */
-export type Entwurf = { basis: DashboardDefinition; name: string; istMobil: boolean; kacheln: Kachel[] }
+export type Entwurf = { basis: DashboardDefinition; kacheln: Kachel[] }
 
 export type EntwurfAktion =
-  | { art: 'name'; name: string }
-  | { art: 'mobil'; istMobil: boolean }
   | { art: 'kachelHinzu'; kachel: Kachel }
   /** Titel, Auswertung; das Layout wird auf die Mindestgröße der (neuen) Anzeigeart gehoben. */
   | { art: 'kachelAendern'; id: string; kachel: Kachel }
@@ -18,15 +16,11 @@ export type EntwurfAktion =
 
 /** Entwurf aus dem Stand des Servers; die Kacheln einmal verdichtet, wie sie der Editor zeigt. */
 export function entwurfAus(basis: DashboardDefinition): Entwurf {
-  return { basis, name: basis.name, istMobil: basis.istMobil, kacheln: verdichten(basis.kacheln) }
+  return { basis, kacheln: verdichten(basis.kacheln) }
 }
 
 export function entwurfReducer(entwurf: Entwurf, aktion: EntwurfAktion): Entwurf {
   switch (aktion.art) {
-    case 'name':
-      return { ...entwurf, name: aktion.name }
-    case 'mobil':
-      return { ...entwurf, istMobil: aktion.istMobil }
     case 'kachelHinzu':
       return { ...entwurf, kacheln: verdichten([...entwurf.kacheln, aktion.kachel]) }
     case 'kachelAendern': {
@@ -49,38 +43,20 @@ export function entwurfReducer(entwurf: Entwurf, aktion: EntwurfAktion): Entwurf
   }
 }
 
-const vergleichbar = ({ name, istMobil, kacheln }: Entwurf) => JSON.stringify({ name, istMobil, kacheln })
-
 /** Ob sich der Entwurf vom (verdichteten) Stand der Basis unterscheidet. */
 export function istGeaendert(entwurf: Entwurf): boolean {
-  return vergleichbar(entwurf) !== vergleichbar(entwurfAus(entwurf.basis))
+  return JSON.stringify(entwurf.kacheln) !== JSON.stringify(entwurfAus(entwurf.basis).kacheln)
 }
 
-/** Körper für `PUT /api/dashboards/{id}`: Name getrimmt, Version der Basis (409, wenn sie veraltet ist). */
+/** Körper für `PUT /api/dashboards/{id}`: Version der Basis (409, wenn sie veraltet ist) und die Kacheln. */
 export function alsSpeichern(entwurf: Entwurf): DashboardSpeichern {
-  return {
-    name: entwurf.name.trim(),
-    istMobil: entwurf.istMobil,
-    version: entwurf.basis.version,
-    kacheln: entwurf.kacheln,
-  }
-}
-
-/** Fehler des Dashboard-Namens (leer, zu lang); auch für den Dialog „Neues Dashboard“. */
-export function nameFehler(name: string): string | undefined {
-  const { maxNameLaenge } = kachelRegeln.dashboard
-  const getrimmt = name.trim()
-  if (!getrimmt) return 'Der Name fehlt.'
-  if (getrimmt.length > maxNameLaenge) return `Der Name darf höchstens ${maxNameLaenge} Zeichen haben.`
-  return undefined
+  return { version: entwurf.basis.version, kacheln: entwurf.kacheln }
 }
 
 /** Was das Speichern verhindert; leer = speicherbar. Texte wie die Meldungen des Servers. */
 export function entwurfFehler(entwurf: Entwurf): string[] {
   const { maxTitelLaenge, maxKacheln } = kachelRegeln.dashboard
   const fehler: string[] = []
-  const name = nameFehler(entwurf.name)
-  if (name) fehler.push(name)
   if (entwurf.kacheln.length > maxKacheln) fehler.push(`Ein Dashboard hat höchstens ${maxKacheln} Kacheln.`)
 
   for (const kachel of entwurf.kacheln) {
@@ -93,4 +69,9 @@ export function entwurfFehler(entwurf: Entwurf): string[] {
     }
   }
   return [...new Set(fehler)]
+}
+
+/** Anzeigename eines Dashboards; es gibt genau ein Desktop- und ein Handy-Dashboard. */
+export function dashboardName(dashboard: Pick<DashboardDefinition, 'istMobil'>): string {
+  return dashboard.istMobil ? 'Handy-Dashboard' : 'Desktop-Dashboard'
 }

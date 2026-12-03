@@ -33,7 +33,7 @@ public sealed partial class AuswertungTests
 
             // Records vergleichen Arrays per Referenz – deshalb Feld für Feld über das serialisierte JSON.
             JsonSerializer.Serialize(ueberKachel).ShouldBe(
-                JsonSerializer.Serialize(direkt), $"{dashboard.Name} / {kachel.Titel} ({zeitraum})");
+                JsonSerializer.Serialize(direkt), $"{(dashboard.IstMobil ? "Handy" : "Desktop")} / {kachel.Titel} ({zeitraum})");
         }
     }
 

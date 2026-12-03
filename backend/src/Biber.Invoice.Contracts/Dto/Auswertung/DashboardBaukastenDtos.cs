@@ -165,20 +165,16 @@ public sealed record KachelDto(
     FertigKachel? Fertig);
 
 /// <summary>
-/// Ein Dashboard mit allen lesbaren Kacheln. <see cref="UebersprungeneKacheln"/> zählt gespeicherte Kacheln, die sich
-/// nicht lesen ließen oder gegen die Regeln verstoßen; sie fehlen in <see cref="Kacheln"/>.
+/// Eines der beiden Dashboards (Desktop oder Handy, <see cref="IstMobil"/>) mit allen lesbaren Kacheln.
+/// <see cref="UebersprungeneKacheln"/> zählt gespeicherte Kacheln, die sich nicht lesen ließen oder gegen die Regeln
+/// verstoßen; sie fehlen in <see cref="Kacheln"/>.
 /// </summary>
 public sealed record DashboardDefinitionDto(
     Guid Id,
-    string Name,
-    int Reihenfolge,
     bool IstMobil,
     int Version,
     KachelDto[] Kacheln,
     int UebersprungeneKacheln);
 
-/// <summary>Body von POST und PUT. <see cref="Version"/> ist die geladene Version (PUT); beim Anlegen wird sie ignoriert.</summary>
-public sealed record DashboardSpeichernDto(string Name, bool IstMobil, int Version, KachelDto[] Kacheln);
-
-/// <summary>Neue Reihenfolge: jede Dashboard-ID genau einmal.</summary>
-public sealed record DashboardReihenfolgeDto(Guid[] Ids);
+/// <summary>Body von PUT. <see cref="Version"/> ist die geladene Version.</summary>
+public sealed record DashboardSpeichernDto(int Version, KachelDto[] Kacheln);

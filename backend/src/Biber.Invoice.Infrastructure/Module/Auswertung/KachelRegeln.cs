@@ -18,7 +18,6 @@ public static class KachelRegeln
     public const int MaxY = 999;
     public const int MaxKacheln = 40;
     public const int MaxTitelLaenge = 100;
-    public const int MaxNameLaenge = 100;
 
     private static readonly AuswertungGruppierung[] Zeitachsen =
         [AuswertungGruppierung.Monat, AuswertungGruppierung.Quartal, AuswertungGruppierung.Jahr];
@@ -307,7 +306,7 @@ public static class KachelRegeln
     }
 
     /// <summary>
-    /// Prüft ein ganzes Dashboard; leer = gültig. Schlüssel: <c>""</c> (Body fehlt), <c>name</c>, <c>kacheln</c>,
+    /// Prüft ein ganzes Dashboard; leer = gültig. Schlüssel: <c>""</c> (Body fehlt), <c>kacheln</c>,
     /// <c>kacheln[i]</c>, <c>kacheln[i].&lt;feld&gt;</c>. Überlappung meldet die spätere Kachel.
     /// </summary>
     public static Dictionary<string, string[]> PruefenDashboard(DashboardSpeichernDto? dashboard)
@@ -319,15 +318,6 @@ public static class KachelRegeln
         {
             Melden("", "Die Dashboard-Definition fehlt.");
             return fehler;
-        }
-
-        if (string.IsNullOrWhiteSpace(dashboard.Name))
-        {
-            Melden("name", "Der Name fehlt.");
-        }
-        else if (dashboard.Name.Trim().Length > MaxNameLaenge)
-        {
-            Melden("name", $"Der Name darf höchstens {MaxNameLaenge} Zeichen haben.");
         }
 
         if (dashboard.Kacheln is null)
@@ -410,7 +400,7 @@ public static class KachelRegeln
                 Mindestgroesse = Mindestgroessen.ToDictionary(e => e.Key.ToString(), e => e.Value),
                 FertigMindestgroesse,
             },
-            Dashboard = new { MaxKacheln, MaxTitelLaenge, MaxNameLaenge },
+            Dashboard = new { MaxKacheln, MaxTitelLaenge },
         };
 
         return JsonSerializer.Serialize(abbild, JsonOptionen) + "\n";

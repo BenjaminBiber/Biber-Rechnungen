@@ -1266,27 +1266,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dashboards mit Kacheln (legt beim ersten Aufruf die Standards an) */
+        /** Desktop- und Handy-Dashboard mit Kacheln (legt fehlende Standards an) */
         get: operations["getDashboardsListe"];
         put?: never;
-        /** Dashboard anlegen */
-        post: operations["postDashboardsListe"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboards/reihenfolge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Reihenfolge der Dashboards setzen */
-        put: operations["putDashboardsReihenfolge"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1305,8 +1287,7 @@ export interface paths {
         /** Dashboard speichern */
         put: operations["putDashboardsEinzeln"];
         post?: never;
-        /** Dashboard löschen */
-        delete: operations["deleteDashboardsEinzeln"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2461,9 +2442,6 @@ export interface components {
         DashboardDefinitionDto: {
             /** Format: uuid */
             id: string;
-            name: string;
-            /** Format: int32 */
-            reihenfolge: number;
             istMobil: boolean;
             /** Format: int32 */
             version: number;
@@ -2499,12 +2477,7 @@ export interface components {
             /** Format: int32 */
             aeltesteTage?: number | null;
         };
-        DashboardReihenfolgeDto: {
-            ids: string[];
-        };
         DashboardSpeichernDto: {
-            name: string;
-            istMobil: boolean;
             /** Format: int32 */
             version: number;
             kacheln: components["schemas"]["KachelDto"][];
@@ -6155,94 +6128,6 @@ export interface operations {
             403: components["responses"]["KeinRecht"];
         };
     };
-    postDashboardsListe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DashboardSpeichernDto"];
-            };
-        };
-        responses: {
-            /** @description Angelegt */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardDefinitionDto"];
-                };
-            };
-            400: components["responses"]["Ungueltig"];
-            401: components["responses"]["NichtAngemeldet"];
-            403: components["responses"]["KeinRecht"];
-            /** @description Gleichzeitige Änderung; bitte neu laden */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": {
-                        type?: string;
-                        title?: string;
-                        /** Format: int32 */
-                        status?: number;
-                        detail?: string;
-                        errors?: {
-                            [key: string]: string[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    putDashboardsReihenfolge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DashboardReihenfolgeDto"];
-            };
-        };
-        responses: {
-            /** @description Erledigt */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Ungueltig"];
-            401: components["responses"]["NichtAngemeldet"];
-            403: components["responses"]["KeinRecht"];
-            /** @description Gleichzeitige Änderung; bitte neu laden */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": {
-                        type?: string;
-                        title?: string;
-                        /** Format: int32 */
-                        status?: number;
-                        detail?: string;
-                        errors?: {
-                            [key: string]: string[];
-                        };
-                    };
-                };
-            };
-        };
-    };
     putDashboardsEinzeln: {
         parameters: {
             query?: never;
@@ -6272,50 +6157,6 @@ export interface operations {
             403: components["responses"]["KeinRecht"];
             404: components["responses"]["NichtGefunden"];
             /** @description Version veraltet oder gleichzeitige Änderung */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": {
-                        type?: string;
-                        title?: string;
-                        /** Format: int32 */
-                        status?: number;
-                        detail?: string;
-                        errors?: {
-                            [key: string]: string[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    deleteDashboardsEinzeln: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Erledigt */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Ungueltig"];
-            401: components["responses"]["NichtAngemeldet"];
-            403: components["responses"]["KeinRecht"];
-            404: components["responses"]["NichtGefunden"];
-            /** @description Version veraltet, letztes Dashboard oder gleichzeitige Änderung */
             409: {
                 headers: {
                     [name: string]: unknown;

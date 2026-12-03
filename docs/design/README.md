@@ -51,8 +51,8 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 
 ## Dashboard-Baukasten
 
-`Main.dc.html` und `MobilDashboard.dc.html` zeigen das Dashboard im Auslieferungszustand: die Standard-Dashboards
-„Überblick“ und „Mobil“. Seit dem Baukasten ist die Anordnung nicht mehr fest – Admins stellen Kacheln, Werte und
+`Main.dc.html` und `MobilDashboard.dc.html` zeigen das Dashboard im Auslieferungszustand: das Desktop- und das
+Handy-Dashboard (es gibt genau diese zwei). Seit dem Baukasten ist die Anordnung nicht mehr fest – Admins stellen Kacheln, Werte und
 Anzeigeart auf der Seite selbst ein. Für den Bearbeitungsmodus gibt es kein Artboard; maßgeblich sind die Spec
 `docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md` und die Regeln hier. Der Code liegt unter
 `frontend/src/features/dashboard/`.
@@ -72,11 +72,30 @@ Anzeigeart auf der Seite selbst ein. Für den Bearbeitungsmodus gibt es kein Art
   mit eigener Farbe behalten sie. Jedes Diagramm hat eine `sr-only`-Tabelle; die Änderung zum Vorjahr steht als Pfeil
   mit Text da, nie nur als Farbe. Die große Zahl skaliert mit der Kachelbreite (`cqi`), damit Beträge nicht
   abgeschnitten werden.
-- **Bearbeiten:** Leiste über dem Raster (Name, „Mobil“, Reihenfolge der Reiter, Kachel hinzufügen, Dashboard
-  löschen, Verwerfen, Speichern). Jede Kachel hat
+- **Seitenkopf:** Es gibt genau ein Desktop- und ein Handy-Dashboard, deshalb keine Auswahl. Rechts stehen
+  „Bearbeiten“, der Umschalter Monat/Quartal/Jahr und die Jahreswahl. Im Bearbeiten-Modus steht dort nur ein
+  Segment-Umschalter „Desktop | Handy“ (Icons `desktop_windows`, `smartphone`), gesperrt, solange es ungespeicherte
+  Änderungen gibt.
+- **Bearbeiten:** Leiste über dem Raster bzw. Handy (Kachel hinzufügen, Verwerfen, Speichern). Jede Kachel hat
   eine Lasche mittig auf der Oberkante zum Ziehen und unten rechts einen Griff für die Größe; der Platzhalter beim
   Ziehen ist die Akzentfarbe mit 15 % Deckkraft. Die gewählte Kachel bekommt einen Umriss in der Akzentfarbe. Das Panel rechts ist
-  das schmale Seitenpanel (400 px) und zeigt oben eine Vorschau der gewählten Kachel, darunter die Felder.
-- **Ohne Maus:** Lage und Größe lassen sich im Panel über Knöpfe ändern; jede Änderung wird angesagt (`aria-live`).
+  das schmale Seitenpanel (400 px) ohne eigene Vorschau – jede Änderung erscheint sofort an der Kachel im Raster.
+  Die Felder stehen in Abschnitten (Allgemein, Daten, Gruppen, Darstellung, Filter, Position und Größe), kurze
+  Auswahlen paarweise nebeneinander; die Anzeigeart wählt man über Icon-Kacheln, die Richtung über einen
+  Segment-Umschalter. „Kachel löschen“ steht unten fest in voller Breite.
+- **Handy-Dashboard bearbeiten:** Statt des Rasters steht ein Handy-Mockup (Bildschirm 390 px wie
+  `MobilDashboard.dc.html`, Rahmen mit abgerundeten Ecken, Statusleiste mit Dynamic Island, mobile Kopfzeile,
+  Bottom-Navigation, Home-Indikator), darüber „Auf dem Handy“. Die Kacheln stehen darin einspaltig wie auf dem
+  Handy, mit Zeitraum „Jahr“; der Bereich scrollt im Gerät. Jede Kachel hat oben mittig die Lasche zum Ziehen, die
+  Einfügestelle ist ein 3 px Strich in der Akzentfarbe. Wird es neben dem Panel eng, schrumpft das Gerät als Ganzes
+  (bis 55 %). Im Panel ersetzt „Reihenfolge auf dem Handy“ (Platz n von m, Knöpfe nach oben/unten) den Abschnitt
+  Position und Größe.
+- **Verschieben:** Eine Zeile sind die Kacheln mit derselben Oberkante. Verlässt eine Kachel ihre Zeile, rücken die
+  übrigen nach links auf und wachsen von links reihum in den frei gewordenen Platz; am Ziel weichen überlappende
+  Kacheln nach unten aus. Danach rücken alle Kacheln nach oben und links auf. Waagerecht in der eigenen Zeile
+  verschieben heißt umsortieren. Größe ändern füllt nichts auf: Überlappendes rutscht nach unten, frei gewordener
+  Platz bleibt frei.
+- **Ohne Maus:** Lage und Größe lassen sich im Panel über Icon-Knöpfe (Gruppen „Verschieben“ und „Größe“, Name als
+  `aria-label` und Tooltip) und Zahlenfelder ändern; jede Änderung wird angesagt (`aria-live`).
 - **Neue Anzeigeart oder Fertigkachel:** in `anzeigen/registry.ts` bzw. `kachel/FertigKachel.tsx` eintragen, die
   Regeln in `regeln.ts` gegen `docs/api/kachel-regeln.json` halten und eine Vorlage in `editor/katalog.ts` ergänzen.

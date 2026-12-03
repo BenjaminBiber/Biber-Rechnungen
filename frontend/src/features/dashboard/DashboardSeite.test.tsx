@@ -58,24 +58,40 @@ const kachel = (id: string) =>
     return element!
   })
 
+/** Knopf des Umschalters Desktop | Handy im Bearbeitungsmodus. */
+const artKnopf = async (name: 'Desktop' | 'Handy') =>
+  within(await screen.findByRole('group', { name: 'Dashboard' })).getByRole('button', { name })
+/** Öffnet den Bearbeitungsmodus und schaltet auf das Handy-Dashboard. */
+async function mobilBearbeiten() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+  await userEvent.click(await artKnopf('Handy'))
+  await screen.findByRole('figure', { name: 'Handy' })
+}
+
 describe('Dashboard', () => {
-  it('zeigt die gespeicherten Dashboards als Reiter, „Überblick“ zuerst', async () => {
-    renderDashboard()
-    const reiter = await screen.findAllByRole('tab')
-    expect(reiter.map((r) => r.textContent)).toEqual(['Überblick', expect.stringMatching(/^Mobil/)])
-    expect(reiter[0]).toHaveAttribute('aria-selected', 'true')
+  it('lesend zeigt der Desktop nur das Desktop-Dashboard, ohne Auswahl; alte ?dashboard=-Links stören nicht', async () => {
+    renderDashboard('/?jahr=2026&dashboard=' + dashboardIds.mobil)
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Dashboard: / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Dashboard' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Neues Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('Reiterwechsel schreibt ?dashboard=…; ein unbekannter Wert fällt auf das erste zurück', async () => {
-    const { router } = renderDashboard('/?jahr=2026&dashboard=gibt-es-nicht')
-    const mobil = await screen.findByRole('tab', { name: /^Mobil/ })
-    expect(screen.getByRole('tab', { name: 'Überblick' })).toHaveAttribute('aria-selected', 'true')
+  it('Bearbeiten: Umschalter Desktop | Handy wechselt zwischen Raster und Handy', async () => {
+    renderDashboard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    expect(await artKnopf('Desktop')).toHaveAttribute('aria-pressed', 'true')
+    await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
+    expect(screen.queryByRole('figure', { name: 'Handy' })).not.toBeInTheDocument()
 
-    await userEvent.click(mobil)
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ dashboard: dashboardIds.mobil }))
-    expect(mobil).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByRole('link', { name: /^Inbox:/ })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Skonto' })).not.toBeInTheDocument()
+    await userEvent.click(await artKnopf('Handy'))
+    const handy = await screen.findByRole('figure', { name: 'Handy' })
+    expect(await artKnopf('Handy')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(handy).getAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })).toHaveLength(6)
+
+    await userEvent.click(await artKnopf('Desktop'))
+    await waitFor(() => expect(screen.queryByRole('figure', { name: 'Handy' })).not.toBeInTheDocument())
+    expect(screen.getAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })).toHaveLength(15)
   })
 
   it('zeigt die Kennzahlen der Fixtures mit den richtigen Linkzielen', async () => {
@@ -137,10 +153,13 @@ describe('Dashboard', () => {
   })
 
   it('zeigt den Zeitraum-Umschalter nur, wenn eine Kachel den Zeitraum des Dashboards nutzt', async () => {
+    db.dashboards[0] = {
+      ...db.dashboards[0],
+      kacheln: db.dashboards[0].kacheln.filter((k) => k.auswertung?.zeitraum !== 'Dashboard'),
+    }
     renderDashboard()
-    expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('tab', { name: /^Mobil/ }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument())
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Jahr')).toBeInTheDocument()
   })
 
@@ -310,7 +329,7 @@ describe('Dashboard', () => {
     const knopf = await screen.findByRole('button', { name: /^Erneut versuchen$/ })
     db.fehler = []
     await userEvent.click(knopf)
-    expect(await screen.findByRole('tab', { name: 'Überblick' })).toBeInTheDocument()
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
   })
 
   it('zeigt beim Laden Skelette', async () => {
@@ -329,71 +348,37 @@ describe('Dashboard', () => {
     renderDashboard()
     expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Neues Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('Neues Dashboard (Admin): Name prüfen, anlegen, gleich bearbeiten', async () => {
-    const { router } = renderDashboard()
-    await userEvent.click(await screen.findByRole('button', { name: 'Neues Dashboard' }))
-    let dialog = await screen.findByRole('dialog', { name: 'Neues Dashboard' })
-    const name = within(dialog).getByLabelText('Name')
-    expect(name).toHaveFocus()
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen und bearbeiten' }))
-    expect(name).toHaveAccessibleDescription('Der Name fehlt.')
-
-    // Der Server lehnt einen vergebenen Namen ab; die Meldung steht am Feld.
-    await userEvent.type(name, 'Überblick')
-    expect(name).not.toHaveAttribute('aria-invalid')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen und bearbeiten' }))
-    await waitFor(() => expect(name).toHaveAccessibleDescription('Ein Dashboard mit diesem Namen gibt es schon.'))
-    expect(db.dashboards).toHaveLength(2)
-
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Projekte{Enter}')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neues Dashboard' })).not.toBeInTheDocument())
-    const neu = db.dashboards.find((d) => d.name === 'Projekte')!
-    expect(neu).toMatchObject({ istMobil: false, kacheln: [] })
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ dashboard: neu.id }))
-    expect(await screen.findByRole('tab', { name: 'Projekte', selected: true })).toBeDisabled()
-    expect(await screen.findByLabelText('Name')).toHaveValue('Projekte')
-    expect(screen.getByText(/Füge über „Kachel hinzufügen“ die erste hinzu/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Neues Dashboard' })).not.toBeInTheDocument()
-
-    // Abbrechen legt nichts an.
-    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Neues Dashboard' }))
-    dialog = await screen.findByRole('dialog', { name: 'Neues Dashboard' })
-    expect(within(dialog).getByLabelText('Name')).toHaveValue('')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
-    expect(db.dashboards).toHaveLength(3)
-  })
-
-  it('Dashboard löschen im Modus: zurück zum ersten Dashboard, Modus beendet', async () => {
-    const { router } = renderDashboard('/?jahr=2026&dashboard=' + dashboardIds.mobil)
-    await screen.findByRole('tab', { name: /^Mobil/, selected: true })
+  it('Bearbeiten (Admin): ohne Zeitraum und Jahr; der Umschalter sperrt bei ungespeicherten Änderungen', async () => {
+    renderDashboard()
+    expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
-    const loeschen = await screen.findByRole('button', { name: 'Dashboard löschen' })
-    await waitFor(() => expect(loeschen).toBeEnabled())
-    await userEvent.click(loeschen)
-    const dialog = await screen.findByRole('alertdialog', { name: 'Dashboard „Mobil“ löschen?' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Dashboard löschen' }))
-
-    expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([expect.stringMatching(/^Überblick/)]),
-    )
-    expect(router.state.location.search).not.toHaveProperty('dashboard', dashboardIds.mobil)
-    // Das Handy-Dashboard geht auf den Nachfolger über (wie im Server).
-    expect(db.dashboards[0]).toMatchObject({ id: dashboardIds.ueberblick, istMobil: true })
-  })
-
-  it('Bearbeiten (Admin): Raster mit Griffen, Reiter gesperrt, Zeitraum-Umschalter immer da', async () => {
-    renderDashboard('/?jahr=2026&dashboard=' + dashboardIds.mobil)
-    await screen.findByRole('tab', { name: /^Mobil/, selected: true })
+    const [kosten] = await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
     expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Jahr')).not.toBeInTheDocument()
+    expect(await artKnopf('Handy')).toBeEnabled()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    await userEvent.click(kosten)
+    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    await userEvent.type(within(panel).getByLabelText('Titel'), ' neu')
+    const handy = await artKnopf('Handy')
+    await waitFor(() => expect(handy).toBeDisabled())
+    expect(handy).toHaveAccessibleDescription('Erst speichern oder verwerfen')
+    // Das aktive bleibt bedienbar, damit der Fokus nicht verloren geht.
+    expect(await artKnopf('Desktop')).toBeEnabled()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
+    const frage = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' })
+    expect(frage).toHaveTextContent('Die ungespeicherten Änderungen am Desktop-Dashboard gehen verloren.')
+    await userEvent.click(within(frage).getByRole('button', { name: 'Verwerfen' }))
+    expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Jahr')).toHaveValue('2026')
+  })
+
+  it('Bearbeiten (Admin): Kacheln wählen, Vorschau inert, „Verwerfen“ ohne Änderung beendet den Modus', async () => {
+    renderDashboard()
+    await mobilBearbeiten()
     const knoepfe = await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
     expect(knoepfe.map((k) => k.getAttribute('aria-label'))).toEqual([
       'Kachel Inbox bearbeiten',
@@ -405,11 +390,6 @@ describe('Dashboard', () => {
     ])
     expect(document.querySelectorAll('[data-griff]')).toHaveLength(6)
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
-    for (const reiter of screen.getAllByRole('tab')) {
-      expect(reiter).toBeDisabled()
-      expect(reiter).toHaveAttribute('title', 'Erst speichern oder verwerfen')
-    }
-    expect(screen.getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
 
     // Wahl einer Kachel: `aria-pressed` und sichtbarer Rahmen.
@@ -424,12 +404,84 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument()
     expect(document.querySelectorAll('[data-griff]')).toHaveLength(0)
-    expect(screen.getByRole('tab', { name: 'Überblick' })).toBeEnabled()
-    expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+    // Zurück am Desktop: das Desktop-Dashboard, ohne Umschalter.
+    expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Dashboard' })).not.toBeInTheDocument()
+  })
+
+  it('Handy-Dashboard im Editor: bearbeitet im Handy, Panel mit Reihenfolge statt Lage', async () => {
+    renderDashboard()
+    await mobilBearbeiten()
+    const handy = await screen.findByRole('figure', { name: 'Handy' })
+    expect(within(handy).getByText('Auf dem Handy')).toBeInTheDocument()
+    // Wie auf dem Handy: einspaltig in Lesereihenfolge; kein Raster daneben.
+    const kacheln = [...handy.querySelectorAll<HTMLElement>('[data-kachel]')].map((k) => k.dataset.kachel)
+    expect(kacheln).toEqual([
+      kachelIds.mobilInbox,
+      kachelIds.mobilZuPruefen,
+      kachelIds.mobilOffen,
+      kachelIds.mobilUeberfaellig,
+      kachelIds.mobilKosten,
+      kachelIds.mobilZuPruefenListe,
+    ])
+    expect(document.querySelectorAll('[data-kachel]')).toHaveLength(6)
+    // Kopfzeile und Navigation sind Kulisse: für Screenreader verborgen, nicht bedienbar.
+    const navigation = within(handy).getByRole('navigation', { name: 'Mobile Navigation', hidden: true })
+    expect(navigation.closest('[inert]')).not.toBeNull()
+    expect(within(handy).queryByRole('navigation')).not.toBeInTheDocument()
+    expect(within(handy).queryByRole('button', { name: 'Volltextsuche' })).not.toBeInTheDocument()
+
+    // Ein Klick im Handy wählt die Kachel; das Panel zeigt ihren Platz statt Spalte, Zeile und Größe.
+    await userEvent.click(within(handy).getByRole('button', { name: 'Kachel Inbox bearbeiten' }))
+    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    const reihenfolge = within(panel).getByRole('region', { name: 'Reihenfolge auf dem Handy' })
+    expect(within(panel).queryByRole('region', { name: 'Position und Größe' })).not.toBeInTheDocument()
+    expect(within(reihenfolge).getByText('Platz 1 von 6')).toBeInTheDocument()
+    expect(within(reihenfolge).getByRole('button', { name: 'Nach oben' })).toBeDisabled()
+    await userEvent.click(within(reihenfolge).getByRole('button', { name: 'Nach unten' }))
+    expect(await within(reihenfolge).findByText('Platz 2 von 6')).toBeInTheDocument()
+    const reihe = within(handy).getAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
+    expect(reihe.slice(0, 2).map((k) => k.getAttribute('aria-label'))).toEqual([
+      'Kachel Zu prüfen bearbeiten',
+      'Kachel Inbox bearbeiten',
+    ])
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
+
+    // Änderungen im Panel erscheinen sofort im Handy.
+    const titel = within(panel).getByLabelText('Titel')
+    await userEvent.clear(titel)
+    await userEvent.type(titel, 'Posteingang')
+    expect(await within(handy).findByRole('button', { name: 'Kachel Posteingang bearbeiten' })).toBeInTheDocument()
+  })
+
+  it('Handy-Dashboard mit der Tastatur: Pfeil hoch und runter verschieben um einen Platz, mit Ansage', async () => {
+    renderDashboard()
+    await mobilBearbeiten()
+    const handy = await screen.findByRole('figure', { name: 'Handy' })
+    const inbox = within(handy).getByRole('button', { name: 'Kachel Inbox bearbeiten' })
+    expect(inbox).toHaveAccessibleDescription(/^Pfeil hoch und runter verschieben die Kachel/)
+
+    // Ganz oben ändert Pfeil hoch nichts.
+    inbox.focus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+
+    await userEvent.keyboard('{ArrowDown}')
+    expect(await screen.findByText('Platz 2 von 6')).toHaveAttribute('aria-live', 'polite')
+    await waitFor(() => expect(within(handy).getByRole('button', { name: 'Kachel Inbox bearbeiten' })).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(await screen.findByText('Platz 3 von 6')).toBeInTheDocument()
+
+    await userEvent.keyboard('{Enter}')
+    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(panel).getByText('Platz 3 von 6')).toBeInTheDocument()
   })
 
   it('Bearbeiten nur mit der Tastatur: Pfeiltasten, Ansage, Eingabe öffnet das Panel', async () => {
-    renderDashboard('/?jahr=2026&dashboard=' + dashboardIds.mobil)
+    // Raster (nur beim Desktop-Dashboard) mit den Kacheln des Handy-Dashboards: zwei halbe Kacheln je Zeile.
+    db.dashboards[0] = { ...db.dashboards[0], kacheln: structuredClone(db.dashboards[1].kacheln) }
+    renderDashboard()
     await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
     const inbox = await screen.findByRole('button', { name: 'Kachel Inbox bearbeiten' })
     expect(inbox).toHaveAccessibleDescription(/^Pfeiltasten verschieben, Umschalt und Pfeiltasten ändern die Größe/)
@@ -441,8 +493,9 @@ describe('Dashboard', () => {
     await waitFor(() => expect(nachher).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
 
+    // Nach rechts tauscht die Kachel mit ihrer Nachbarin „Zu prüfen“.
     await userEvent.keyboard('{ArrowRight}')
-    expect(await screen.findByText(/^Spalte 2, Zeile 1, Breite 6, Höhe 3$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Spalte 7, Zeile 1, Breite 6, Höhe 3$/)).toBeInTheDocument()
 
     await userEvent.keyboard('{Enter}')
     const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })

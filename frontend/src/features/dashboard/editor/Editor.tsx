@@ -1,7 +1,7 @@
 import { useBlocker } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { istApiFehler } from '@/api/client'
-import { useDashboardLoeschen, useDashboardReihenfolge, useDashboards, useDashboardSpeichern } from '@/api/dashboards'
+import { useDashboards, useDashboardSpeichern } from '@/api/dashboards'
 import type { DashboardDefinition, Kachel } from '@/api/typen'
 import { useToast } from '@/components/toast'
 import {
@@ -17,50 +17,56 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import type { KachelUmgebung } from '../raster/Raster'
 import { RasterBearbeiten } from '../raster/RasterBearbeiten'
-import { alsSpeichern, nameFehler } from './entwurf'
+import { alsSpeichern, dashboardName } from './entwurf'
 import { EditorLeiste } from './EditorLeiste'
+import { HandyEditor } from './HandyEditor'
+import { platzText } from './handyReihenfolge'
 import { KachelPanel, lageText } from './KachelPanel'
 import { neueKachel } from './katalog'
 import { KatalogDialog } from './KatalogDialog'
 import { useDashboardEntwurf } from './useDashboardEntwurf'
 
-const ERST_SPEICHERN = 'Erst speichern oder verwerfen'
-
-/** Problem eines 400: Meldungen je Feld (Name getrennt, weil er am Feld steht), sonst der Titel. */
+/** Problem eines 400: alle Meldungen je Feld, sonst der Titel. */
 function problemText(fehler: Record<string, string[]> | undefined, titel: string) {
-  const { name, ...rest } = fehler ?? {}
-  return { name: name?.join(' '), allgemein: Object.values(rest).flat().join(' ') || (name ? undefined : titel) }
+  return (
+    Object.values(fehler ?? {})
+      .flat()
+      .join(' ') || titel
+  )
 }
 
 /**
- * Bearbeitungsmodus eines Dashboards (nur Desktop, nur Admin). Hält den Entwurf, speichert ihn per `PUT` mit der
- * geladenen Version und beendet den Modus über `onFertig`. Wird per `lazy()` geladen, damit `react-grid-layout` nur
- * im Editor-Chunk liegt.
+ * Bearbeitungsmodus des Desktop- oder Handy-Dashboards (nur Desktop, nur Admin). Hält den Entwurf, speichert ihn per
+ * `PUT` mit der geladenen Version und beendet den Modus über `onFertig`. Das Desktop-Dashboard bearbeitet man im
+ * 12er-Raster, das Handy-Dashboard im Handy. Wird per `lazy()` geladen, damit `react-grid-layout` nur im Editor-Chunk
+ * liegt.
  */
 export default function Editor({
   dashboard,
   umgebung,
   onFertig,
-  onGeloescht = onFertig,
+  onGeaendert,
 }: {
   dashboard: DashboardDefinition
   umgebung: KachelUmgebung
   onFertig: () => void
-  /** Nach „Dashboard löschen“: das erste Dashboard wählen und den Modus beenden. */
-  onGeloescht?: () => void
+  /** Meldet, ob der Entwurf ungespeicherte Änderungen hat (z. B. um den Wechsel Desktop/Handy zu sperren). */
+  onGeaendert?: (geaendert: boolean) => void
 }) {
   const { entwurf, aendern, geaendert, fehler, zuruecksetzen } = useDashboardEntwurf(dashboard)
   const [gewaehlt, setGewaehlt] = useState<string>()
-  const [serverFehler, setServerFehler] = useState<{ name?: string; allgemein?: string }>({})
-  const [frage, setFrage] = useState<'verwerfen' | 'loeschen'>()
+  const [serverFehler, setServerFehler] = useState<string>()
+  const [frage, setFrage] = useState<'verwerfen'>()
   const [katalogOffen, setKatalogOffen] = useState(false)
   const [ansage, setAnsage] = useState('')
   const hinzufuegenRef = useRef<HTMLButtonElement>(null)
   const dashboards = useDashboards()
   const speichern = useDashboardSpeichern()
-  const loeschen = useDashboardLoeschen()
-  const reihenfolge = useDashboardReihenfolge()
   const toast = useToast()
+  const handy = dashboard.istMobil
+  const name = dashboardName(dashboard)
+
+  useEffect(() => onGeaendert?.(geaendert), [geaendert, onGeaendert])
 
   // Verlassen der Seite mit ungespeicherten Änderungen fragt nach; Zeitraum und Jahr (nur die Suche) nicht.
   const blocker = useBlocker({
@@ -70,15 +76,15 @@ export default function Editor({
   })
 
   const gewaehlteKachel = entwurf.kacheln.find((k) => k.id === gewaehlt)
-  const liste = dashboards.data ?? []
-  const index = liste.findIndex((d) => d.id === dashboard.id)
-  const fehlerName = nameFehler(entwurf.name)
 
-  /** Lage oder Größe geändert (Raster, Tastatur, Panel); mit `id` wird das Ergebnis angesagt. */
+  /**
+   * Lage oder Größe geändert (Raster, Handy, Tastatur, Panel); mit `id` wird das Ergebnis angesagt – im Handy der
+   * Platz in der Liste, im Raster Spalte, Zeile und Größe.
+   */
   function lageAendern(kacheln: Kachel[], id?: string) {
     aendern({ art: 'kacheln', kacheln })
     const layout = id && kacheln.find((k) => k.id === id)?.layout
-    if (layout) setAnsage(lageText(layout))
+    if (layout) setAnsage(handy ? platzText(kacheln, id) : lageText(layout))
   }
 
   function panelSchliessen() {
@@ -104,11 +110,11 @@ export default function Editor({
     if (!neu) return onFertig()
     zuruecksetzen(neu)
     setGewaehlt(undefined)
-    setServerFehler({})
+    setServerFehler(undefined)
   }
 
   function speichernKlick() {
-    setServerFehler({})
+    setServerFehler(undefined)
     speichern.mutate(
       { id: dashboard.id, dashboard: alsSpeichern(entwurf) },
       {
@@ -128,61 +134,16 @@ export default function Editor({
     )
   }
 
-  function verschieben(richtung: -1 | 1) {
-    const ids = liste.map((d) => d.id)
-    const ziel = index + richtung
-    if (index < 0 || ziel < 0 || ziel >= ids.length) return
-    ;[ids[index], ids[ziel]] = [ids[ziel], ids[index]]
-    reihenfolge.mutate(ids, { onError: () => toast.fehler('Die Reihenfolge konnte nicht geändert werden.') })
-  }
-
-  function dashboardLoeschen() {
-    loeschen.mutate(
-      { id: dashboard.id, version: entwurf.basis.version },
-      {
-        onSuccess: () => {
-          toast.erfolg(`Dashboard „${entwurf.basis.name}“ gelöscht`)
-          onGeloescht()
-        },
-        onError: (f) =>
-          toast.fehler(
-            istApiFehler(f) && f.status === 409
-              ? String(f.problem.detail ?? 'Inzwischen von jemand anderem geändert.')
-              : 'Das Dashboard konnte nicht gelöscht werden.',
-          ),
-      },
-    )
-  }
-
   return (
     <div className="flex flex-col gap-4">
       <EditorLeiste
-        name={entwurf.name}
-        nameFehler={fehlerName}
-        nameServerFehler={serverFehler.name}
-        onName={(name) => {
-          aendern({ art: 'name', name })
-          if (serverFehler.name) setServerFehler((s) => ({ ...s, name: undefined }))
-        }}
-        istMobil={entwurf.istMobil}
-        mobilGesperrt={entwurf.basis.istMobil}
-        onMobil={(istMobil) => aendern({ art: 'mobil', istMobil })}
         anzahlKacheln={entwurf.kacheln.length}
         hinzufuegenRef={hinzufuegenRef}
         onHinzufuegen={() => setKatalogOffen(true)}
-        reihenfolgeGrund={
-          geaendert ? ERST_SPEICHERN : reihenfolge.isPending ? 'Reihenfolge wird gespeichert' : undefined
-        }
-        linksGrund={index <= 0 ? 'Schon ganz links' : undefined}
-        rechtsGrund={index < 0 || index >= liste.length - 1 ? 'Schon ganz rechts' : undefined}
-        onNachLinks={() => verschieben(-1)}
-        onNachRechts={() => verschieben(1)}
-        loeschenGrund={liste.length <= 1 ? 'Das letzte Dashboard kann nicht gelöscht werden.' : undefined}
-        onLoeschen={() => setFrage('loeschen')}
         uebersprungeneKacheln={entwurf.basis.uebersprungeneKacheln}
         geaendert={geaendert}
-        fehler={fehler.filter((f) => f !== fehlerName)}
-        serverFehler={serverFehler.allgemein}
+        fehler={fehler}
+        serverFehler={serverFehler}
         speichertGerade={speichern.isPending}
         onVerwerfen={() => (geaendert ? setFrage('verwerfen') : onFertig())}
         onSpeichern={speichernKlick}
@@ -196,25 +157,38 @@ export default function Editor({
           Dieses Dashboard hat noch keine Kacheln. Füge über „Kachel hinzufügen“ die erste hinzu.
         </p>
       )}
-      <RasterBearbeiten
-        kacheln={entwurf.kacheln}
-        gewaehlt={gewaehlt}
-        onWahl={setGewaehlt}
-        onKacheln={lageAendern}
-        umgebung={umgebung}
-      />
+      {/* Das Handy-Dashboard bearbeitet man im Handy (einspaltig), das Desktop-Dashboard im 12er-Raster. */}
+      {handy ? (
+        <HandyEditor
+          kacheln={entwurf.kacheln}
+          gewaehlt={gewaehlt}
+          onWahl={setGewaehlt}
+          onKacheln={lageAendern}
+          jahr={umgebung.jahr}
+          heute={umgebung.heute}
+        />
+      ) : (
+        <RasterBearbeiten
+          kacheln={entwurf.kacheln}
+          gewaehlt={gewaehlt}
+          onWahl={setGewaehlt}
+          onKacheln={lageAendern}
+          umgebung={umgebung}
+        />
+      )}
       <KachelPanel
         kachel={gewaehlteKachel}
         kacheln={entwurf.kacheln}
         onAendern={(kachel) => aendern({ art: 'kachelAendern', id: kachel.id, kachel })}
         onKacheln={(kacheln) => lageAendern(kacheln, gewaehlt)}
+        handy={handy}
         onLoeschen={kachelLoeschen}
         onSchliessen={panelSchliessen}
-        umgebung={umgebung}
       />
       <KatalogDialog
         offen={katalogOffen}
         onOffen={setKatalogOffen}
+        handy={handy}
         onWahl={(vorlage) => {
           const kachel = neueKachel(vorlage, entwurf.kacheln)
           aendern({ art: 'kachelHinzu', kachel })
@@ -226,9 +200,7 @@ export default function Editor({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Änderungen verwerfen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Die ungespeicherten Änderungen an „{entwurf.basis.name}“ gehen verloren.
-            </AlertDialogDescription>
+            <AlertDialogDescription>Die ungespeicherten Änderungen am {name} gehen verloren.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Weiter bearbeiten</AlertDialogCancel>
@@ -239,30 +211,11 @@ export default function Editor({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={frage === 'loeschen'} onOpenChange={(o) => !o && setFrage(undefined)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Dashboard „{entwurf.basis.name}“ löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Das Dashboard und seine Kacheln werden gelöscht. Belege bleiben unberührt.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'gefaehrlich' })} onClick={dashboardLoeschen}>
-              Dashboard löschen
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(o) => !o && blocker.reset?.()}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Ungespeicherte Änderungen verwerfen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Die Änderungen an „{entwurf.basis.name}“ sind noch nicht gespeichert.
-            </AlertDialogDescription>
+            <AlertDialogDescription>Die Änderungen am {name} sind noch nicht gespeichert.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => blocker.reset?.()}>Weiter bearbeiten</AlertDialogCancel>

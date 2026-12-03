@@ -4,9 +4,12 @@ import { ADMIN_SITZUNG } from '../hilfen/system'
 test.use({ storageState: ADMIN_SITZUNG })
 
 type Layout = { x: number; y: number; b: number; h: number }
-type GespeichertesDashboard = { id: string; name: string; kacheln: { titel: string; layout: Layout }[] }
-
-const NAME = 'Editor-Probe'
+type GespeichertesDashboard = {
+  id: string
+  istMobil: boolean
+  version: number
+  kacheln: { titel: string; layout: Layout }[]
+}
 
 /** Jede Vorlage des Katalogs: Das echte Backend muss alle annehmen (der Mock der Frontend-Tests prüft Kacheln nicht). */
 const vorlagen = [
@@ -25,58 +28,88 @@ const vorlagen = [
   'Document Intelligence',
 ]
 
-async function gespeichert(request: import('@playwright/test').APIRequestContext) {
+/** Das Desktop- bzw. Handy-Dashboard, wie es der Server gerade hat. */
+async function gespeichert(request: import('@playwright/test').APIRequestContext, istMobil = false) {
   const alle = (await (await request.get('/api/dashboards')).json()) as GespeichertesDashboard[]
-  return alle.find((d) => d.name === NAME)
+  expect(alle.map((d) => d.istMobil)).toEqual([false, true])
+  return alle.find((d) => d.istMobil === istMobil)!
 }
 
-test('Editor: Dashboard anlegen, alle Vorlagen hinzufügen, verschieben, speichern, neu laden, löschen', async ({
+test('Editor: alle Vorlagen ins Desktop-Dashboard, speichern, neu laden, Handy umsortieren, zurücksetzen', async ({
   page,
 }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Neues Dashboard' }).click()
-  const anlegen = page.getByRole('dialog', { name: 'Neues Dashboard' })
-  await anlegen.getByLabel('Name').fill(NAME)
-  await anlegen.getByRole('button', { name: 'Anlegen und bearbeiten' }).click()
+  const desktopVorher = await gespeichert(page.request)
+  const handyVorher = await gespeichert(page.request, true)
+  const anzahl = desktopVorher.kacheln.length
 
-  // Das neue Dashboard ist gewählt und gleich im Bearbeitungsmodus.
-  const hinzufuegen = page.getByRole('button', { name: 'Kachel hinzufügen' })
-  await expect(hinzufuegen).toBeVisible()
-  for (const vorlage of vorlagen) {
-    await hinzufuegen.click()
-    const katalog = page.getByRole('dialog', { name: 'Kachel hinzufügen' })
-    await katalog.getByRole('button', { name: new RegExp(`^${vorlage}`) }).click()
-    await expect(katalog).toBeHidden()
+  try {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    const umschalter = page.getByRole('group', { name: 'Dashboard' })
+    await expect(umschalter.getByRole('button', { name: 'Desktop' })).toHaveAttribute('aria-pressed', 'true')
+
+    const hinzufuegen = page.getByRole('button', { name: 'Kachel hinzufügen' })
+    for (const vorlage of vorlagen) {
+      await hinzufuegen.click()
+      const katalog = page.getByRole('dialog', { name: 'Kachel hinzufügen' })
+      await katalog.getByRole('button', { name: new RegExp(`^${vorlage}`) }).click()
+      await expect(katalog).toBeHidden()
+    }
+    await expect(page.locator('[data-kachel]')).toHaveCount(anzahl + vorlagen.length)
+
+    // Die zuletzt hinzugefügte Kachel ist gewählt: Titel ändern, breiter machen.
+    const panel = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
+    await panel.getByLabel('Titel').fill('Texterkennung')
+    await panel.getByRole('button', { name: 'Breiter' }).click()
+    await expect(page.locator('main p[aria-live="polite"]')).toContainText('Breite')
+    // Mit ungespeicherten Änderungen sperrt der Umschalter.
+    await expect(umschalter.getByRole('button', { name: 'Handy' })).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+    await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+
+    const desktop = await gespeichert(page.request)
+    expect(desktop.kacheln).toHaveLength(anzahl + vorlagen.length)
+    expect(desktop.kacheln.map((k) => k.titel)).toContain('Texterkennung')
+
+    // Nach dem Neuladen: dieselben Kacheln an denselben Plätzen.
+    await page.reload()
+    await expect(page.locator('[data-kachel]')).toHaveCount(anzahl + vorlagen.length)
+    await expect(page.getByRole('heading', { name: 'Texterkennung' })).toBeVisible()
+    expect((await gespeichert(page.request)).kacheln).toEqual(desktop.kacheln)
+    // Keine Kachel im Fehlerzustand: Jede Auswertung der Vorlagen rechnet auch im echten Backend.
+    await expect(page.getByText('konnte nicht geladen werden')).toHaveCount(0)
+
+    // Handy-Dashboard: im Handy die erste Kachel per Tastatur einen Platz nach unten, speichern.
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await umschalter.getByRole('button', { name: 'Handy' }).click()
+    const handy = page.getByRole('figure', { name: 'Handy' })
+    const erste = handy.getByRole('button', { name: /^Kachel .+ bearbeiten$/ }).first()
+    const titel = (await erste.getAttribute('aria-label'))!
+    await erste.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('main p[aria-live="polite"]')).toHaveText(`Platz 2 von ${handyVorher.kacheln.length}`)
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+    await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
+    const handyNachher = await gespeichert(page.request, true)
+    expect(handyNachher.version).toBe(handyVorher.version + 1)
+    expect(
+      [...handyNachher.kacheln]
+        .sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)
+        .map((k) => `Kachel ${k.titel} bearbeiten`)[1],
+    ).toBe(titel)
+  } finally {
+    // Aufräumen über die API: beide Dashboards wieder auf ihre Kacheln von vorher.
+    for (const [istMobil, vorher] of [
+      [false, desktopVorher],
+      [true, handyVorher],
+    ] as const) {
+      const jetzt = await gespeichert(page.request, istMobil)
+      const antwort = await page.request.put(`/api/dashboards/${jetzt.id}`, {
+        data: { version: jetzt.version, kacheln: vorher.kacheln },
+      })
+      expect(antwort.status()).toBe(200)
+    }
   }
-  await expect(page.locator('[data-kachel]')).toHaveCount(vorlagen.length)
-
-  // Die zuletzt hinzugefügte Kachel ist gewählt: Titel ändern, breiter machen.
-  const panel = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
-  await panel.getByLabel('Titel').fill('Texterkennung')
-  await panel.getByRole('button', { name: 'Breiter' }).click()
-  await expect(page.locator('main p[aria-live="polite"]')).toContainText('Breite')
-
-  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
-  await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
-
-  const vorher = await gespeichert(page.request)
-  expect(vorher?.kacheln).toHaveLength(vorlagen.length)
-  expect(vorher!.kacheln.map((k) => k.titel)).toContain('Texterkennung')
-
-  // Nach dem Neuladen: derselbe Reiter, dieselben Kacheln an denselben Plätzen.
-  await page.reload()
-  await expect(page.getByRole('tab', { name: NAME })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('[data-kachel]')).toHaveCount(vorlagen.length)
-  await expect(page.getByRole('heading', { name: 'Texterkennung' })).toBeVisible()
-  expect((await gespeichert(page.request))?.kacheln).toEqual(vorher!.kacheln)
-  // Keine Kachel im Fehlerzustand: Jede Auswertung der Vorlagen rechnet auch im echten Backend.
-  await expect(page.getByText('konnte nicht geladen werden')).toHaveCount(0)
-
-  // Aufräumen über die Oberfläche: löschen, der Reiter verschwindet.
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
-  await page.getByRole('button', { name: 'Dashboard löschen' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Dashboard löschen' }).click()
-  await expect(page.getByRole('tab', { name: NAME })).toHaveCount(0)
-  expect(await gespeichert(page.request)).toBeUndefined()
 })

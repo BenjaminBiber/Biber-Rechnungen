@@ -9,13 +9,13 @@ public abstract record DashboardAusgang
     {
     }
 
-    /// <summary>200/201 mit dem Dashboard; <c>null</c> bei Löschen und Reihenfolge (204).</summary>
-    public sealed record Erfolg(DashboardDefinitionDto? Dashboard) : DashboardAusgang;
+    /// <summary>200 mit dem gespeicherten Dashboard.</summary>
+    public sealed record Erfolg(DashboardDefinitionDto Dashboard) : DashboardAusgang;
 
     /// <summary>400 mit Feldfehlern.</summary>
     public sealed record Ungueltig(Dictionary<string, string[]> Fehler) : DashboardAusgang;
 
-    /// <summary>409: veraltete Version, letztes Dashboard oder gleichzeitige Änderung.</summary>
+    /// <summary>409: veraltete Version oder gleichzeitige Änderung.</summary>
     public sealed record Konflikt(string Meldung) : DashboardAusgang;
 
     /// <summary>404.</summary>

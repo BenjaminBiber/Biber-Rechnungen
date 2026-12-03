@@ -19,12 +19,13 @@ Ein Baukasten: Dashboards bestehen aus Kacheln, deren Werte, Anordnung und Anzei
 Seite einstellt.
 
 - **Kachel = Baukasten:** Kennzahl × Gruppierung × Zeitraum × Filter × Anzeigeart.
-- **Mehrere benannte Dashboards**, zwischen denen man über Reiter wechselt.
+- **Genau zwei Dashboards:** eines für den Desktop, eines für das Handy (Entscheidung vom 03.12.2026; vorher
+  mehrere benannte Dashboards mit Dropdown). Keine Namen, kein Anlegen, Löschen oder Umsortieren.
 - **Bearbeiten auf der Seite:** Kacheln im Raster ziehen und in der Größe ändern, hinzufügen und löschen; ein Panel
   rechts stellt die gewählte Kachel ein, die Kachel zeigt sofort die Vorschau.
 - **Gemeinsam für alle:** ein Satz Dashboards für die Anwendung. Nur Admins bearbeiten, alle anderen sehen dasselbe.
-- **Mobil:** Genau ein Dashboard ist als „mobil“ markiert. Unter 1024 px erscheint nur dieses, einspaltig. Die feste
-  `MobilUebersicht` entfällt. Bearbeitet wird nur am Desktop.
+- **Mobil:** Unter 1024 px erscheint nur das Handy-Dashboard, einspaltig. Die feste `MobilUebersicht` entfällt.
+  Bearbeitet wird nur am Desktop.
 
 Nach dem Update sieht das Dashboard zunächst aus wie heute: Die Standard-Dashboards „Überblick“ und „Mobil“ bilden
 die bisherigen Ansichten nach. Einzige Abweichung: Die Zahl-Kachel „Überfällig“ zeigt „älteste seit N Tagen“ nicht
@@ -148,9 +149,8 @@ Belegliste die Filter `Richtung` und `Belegarten`.
 
 | Feld | Bedeutung |
 | --- | --- |
-| `Id`, `Name` | Name eindeutig, höchstens 100 Zeichen |
-| `Reihenfolge` | Reihenfolge der Reiter |
-| `IstMobil` | höchstens eines; Partial-Unique-Index `WHERE ist_mobil` |
+| `Id` | |
+| `IstMobil` | Desktop (`false`) oder Handy (`true`); Unique-Index, also je eines |
 | `Version` | `int`, Concurrency-Token |
 | `Definition` | jsonb: `{ "schema": 1, "kacheln": [ … ] }` |
 | `GeaendertAm` | Zeitpunkt der letzten Änderung |
@@ -171,21 +171,17 @@ Genau eines der beiden Unterobjekte ist gesetzt, passend zu `Art`.
   `UebersprungeneKacheln` gezählt; der Editor warnt vor dem Speichern.
 - **Speichern:** `PUT` schickt die bekannte `Version` mit. Weicht sie ab, antwortet der Server mit 409; die
   Oberfläche zeigt „Inzwischen von jemand anderem geändert“ mit „Neu laden“.
-- **Mobil-Markierung:** Wer sie setzt, nimmt sie dem bisherigen Dashboard in derselben Transaktion. Wird das mobile
-  Dashboard gelöscht, geht sie an das erste nach Reihenfolge.
-- **Löschen:** Das letzte Dashboard lässt sich nicht löschen (409).
+- **Zwei feste Dashboards:** Anlegen, Löschen, Umbenennen und Umsortieren gibt es nicht. Eine Migration hat
+  ältere Daten auf das mobile und das erste übrige Dashboard reduziert und `Name` und `Reihenfolge` entfernt.
 - **Prüfung:** Unbekannte Kategorie-, Korrespondent- und Tag-IDs lehnt das Speichern mit Feldfehler ab.
-- **Audit:** Anlegen, Ändern und Löschen werden protokolliert.
+- **Audit:** Jedes Speichern wird protokolliert („Desktop“ bzw. „Handy“).
 
 ### Endpunkte
 
 | Methode | Pfad | Richtlinie | Antwort |
 | --- | --- | --- | --- |
-| GET | `/api/dashboards` | Lesen | `DashboardDefinitionDto[]` |
-| POST | `/api/dashboards` | Admin | 201 `DashboardDefinitionDto` |
-| PUT | `/api/dashboards/{id}` | Admin | `DashboardDefinitionDto`, 409 bei alter Version |
-| DELETE | `/api/dashboards/{id}` | Admin | 204, 409 beim letzten Dashboard |
-| PUT | `/api/dashboards/reihenfolge` | Admin | 204 |
+| GET | `/api/dashboards` | Lesen | `DashboardDefinitionDto[]`: zuerst Desktop, dann Handy |
+| PUT | `/api/dashboards/{id}` | Admin | `{ version, kacheln }` → `DashboardDefinitionDto`, 409 bei alter Version |
 | GET | `/api/dashboards/{id}/kacheln/{kachelId}/daten?zeitraum&jahr` | Lesen | `AuswertungErgebnisDto` |
 | POST | `/api/auswertung/abfrage` | Lesen | `AuswertungErgebnisDto` |
 
@@ -197,9 +193,9 @@ Entwurf per POST. Beide Wege rufen dieselbe Abfrage auf.
 
 ### Anzeigen
 
-- **Seitenkopf:** Reiter je Dashboard (aktives Dashboard im Suchparameter `dashboard`), Umschalter
-  Monat/Quartal/Jahr und Jahreswahl (nur sichtbar, wenn eine Kachel den Zeitraum `Dashboard` nutzt), „Bearbeiten“
-  nur für Admins am Desktop.
+- **Seitenkopf:** Am Desktop immer das Desktop-Dashboard, ohne Auswahl. Umschalter Monat/Quartal/Jahr (nur sichtbar,
+  wenn eine Kachel den Zeitraum `Dashboard` nutzt) und Jahreswahl; „Bearbeiten“ nur für Admins am Desktop. Im
+  Bearbeitungsmodus steht dort nur der Umschalter Desktop | Handy (gesperrt bei ungespeicherten Änderungen).
 - **Raster:** CSS-Grid mit 12 Spalten und fester Zeilenhöhe. Der Inhalt einer Kachel scrollt, wenn er nicht passt.
 - **Kachel-Hülle:** Titel, Link „Belege ansehen“, eigener Lade-, Fehler- und Leerzustand, Hinweis-Zeichen mit Text.
 - **Anzeigearten:** Jedes Diagramm bringt eine `sr-only`-Tabelle mit. Die Änderung zum Vorjahr erscheint als Pfeil
@@ -213,13 +209,23 @@ Entwurf per POST. Beide Wege rufen dieselbe Abfrage auf.
   „Verwerfen“ stellt den gespeicherten Stand wieder her. Neue Serverdaten ersetzen den Entwurf nicht. Wer mit
   ungespeicherten Änderungen die Seite verlässt, wird gefragt.
 - **Raster:** Ziehen und Größe ändern mit der Maus über `react-grid-layout` 2.x, nur im Bearbeitungsmodus geladen.
+  Beim Verschieben rückt die verlassene Zeile nach links auf und füllt den frei gewordenen Platz; danach rücken alle
+  Kacheln nach oben und links auf. Größe ändern füllt nichts auf.
+- **Handy-Dashboard:** Statt des Rasters steht ein Handy (390 px Bildschirm, wird es eng, verkleinert) mit
+  Statusleiste, mobiler Kopfzeile, den Kacheln einspaltig in Lesereihenfolge und Bottom-Navigation. Kopfzeile und
+  Navigation sind Kulisse (`inert`). Ein Klick wählt die Kachel, an der Lasche zieht man sie auf einen anderen Platz,
+  Pfeil hoch/runter verschiebt sie um einen Platz. Umsortiert wird in der Liste; danach steht das Layout als Stapel
+  (x = 0, y fortlaufend, Breite und Höhe bleiben). Das Panel zeigt statt Position und Größe „Reihenfolge auf dem
+  Handy“ mit Platz und Knöpfen nach oben/unten.
 - **Panel:** Ein Klick auf eine Kachel öffnet rechts das Panel mit Titel, Kennzahl, Nebenkennzahl, Gruppierung,
   Unterteilung, Zeitraum, Vorjahresvergleich, Limit, Filter und Anzeigeart. Unpassende Anzeigearten sind deaktiviert
-  und nennen den Grund. Position und Größe lassen sich im Panel auch über Felder und Knöpfe ändern
+  und nennen den Grund. Position und Größe lassen sich im Panel auch über Felder und Icon-Knöpfe ändern
   (Tastatur-Alternative).
-- **Vorschau:** Jede Änderung zeigt die Kachel sofort mit echten Daten, um 300 ms entprellt.
+- **Vorschau:** Jede Änderung zeigt die Kachel sofort im Raster mit echten Daten, um 300 ms entprellt; das Panel
+  hat keine eigene Vorschau.
 - **Katalog:** „Kachel hinzufügen“ bietet Vorlagen für Auswertungen und die Fertigkacheln an.
-- **Dashboards verwalten:** anlegen, umbenennen, löschen, als mobil markieren, Reihenfolge der Reiter ändern.
+- **Leiste:** nur „Kachel hinzufügen“, „Verwerfen“ und „Speichern“; Desktop- und Handy-Dashboard wechselt der
+  Umschalter im Seitenkopf.
 
 ## 5. Lieferung
 
@@ -245,5 +251,5 @@ Position und Größe nur über Panel und Knöpfe.
 - **Vertrag:** `ApiEndpunkte.cs`, `docs/api/openapi.json`, `docs/api/kachel-regeln.json`.
 - **Frontend, Vitest:** Renderer je Anzeigeart, Links, Layout, Entwurfs-Reducer, Panel per Tastatur, Seitentest mit
   den bisherigen Zusicherungen, Abdeckungstests für Hooks und MSW-Handler.
-- **Frontend, e2e:** Dashboard (Reiter, Klick in die Belegliste, kein Überlauf bei 1440 px), Mobil, Editor (ziehen,
+- **Frontend, e2e:** Dashboard (Auswahl, Klick in die Belegliste, kein Überlauf bei 1440 px), Mobil, Editor (ziehen,
   Größe ändern, speichern, neu laden).

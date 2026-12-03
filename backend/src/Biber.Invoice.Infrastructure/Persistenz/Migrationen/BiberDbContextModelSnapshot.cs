@@ -840,16 +840,6 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
                         .HasColumnType("boolean")
                         .HasColumnName("ist_mobil");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("name");
-
-                    b.Property<int>("Reihenfolge")
-                        .HasColumnType("integer")
-                        .HasColumnName("reihenfolge");
-
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -860,12 +850,7 @@ namespace Biber.Invoice.Infrastructure.Persistenz.Migrationen
 
                     b.HasIndex("IstMobil")
                         .IsUnique()
-                        .HasDatabaseName("ix_dashboard_ist_mobil")
-                        .HasFilter("ist_mobil");
-
-                    b.HasIndex("Name")
-                        .IsUnique()
-                        .HasDatabaseName("ix_dashboard_name");
+                        .HasDatabaseName("ix_dashboard_ist_mobil");
 
                     b.ToTable("dashboard");
                 });

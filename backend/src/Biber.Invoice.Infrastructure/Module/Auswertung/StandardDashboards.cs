@@ -9,20 +9,18 @@ using Z = Biber.Invoice.Contracts.Dto.Auswertung.AuswertungZeitraum;
 
 namespace Biber.Invoice.Infrastructure.Module.Auswertung;
 
-/// <summary>„Überblick" und „Mobil" – entstehen beim ersten Lesen, solange es kein Dashboard gibt.</summary>
+/// <summary>Desktop- und Handy-Dashboard – entstehen beim ersten Lesen, solange es kein Dashboard gibt.</summary>
 public static class StandardDashboards
 {
-    public const string Ueberblick = "Überblick";
-    public const string Mobil = "Mobil";
-
     private static readonly AuswertungFilterDto NurRechnungen = new() { Belegarten = [Belegart.Rechnung] };
 
     private static readonly AuswertungKachelDto KostenProMonat =
         new() { Gruppierung = G.Monat, Zeitraum = Z.Jahr, VergleichVorjahr = true, Anzeige = A.Balken };
 
+    /// <summary>Desktop zuerst, dann Handy.</summary>
     public static Dashboard[] Erzeugen(DateTimeOffset jetzt) =>
     [
-        Neu(Ueberblick, 0, istMobil: false, jetzt,
+        Neu(istMobil: false, jetzt,
         [
             Kachel("Kosten", 0, 0, 2, 3, new AuswertungKachelDto { VergleichVorjahr = true }),
             Kachel("Kosten im Jahr", 2, 0, 2, 3, new AuswertungKachelDto { Zeitraum = Z.JahrBisStichtag, VergleichVorjahr = true }),
@@ -47,7 +45,7 @@ public static class StandardDashboards
             Kachel("Vorsteuer", 8, 16, 4, 7, FertigKachel.Vorsteuer),
             Kachel("Document Intelligence", 0, 23, 4, 3, FertigKachel.DiVerbrauch),
         ]),
-        Neu(Mobil, 1, istMobil: true, jetzt,
+        Neu(istMobil: true, jetzt,
         [
             Kachel("Inbox", 0, 0, 6, 2, Zaehler(BelegAnsicht.Inbox)),
             Kachel("Zu prüfen", 6, 0, 6, 2, Zaehler(BelegAnsicht.ZuPruefen)),
@@ -81,11 +79,9 @@ public static class StandardDashboards
     private static KachelDto Kachel(string titel, int x, int y, int b, int h, FertigKachel fertig) =>
         new(Guid.NewGuid(), titel, KachelArt.Fertig, new(x, y, b, h), null, fertig);
 
-    private static Dashboard Neu(string name, int reihenfolge, bool istMobil, DateTimeOffset jetzt, KachelDto[] kacheln) => new()
+    private static Dashboard Neu(bool istMobil, DateTimeOffset jetzt, KachelDto[] kacheln) => new()
     {
         Id = Guid.NewGuid(),
-        Name = name,
-        Reihenfolge = reihenfolge,
         IstMobil = istMobil,
         Version = 1,
         Definition = DashboardDefinition.Schreiben(kacheln),

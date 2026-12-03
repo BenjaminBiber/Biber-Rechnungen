@@ -230,6 +230,30 @@ public sealed class MigrationTests(ApiFabrik fabrik)
     }
 
     [Fact]
+    public async Task ZweiDashboards_behaelt_Handy_und_das_erste_Desktop_Dashboard()
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("Dashboards");
+        await AltesDashboardEinfuegenAsync(db, "Bbb", 0, mobil: false);
+        var erstes = await AltesDashboardEinfuegenAsync(db, "Aaa", 0, mobil: false);
+        var handy = await AltesDashboardEinfuegenAsync(db, "Unterwegs", 1, mobil: true);
+        await AltesDashboardEinfuegenAsync(db, "Ccc", 2, mobil: false);
+
+        await migrator.MigrateAsync();
+
+        (await db.Dashboards.AsNoTracking().OrderBy(d => d.IstMobil).Select(d => d.Id).ToListAsync())
+            .ShouldBe([erstes, handy]);
+
+        // Zurück: Name und Reihenfolge der Standards, die alten Indizes greifen wieder.
+        await migrator.MigrateAsync("Dashboards");
+
+        (await db.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM dashboard ORDER BY reihenfolge").ToListAsync())
+            .ShouldBe(["Überblick", "Mobil"]);
+    }
+
+    [Fact]
     public void Modell_hat_keine_ausstehenden_Aenderungen()
     {
         using var scope = fabrik.ErzeugeScope();
@@ -265,6 +289,19 @@ public sealed class MigrationTests(ApiFabrik fabrik)
                 extraktions_quelle, seitenanzahl, erstellt_am, korrespondent_id, netto, steuer, brutto, volltext)
             VALUES ({id}, 'Eingang', 'Rechnung', 'Fertig', 'Upload', 'Keine', false, 'Manuell', 1, now(),
                 {korrespondentId}, {netto}, {steuer}, {brutto}, {volltext})
+            """);
+        return id;
+    }
+
+    /// <summary>Per SQL: Im Stand „Dashboards" gibt es noch Name und Reihenfolge, die das aktuelle Modell nicht kennt.</summary>
+    private static async Task<Guid> AltesDashboardEinfuegenAsync(BiberDbContext db, string name, int reihenfolge, bool mobil)
+    {
+        var id = Guid.NewGuid();
+        const string Definition = """{"schema":1,"kacheln":[]}""";
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO dashboard (id, name, reihenfolge, ist_mobil, version, definition, geaendert_am)
+            VALUES ({id}, {name}, {reihenfolge}, {mobil}, 1, CAST({Definition} AS jsonb), now())
             """);
         return id;
     }

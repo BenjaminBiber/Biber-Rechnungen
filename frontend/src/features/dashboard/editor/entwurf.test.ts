@@ -4,7 +4,15 @@ import { dashboards } from '@/mocks/fixtures/dashboards'
 import { kachelIds } from '@/mocks/fixtures/ids'
 import { kachelRegeln } from '../regeln'
 import { bewegen } from '../raster/layoutBearbeiten'
-import { alsSpeichern, entwurfAus, entwurfFehler, entwurfReducer, istGeaendert, type Entwurf } from './entwurf'
+import {
+  alsSpeichern,
+  dashboardName,
+  entwurfAus,
+  entwurfFehler,
+  entwurfReducer,
+  istGeaendert,
+  type Entwurf,
+} from './entwurf'
 
 const ueberblick = (): DashboardDefinition => structuredClone(dashboards[0])
 const kachel = (entwurf: Entwurf, id: string) => entwurf.kacheln.find((k) => k.id === id)!
@@ -19,9 +27,8 @@ const neueFertigkachel: Kachel = {
 }
 
 describe('Entwurf', () => {
-  it('entwurfAus übernimmt Name, Mobil und die verdichteten Kacheln; ungeändert', () => {
+  it('entwurfAus übernimmt die verdichteten Kacheln; ungeändert', () => {
     const entwurf = entwurfAus(ueberblick())
-    expect(entwurf).toMatchObject({ name: 'Überblick', istMobil: false })
     expect(entwurf.kacheln).toEqual(dashboards[0].kacheln)
     expect(istGeaendert(entwurf)).toBe(false)
   })
@@ -36,15 +43,9 @@ describe('Entwurf', () => {
     expect(istGeaendert(entwurf)).toBe(false)
   })
 
-  it('name und mobil', () => {
-    let entwurf = entwurfReducer(entwurfAus(ueberblick()), { art: 'name', name: 'Neu' })
-    expect(entwurf.name).toBe('Neu')
-    expect(istGeaendert(entwurf)).toBe(true)
-    entwurf = entwurfReducer(entwurf, { art: 'name', name: 'Überblick' })
-    expect(istGeaendert(entwurf)).toBe(false)
-    entwurf = entwurfReducer(entwurf, { art: 'mobil', istMobil: true })
-    expect(entwurf.istMobil).toBe(true)
-    expect(istGeaendert(entwurf)).toBe(true)
+  it('dashboardName: es gibt nur das Desktop- und das Handy-Dashboard', () => {
+    expect(dashboardName(dashboards[0])).toBe('Desktop-Dashboard')
+    expect(dashboardName(dashboards[1])).toBe('Handy-Dashboard')
   })
 
   it('kachelHinzu hängt an und verdichtet', () => {
@@ -99,38 +100,25 @@ describe('Entwurf', () => {
   })
 
   it('zuruecksetzen übernimmt eine neue Basis', () => {
-    const geaendert = entwurfReducer(entwurfAus(ueberblick()), { art: 'name', name: 'Neu' })
-    const neueBasis = { ...ueberblick(), name: 'Vom Server', version: 7 }
+    const geaendert = entwurfReducer(entwurfAus(ueberblick()), { art: 'kachelLoeschen', id: kachelIds.kosten })
+    const neueBasis = { ...ueberblick(), version: 7 }
     const entwurf = entwurfReducer(geaendert, { art: 'zuruecksetzen', basis: neueBasis })
     expect(entwurf.basis).toBe(neueBasis)
-    expect(entwurf.name).toBe('Vom Server')
+    expect(entwurf.kacheln).toEqual(neueBasis.kacheln)
     expect(istGeaendert(entwurf)).toBe(false)
   })
 
-  it('alsSpeichern: Name getrimmt, Version der Basis', () => {
+  it('alsSpeichern: Version der Basis und die Kacheln', () => {
     const basis = { ...ueberblick(), version: 4 }
-    const entwurf = entwurfReducer(entwurfAus(basis), { art: 'name', name: '  Mein Dashboard ' })
-    expect(alsSpeichern(entwurf)).toEqual({
-      name: 'Mein Dashboard',
-      istMobil: false,
-      version: 4,
-      kacheln: entwurf.kacheln,
-    })
+    const entwurf = entwurfReducer(entwurfAus(basis), { art: 'kachelLoeschen', id: kachelIds.kosten })
+    expect(alsSpeichern(entwurf)).toEqual({ version: 4, kacheln: entwurf.kacheln })
   })
 
   describe('entwurfFehler', () => {
-    const { maxNameLaenge, maxTitelLaenge, maxKacheln } = kachelRegeln.dashboard
+    const { maxTitelLaenge, maxKacheln } = kachelRegeln.dashboard
 
     it('ohne Fehler leer', () => {
       expect(entwurfFehler(entwurfAus(ueberblick()))).toEqual([])
-    })
-
-    it('Name leer oder zu lang', () => {
-      const entwurf = entwurfAus(ueberblick())
-      expect(entwurfFehler({ ...entwurf, name: '   ' })).toEqual(['Der Name fehlt.'])
-      expect(entwurfFehler({ ...entwurf, name: 'x'.repeat(maxNameLaenge + 1) })).toEqual([
-        `Der Name darf höchstens ${maxNameLaenge} Zeichen haben.`,
-      ])
     })
 
     it('zu viele Kacheln', () => {

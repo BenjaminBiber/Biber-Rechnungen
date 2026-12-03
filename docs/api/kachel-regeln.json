@@ -120,7 +120,6 @@
   },
   "dashboard": {
     "maxKacheln": 40,
-    "maxTitelLaenge": 100,
-    "maxNameLaenge": 100
+    "maxTitelLaenge": 100
   }
 }
