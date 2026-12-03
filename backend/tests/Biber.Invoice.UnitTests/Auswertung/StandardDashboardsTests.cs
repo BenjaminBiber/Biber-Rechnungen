@@ -8,18 +8,17 @@ public sealed class StandardDashboardsTests
     private static readonly DateTimeOffset Jetzt = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void Ueberblick_und_Mobil_sind_gueltig_und_genau_eines_ist_mobil()
+    public void Desktop_und_Handy_sind_gueltig_Desktop_zuerst()
     {
         var dashboards = StandardDashboards.Erzeugen(Jetzt);
 
-        dashboards.Select(d => (d.Name, d.Reihenfolge, d.IstMobil, d.Version)).ShouldBe(
-            [(StandardDashboards.Ueberblick, 0, false, 1), (StandardDashboards.Mobil, 1, true, 1)]);
+        dashboards.Select(d => (d.IstMobil, d.Version)).ShouldBe([(false, 1), (true, 1)]);
         foreach (var dashboard in dashboards)
         {
+            var art = dashboard.IstMobil ? "Handy" : "Desktop";
             var (kacheln, uebersprungen) = DashboardDefinition.Lesen(dashboard.Definition);
-            uebersprungen.ShouldBe(0, dashboard.Name);
-            KachelRegeln.PruefenDashboard(new DashboardSpeichernDto(dashboard.Name, dashboard.IstMobil, 1, kacheln))
-                .ShouldBeEmpty(dashboard.Name);
+            uebersprungen.ShouldBe(0, art);
+            KachelRegeln.PruefenDashboard(new DashboardSpeichernDto(1, kacheln)).ShouldBeEmpty(art);
             dashboard.GeaendertAm.ShouldBe(Jetzt);
         }
     }

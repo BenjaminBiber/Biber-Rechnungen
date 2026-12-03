@@ -14,8 +14,8 @@ test.describe('Mobile Ansichten', () => {
   test('Übersicht → Zu prüfen → Liste → Beleg', async ({ page }) => {
     await page.goto('/?jahr=2026')
     await expect(page.getByRole('heading', { level: 2, name: 'Gesamtkosten pro Monat' })).toBeVisible()
-    // Nur das Mobil-Dashboard, ohne Reiter
-    await expect(page.getByRole('tab')).toHaveCount(0)
+    // Nur das Mobil-Dashboard, ohne Dashboard-Auswahl
+    await expect(page.getByRole('button', { name: /^Dashboard: / })).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 2, name: 'Skonto' })).toHaveCount(0)
     await scrolltNichtHorizontal(page)
 

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, daten, erledigt } from './client'
+import { api, daten } from './client'
 import { dashboardKeys } from './dashboard'
 import type { DashboardSpeichern, KachelDatenAbfrage } from './typen'
 
@@ -17,20 +17,14 @@ export const kachelDatenKeys = {
     [...dashboardKeys.alle, 'kachel', dashboardId, kachelId, version, zeitraum ?? 'Monat', jahr ?? null] as const,
 }
 
-/** GET /api/dashboards – alle Dashboards mit Kacheln; der erste Aufruf legt „Überblick“ und „Mobil“ an. */
+/**
+ * GET /api/dashboards – genau zwei Dashboards mit Kacheln: zuerst das Desktop-, dann das Handy-Dashboard. Der erste
+ * Aufruf legt beide an.
+ */
 export function useDashboards() {
   return useQuery({
     queryKey: dashboardsKeys.liste(),
     queryFn: ({ signal }) => daten(api.GET('/api/dashboards', { signal })),
-  })
-}
-
-/** POST /api/dashboards (Admin). */
-export function useDashboardAnlegen() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (dashboard: DashboardSpeichern) => daten(api.POST('/api/dashboards', { body: dashboard })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
   })
 }
 
@@ -40,25 +34,6 @@ export function useDashboardSpeichern() {
   return useMutation({
     mutationFn: ({ id, dashboard }: { id: string; dashboard: DashboardSpeichern }) =>
       daten(api.PUT('/api/dashboards/{id}', { params: { path: { id } }, body: dashboard })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
-  })
-}
-
-/** DELETE /api/dashboards/{id}?version= (Admin); 409 = veraltet oder letztes Dashboard. */
-export function useDashboardLoeschen() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, version }: { id: string; version: number }) =>
-      erledigt(api.DELETE('/api/dashboards/{id}', { params: { path: { id }, query: { version } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
-  })
-}
-
-/** PUT /api/dashboards/reihenfolge (Admin) – jede ID genau einmal. */
-export function useDashboardReihenfolge() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (ids: string[]) => erledigt(api.PUT('/api/dashboards/reihenfolge', { body: { ids } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: dashboardsKeys.alle }),
   })
 }

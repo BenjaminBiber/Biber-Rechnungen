@@ -62,7 +62,7 @@ export const kachelRegeln = {
     },
     fertigMindestgroesse: { b: 3, h: 3 },
   },
-  dashboard: { maxKacheln: 40, maxTitelLaenge: 100, maxNameLaenge: 100 },
+  dashboard: { maxKacheln: 40, maxTitelLaenge: 100 },
 } satisfies {
   anzeigen: Record<AuswertungAnzeige, AuswertungGruppierung[]>
   zeitachsen: AuswertungGruppierung[]
@@ -83,7 +83,7 @@ export const kachelRegeln = {
     mindestgroesse: Record<AuswertungAnzeige, { b: number; h: number }>
     fertigMindestgroesse: { b: number; h: number }
   }
-  dashboard: { maxKacheln: number; maxTitelLaenge: number; maxNameLaenge: number }
+  dashboard: { maxKacheln: number; maxTitelLaenge: number }
 }
 
 const r = kachelRegeln

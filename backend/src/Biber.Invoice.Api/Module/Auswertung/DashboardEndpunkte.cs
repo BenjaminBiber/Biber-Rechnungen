@@ -6,43 +6,25 @@ using Biber.Invoice.Infrastructure.Module.Auswertung;
 
 namespace Biber.Invoice.Api.Module.Auswertung;
 
-/// <summary><c>/api/dashboards</c>: Lesen für alle Angemeldeten, Ändern nur für Admins.</summary>
+/// <summary>
+/// <c>/api/dashboards</c>: das Desktop- und das Handy-Dashboard. Lesen für alle Angemeldeten, Speichern nur für Admins.
+/// </summary>
 public sealed class DashboardEndpunkte : IEndpunktModul
 {
     public void Zuordnen(IEndpointRouteBuilder app)
     {
         app.MapGet(ApiRouten.Dashboards.Liste, ListeAsync).RequireAuthorization(Richtlinien.Lesen);
-        app.MapPost(ApiRouten.Dashboards.Liste, AnlegenAsync).RequireAuthorization(Richtlinien.Admin);
-        app.MapPut(ApiRouten.Dashboards.Reihenfolge, ReihenfolgeAsync).RequireAuthorization(Richtlinien.Admin);
         app.MapPut(ApiRouten.Dashboards.Einzeln, SpeichernAsync).RequireAuthorization(Richtlinien.Admin);
-        app.MapDelete(ApiRouten.Dashboards.Einzeln, LoeschenAsync).RequireAuthorization(Richtlinien.Admin);
         app.MapGet(ApiRouten.Dashboards.KachelDaten, KachelDatenAsync).RequireAuthorization(Richtlinien.Lesen);
     }
 
     private static async Task<IResult> ListeAsync(DashboardsDienst dienst, CancellationToken ct) =>
         TypedResults.Ok(await dienst.ListeAsync(ct));
 
-    // Bodies nullbar: ein JSON-null soll als 400 aus den Regeln kommen, nicht als Bindungsfehler.
-    private static async Task<IResult> AnlegenAsync(DashboardSpeichernDto? dashboard, DashboardsDienst dienst, CancellationToken ct) =>
-        Antwort(await dienst.AnlegenAsync(dashboard, ct), neu => TypedResults.Created(Pfad(neu!.Id), neu));
-
+    // Body nullbar: ein JSON-null soll als 400 aus den Regeln kommen, nicht als Bindungsfehler.
     private static async Task<IResult> SpeichernAsync(
         Guid id, DashboardSpeichernDto? dashboard, DashboardsDienst dienst, CancellationToken ct) =>
-        Antwort(await dienst.SpeichernAsync(id, dashboard, ct), gespeichert => TypedResults.Ok(gespeichert));
-
-    private static async Task<IResult> LoeschenAsync(Guid id, DashboardsDienst dienst, CancellationToken ct, int? version = null)
-    {
-        if (version is not { } erwartet)
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["version"] = ["Die Version fehlt."] });
-        }
-
-        return Antwort(await dienst.LoeschenAsync(id, erwartet, ct), _ => TypedResults.NoContent());
-    }
-
-    private static async Task<IResult> ReihenfolgeAsync(
-        DashboardReihenfolgeDto? reihenfolge, DashboardsDienst dienst, CancellationToken ct) =>
-        Antwort(await dienst.ReihenfolgeAsync(reihenfolge, ct), _ => TypedResults.NoContent());
+        Antwort(await dienst.SpeichernAsync(id, dashboard, ct));
 
     /// <summary>Wie <c>POST /api/auswertung/abfrage</c> mit der gespeicherten Kachel. Fehlerschlüssel <c>zeitraum</c>, <c>jahr</c>.</summary>
     private static async Task<IResult> KachelDatenAsync(
@@ -84,14 +66,12 @@ public sealed class DashboardEndpunkte : IEndpunktModul
             new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = Enum.Parse<DashboardZeitraum>(name!), Jahr = jahr }, ct));
     }
 
-    private static IResult Antwort(DashboardAusgang ausgang, Func<DashboardDefinitionDto?, IResult> erfolg) => ausgang switch
+    private static IResult Antwort(DashboardAusgang ausgang) => ausgang switch
     {
-        DashboardAusgang.Erfolg e => erfolg(e.Dashboard),
+        DashboardAusgang.Erfolg e => TypedResults.Ok(e.Dashboard),
         DashboardAusgang.Ungueltig u => TypedResults.ValidationProblem(u.Fehler),
         DashboardAusgang.Konflikt k => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Konflikt", detail: k.Meldung),
         DashboardAusgang.NichtGefunden => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Dashboard nicht gefunden"),
         _ => throw new ArgumentOutOfRangeException(nameof(ausgang)),
     };
-
-    private static string Pfad(Guid id) => ApiRouten.Dashboards.Einzeln.Replace("{id}", id.ToString(), StringComparison.Ordinal);
 }

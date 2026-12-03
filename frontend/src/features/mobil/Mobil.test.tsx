@@ -83,8 +83,8 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
     expect(await screen.findByText('Dieses Dashboard hat noch keine Kacheln.', undefined, warte)).toBeInTheDocument()
   })
 
-  it('folgt der Mobil-Markierung', async () => {
-    db.dashboards = db.dashboards.map((d) => ({ ...d, istMobil: d.name === 'Überblick' }))
+  it('zeigt das Dashboard, das als Handy-Dashboard markiert ist', async () => {
+    db.dashboards = db.dashboards.map((d) => ({ ...d, istMobil: !d.istMobil }))
     renderApp('/?jahr=2026')
     expect(await screen.findByRole('heading', { name: 'Skonto' }, warte)).toBeInTheDocument()
   })
@@ -93,9 +93,8 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
     breite(false)
     renderApp('/?jahr=2026')
     expect(await screen.findByRole('heading', { name: 'Dashboard' }, warte)).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: 'Überblick' }, warte)).toBeInTheDocument()
-    // Der Umschalter erscheint mit dem Dashboard, weil „Überblick“ Kacheln mit dem Zeitraum des Dashboards hat.
-    expect(screen.getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    // Der Umschalter erscheint mit dem Desktop-Dashboard, weil es Kacheln mit dem Zeitraum des Dashboards hat.
+    expect(await screen.findByRole('group', { name: 'Zeitraum' }, warte)).toBeInTheDocument()
   })
 })
 

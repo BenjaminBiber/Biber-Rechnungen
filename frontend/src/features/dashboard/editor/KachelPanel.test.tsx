@@ -28,7 +28,6 @@ function Harness({ start, onLoeschen }: { start: string; onLoeschen: () => void 
         onKacheln={(kacheln) => aendern({ art: 'kacheln', kacheln })}
         onLoeschen={onLoeschen}
         onSchliessen={() => setGewaehlt(undefined)}
-        umgebung={{ zeitraum: 'Jahr', jahr: 2026, heute: new Date(2026, 11, 2) }}
       />
       <output data-testid="stand">{JSON.stringify(entwurf.kacheln.find((k) => k.id === start))}</output>
     </SeitenpanelZiel.Provider>
@@ -67,7 +66,7 @@ describe('KachelPanel', () => {
     expect(within(anzeige).getByRole('radio', { name: /^Zahl/ })).toBeChecked()
     expect(within(anzeige).getByRole('radio', { name: /^Balken/ })).toHaveAttribute('aria-disabled', 'true')
     expect(within(anzeige).getByRole('radio', { name: /^Balken/ })).toHaveAccessibleDescription('Nur mit Gruppierung')
-    expect(within(anzeige).getAllByText('Nur mit Gruppierung')[0]).toBeVisible()
+    expect(within(panel()).getByText('Nur mit Gruppierung')).toBeVisible()
 
     const gruppierung = within(panel()).getByLabelText('Gruppierung')
     gruppierung.focus()
@@ -75,7 +74,8 @@ describe('KachelPanel', () => {
     expect(stand().auswertung).toMatchObject({ gruppierung: 'Kategorie', anzeige: 'Balken' })
     expect(within(anzeige).getByRole('radio', { name: /^Balken/ })).toBeChecked()
     expect(within(anzeige).getByRole('radio', { name: /^Zahl/ })).toHaveAttribute('aria-disabled', 'true')
-    expect(within(anzeige).getByText('Nur ohne Gruppierung')).toBeVisible()
+    expect(within(panel()).getByText('Nur ohne Gruppierung')).toBeVisible()
+    expect(within(anzeige).getByRole('radio', { name: /^Zahl/ })).toHaveAccessibleDescription('Nur ohne Gruppierung')
 
     // Ein Klick auf eine gesperrte Anzeigeart ändert nichts.
     await user.click(within(anzeige).getByRole('radio', { name: /^Linie/ }))
@@ -93,13 +93,20 @@ describe('KachelPanel', () => {
     // Die Kennzahl steht im Standard-Dashboard eine Zeile über ihrer Mindesthöhe.
     expect(knopf('Niedriger')).toBeEnabled()
 
+    // Reine Icon-Knöpfe: der Name steht auch als Tooltip am Knopf.
+    expect(knopf('Nach rechts')).toHaveAttribute('title', 'Nach rechts')
+    expect(knopf('Nach rechts')).not.toHaveTextContent('Nach rechts')
+    expect(within(panel()).getByRole('group', { name: 'Verschieben' })).toContainElement(knopf('Nach oben'))
+    expect(within(panel()).getByRole('group', { name: 'Größe' })).toContainElement(knopf('Breiter'))
+
+    // Nach rechts tauscht die Kachel mit ihrer Nachbarin (beide zwei Spalten breit).
     knopf('Nach rechts').focus()
     await user.keyboard('{Enter}')
-    expect(stand().layout).toMatchObject({ x: 1, y: 0 })
+    expect(stand().layout).toMatchObject({ x: 2, y: 0 })
     knopf('Breiter').focus()
     await user.keyboard('{Enter}')
-    expect(stand().layout).toMatchObject({ x: 1, b: 3 })
-    expect(within(panel()).getByLabelText('Spalte')).toHaveValue(2)
+    expect(stand().layout).toMatchObject({ x: 2, b: 3 })
+    expect(within(panel()).getByLabelText('Spalte')).toHaveValue(3)
     expect(within(panel()).getByLabelText('Breite')).toHaveValue(3)
 
     const hoehe = within(panel()).getByLabelText('Höhe')
@@ -125,8 +132,23 @@ describe('KachelPanel', () => {
     const { user } = renderPanel()
     await user.click(within(panel()).getByRole('checkbox', { name: 'Gutschrift' }))
     expect(stand().auswertung?.filter.belegarten).toEqual(['Gutschrift'])
-    await user.selectOptions(within(panel()).getByLabelText('Richtung'), 'Beide')
+    const richtung = within(panel()).getByRole('group', { name: 'Richtung' })
+    expect(within(richtung).getByRole('button', { name: 'Eingang' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(richtung).getByRole('button', { name: 'Beide' }))
     expect(stand().auswertung?.filter.richtung).toBeNull()
+    expect(within(richtung).getByRole('button', { name: 'Beide' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('gliedert die Felder in Abschnitte; „Kachel löschen“ steht außerhalb des Scrollbereichs', () => {
+    renderPanel()
+    for (const name of ['Allgemein', 'Daten', 'Gruppen', 'Darstellung', 'Filter', 'Position und Größe'])
+      expect(within(panel()).getByRole('region', { name })).toBeInTheDocument()
+    expect(within(panel()).getByRole('region', { name: 'Daten' })).toContainElement(
+      within(panel()).getByLabelText('Kennzahl'),
+    )
+    const loeschen = within(panel()).getByRole('button', { name: 'Kachel löschen' })
+    expect(within(panel()).getByRole('region', { name: 'Position und Größe' })).not.toContainElement(loeschen)
+    expect(panel().querySelector('[data-vorschau]')).toBeNull()
   })
 
   it('Escape schließt das Panel', async () => {
@@ -135,13 +157,4 @@ describe('KachelPanel', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kachel bearbeiten' })).not.toBeInTheDocument())
   })
-})
-
-it('zeigt oben die Vorschau der gewählten Kachel; sie ist inert und folgt dem Titel', async () => {
-  const { user } = renderPanel()
-  const vorschau = panel().querySelector<HTMLElement>('[data-vorschau]')!
-  expect(vorschau).toHaveAttribute('inert')
-  expect(await within(vorschau).findByRole('heading', { name: 'Kosten', hidden: true })).toBeInTheDocument()
-  await user.type(within(panel()).getByLabelText('Titel'), ' neu')
-  expect(within(vorschau).getByRole('heading', { name: 'Kosten neu', hidden: true })).toBeInTheDocument()
 })

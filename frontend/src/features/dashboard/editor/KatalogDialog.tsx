@@ -33,10 +33,13 @@ export function KatalogDialog({
   offen,
   onOffen,
   onWahl,
+  handy = false,
 }: {
   offen: boolean
   onOffen: (offen: boolean) => void
   onWahl: (vorlage: Vorlage) => void
+  /** Handy-Dashboard: die Kachel landet unten im Handy statt im Raster. */
+  handy?: boolean
 }) {
   // Nach einer Wahl übernimmt das Panel den Fokus; sonst geht er wie üblich zurück an den Auslöser.
   const gewaehlt = useRef(false)
@@ -62,7 +65,7 @@ export function KatalogDialog({
         <DialogHeader>
           <DialogTitle>Kachel hinzufügen</DialogTitle>
           <DialogDescription>
-            Die neue Kachel erscheint unten im Raster und lässt sich gleich einstellen.
+            Die neue Kachel erscheint unten im {handy ? 'Handy' : 'Raster'} und lässt sich gleich einstellen.
           </DialogDescription>
         </DialogHeader>
         <Abschnitt titel="Auswertungen" vorlagen={auswertungsVorlagen} onWahl={waehlen} />

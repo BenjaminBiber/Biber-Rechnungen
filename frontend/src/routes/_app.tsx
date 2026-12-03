@@ -1,17 +1,13 @@
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 import { Suspense, useEffect, useState } from 'react'
 import { authKeys } from '@/api/auth'
 import { api, daten } from '@/api/client'
 import { Fehlerseite, SeiteNichtGefunden } from '@/components/fehler/Fehlerseiten'
-import { Icon } from '@/components/Icon'
-import { Logo } from '@/components/Logo'
 import { Befehlspalette } from '@/components/shell/Befehlspalette'
 import { useBefehlspalette } from '@/components/shell/befehlspalette-store'
-import { Benutzermenue } from '@/components/shell/Benutzermenue'
 import { BottomNavigation } from '@/components/shell/BottomNavigation'
 import { Kopfleiste } from '@/components/shell/Kopfleiste'
-import { Ladebalken } from '@/components/shell/Ladebalken'
-import { seitentitel } from '@/components/shell/navigation'
+import { MobilKopfzeile } from '@/components/shell/MobilKopfzeile'
 import { Seitenleiste } from '@/components/shell/Seitenleiste'
 import { SeitenpanelZiel } from '@/components/shell/Seitenpanel'
 import { ToastBereich } from '@/components/toast'
@@ -35,34 +31,6 @@ export const Route = createFileRoute('/_app')({
   // Scheitert schon die Statusabfrage oben, gibt es keine Shell – Fehler im Vollbild.
   errorComponent: (props) => <Fehlerseite {...props} vollbild />,
 })
-
-/** Mobile Kopfzeile (MobilDashboard.dc.html): Biber-Logo, Seitentitel, Suche, Avatar. */
-function MobilKopfzeile() {
-  const pfad = useRouterState({ select: (s) => s.location.pathname })
-  const { oeffnen } = useBefehlspalette()
-  return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-rand bg-karte px-4 text-text">
-      <Link
-        to="/"
-        aria-label="Dashboard"
-        className="flex h-11 flex-none items-center text-marke no-underline hover:text-marke"
-      >
-        <Logo className="h-7 w-[47px]" />
-      </Link>
-      <span className="min-w-0 flex-1 truncate text-base font-semibold">{seitentitel(pfad)}</span>
-      <button
-        type="button"
-        onClick={oeffnen}
-        aria-label="Volltextsuche"
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text"
-      >
-        <Icon name="search" className="text-[24px]" />
-      </button>
-      <Benutzermenue kompakt />
-      <Ladebalken />
-    </header>
-  )
-}
 
 /**
  * Seiteninhalt mit eigener Suspense-Grenze: Suspendiert etwas darin (z. B. react-pdf beim Laden),

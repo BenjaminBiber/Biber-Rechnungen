@@ -55,8 +55,6 @@ const kostenProMonat: Partial<AuswertungKachel> = {
 export const dashboards: DashboardDefinition[] = [
   {
     id: dashboardIds.ueberblick,
-    name: 'Überblick',
-    reihenfolge: 0,
     istMobil: false,
     version: 1,
     uebersprungeneKacheln: 0,
@@ -89,8 +87,6 @@ export const dashboards: DashboardDefinition[] = [
   },
   {
     id: dashboardIds.mobil,
-    name: 'Mobil',
-    reihenfolge: 1,
     istMobil: true,
     version: 1,
     uebersprungeneKacheln: 0,

@@ -1,13 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import type { DashboardDefinition, DashboardSpeichern } from '../src/api/typen'
 
-/** Wartet auf das `PUT /api/dashboards/{id}` (nicht die Reihenfolge) und liefert seinen Körper. */
+/** Wartet auf das `PUT /api/dashboards/{id}` und liefert seinen Körper. */
 function speichernAnfrage(page: Page) {
   return page
-    .waitForRequest((r) => {
-      const pfad = new URL(r.url()).pathname
-      return r.method() === 'PUT' && /^\/api\/dashboards\/[^/]+$/.test(pfad) && !pfad.endsWith('/reihenfolge')
-    })
+    .waitForRequest((r) => r.method() === 'PUT' && /^\/api\/dashboards\/[^/]+$/.test(new URL(r.url()).pathname))
     .then((r) => r.postDataJSON() as DashboardSpeichern)
 }
 
@@ -44,6 +41,9 @@ async function ziehen(page: Page, von: { x: number; y: number }, nach: { x: numb
 
 const ansage = (page: Page) => page.locator('main p[aria-live="polite"]')
 
+/** Höhe einer Rasterzeile samt Abstand (56 px + 16 px). */
+const ZEILE = 72
+
 test.describe('Dashboard-Editor', () => {
   test.skip(({ isMobile }) => isMobile, 'Der Editor ist nur am Desktop da; mobil gibt es keinen Knopf „Bearbeiten“')
 
@@ -79,8 +79,9 @@ test.describe('Dashboard-Editor', () => {
     await panel.getByRole('button', { name: 'Schließen' }).click()
     await expect(panel).toBeHidden()
 
-    // Ziehen am Griff um gut zwei Spalten nach rechts; erst wenn die Kachel im Bild ist und das Raster nach dem
-    // Schließen des Panels wieder still steht.
+    // Ziehen am Griff nach oben rechts neben „Document Intelligence“ (vier Spalten breit, drei Zeilen darüber); erst
+    // wenn die Kachel im Bild ist und das Raster nach dem Schließen des Panels wieder still steht. Allein in ihrer
+    // Zeile nach rechts gezogen, rückte die Kachel beim Loslassen wieder an den linken Rand.
     await kachel.scrollIntoViewIfNeeded()
     await stillstand(kachel)
     const vorher = await kasten(kachel)
@@ -89,9 +90,10 @@ test.describe('Dashboard-Editor', () => {
     await ziehen(
       page,
       { x: griff.x + griff.width / 2, y: griff.y + griff.height / 2 },
-      { x: griff.x + griff.width / 2 + spalte * 2.3, y: griff.y + griff.height / 2 },
+      { x: griff.x + griff.width / 2 + spalte * 4.3, y: griff.y + griff.height / 2 - ZEILE * 3 },
     )
-    await expect.poll(async () => (await kasten(kachel)).x).toBeGreaterThan(vorher.x + spalte)
+    // Die Zeile prüft der gespeicherte Stand unten: die Seite wird kürzer und scrollt, die Lage im Fenster sagt nichts.
+    await expect.poll(async () => (await kasten(kachel)).x).toBeGreaterThan(vorher.x + spalte * 3)
 
     // Größe an der Ecke unten rechts: zwei Spalten breiter.
     await kachel.scrollIntoViewIfNeeded()
@@ -110,7 +112,9 @@ test.describe('Dashboard-Editor', () => {
     const koerper = await anfrage
     const gespeichert = koerper.kacheln.find((k) => k.titel === 'Größte Lieferanten')
     expect(gespeichert).toMatchObject({ auswertung: { gruppierung: 'Korrespondent', anzeige: 'Rangliste', limit: 3 } })
-    expect(gespeichert!.layout.x).toBeGreaterThanOrEqual(2)
+    // Die Kachel steht jetzt in der Zeile von „Document Intelligence“, direkt daneben.
+    const nachbarin = koerper.kacheln.find((k) => k.titel === 'Document Intelligence')!.layout
+    expect(gespeichert!.layout).toMatchObject({ x: nachbarin.x + nachbarin.b, y: nachbarin.y })
     expect(gespeichert!.layout.b).toBeGreaterThanOrEqual(6)
     await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
@@ -149,18 +153,19 @@ test.describe('Dashboard-Editor', () => {
 
     const knopf = page.getByRole('button', { name: 'Kachel Per Tastatur bearbeiten' })
     await expect(knopf).toBeFocused()
-    await page.keyboard.press('ArrowRight')
-    await expect(ansage(page)).toHaveText(/^Spalte 2, Zeile \d+, Breite 3, Höhe 2$/)
+    // Allein in der letzten Zeile: nach oben tauscht die Kachel mit „Document Intelligence“ darüber.
+    await page.keyboard.press('ArrowUp')
+    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 24, Breite 3, Höhe 2$/)
     await expect(knopf).toBeFocused()
     await page.keyboard.press('Shift+ArrowRight')
-    await expect(ansage(page)).toHaveText(/^Spalte 2, Zeile \d+, Breite 4, Höhe 2$/)
+    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 24, Breite 4, Höhe 2$/)
     await expect(knopf).toBeFocused()
 
     const anfrage = speichernAnfrage(page)
     await page.getByRole('button', { name: 'Speichern' }).focus()
     await page.keyboard.press('Enter')
     const gespeichert = (await anfrage).kacheln.find((k) => k.titel === 'Per Tastatur')
-    expect(gespeichert?.layout).toMatchObject({ x: 1, b: 4, h: 2 })
+    expect(gespeichert?.layout).toMatchObject({ x: 0, y: 23, b: 4, h: 2 })
     await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
   })
 
@@ -171,29 +176,29 @@ test.describe('Dashboard-Editor', () => {
     await page.keyboard.press('Shift+ArrowDown')
     await expect(page.getByRole('button', { name: 'Speichern' })).toBeEnabled()
 
-    // Die zweite Sitzung speichert mit der aktuellen Version (derselbe Mock, eigener Aufruf).
+    // Die zweite Sitzung entfernt mit der aktuellen Version „Document Intelligence“ (derselbe Mock, eigener Aufruf).
     const status = await page.evaluate(async () => {
       const liste = (await (await fetch('/api/dashboards')).json()) as DashboardDefinition[]
-      const ueberblick = liste.find((d) => d.name === 'Überblick')!
-      const antwort = await fetch(`/api/dashboards/${ueberblick.id}`, {
+      const desktop = liste.find((d) => !d.istMobil)!
+      const koerper: DashboardSpeichern = {
+        version: desktop.version,
+        kacheln: desktop.kacheln.filter((k) => k.titel !== 'Document Intelligence'),
+      }
+      const antwort = await fetch(`/api/dashboards/${desktop.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: 'Von woanders',
-          istMobil: ueberblick.istMobil,
-          version: ueberblick.version,
-          kacheln: ueberblick.kacheln,
-        }),
+        body: JSON.stringify(koerper),
       })
       return antwort.status
     })
     expect(status).toBe(200)
+    await expect(page.getByRole('button', { name: 'Kachel Document Intelligence bearbeiten' })).toHaveCount(1)
 
     await page.getByRole('button', { name: 'Speichern' }).click()
     const toast = page.getByRole('alert').filter({ hasText: 'Inzwischen von jemand anderem geändert.' })
     await expect(toast).toBeVisible()
     await toast.getByRole('button', { name: 'Neu laden' }).click()
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Von woanders')
+    await expect(page.getByRole('button', { name: 'Kachel Document Intelligence bearbeiten' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Verwerfen' })).toBeVisible()
   })

@@ -157,12 +157,10 @@ public static class ApiRouten
 
     public static class Dashboards
     {
-        /// <summary>GET (Lesen), POST (Admin)</summary>
+        /// <summary>GET (Lesen): Desktop- und Handy-Dashboard</summary>
         public const string Liste = "/api/dashboards";
-        /// <summary>PUT, DELETE (Admin)</summary>
+        /// <summary>PUT (Admin)</summary>
         public const string Einzeln = "/api/dashboards/{id}";
-        /// <summary>PUT: Reihenfolge aller Dashboards (Admin). Das feste Segment gewinnt gegen <c>{id}</c>.</summary>
-        public const string Reihenfolge = "/api/dashboards/reihenfolge";
         /// <summary>GET: Ergebnis einer Auswertungs-Kachel (Lesen)</summary>
         public const string KachelDaten = "/api/dashboards/{id}/kacheln/{kachelId}/daten";
     }

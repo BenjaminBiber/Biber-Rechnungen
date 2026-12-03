@@ -24,7 +24,6 @@ test.describe('Dashboard', () => {
   test('lädt „Überblick“ mit allen Kacheln', async ({ page }) => {
     await page.goto('/?jahr=2026')
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Überblick' })).toHaveAttribute('aria-selected', 'true')
     for (const titel of ['Kosten', 'Kosten im Jahr', 'Offen', 'Überfällig', 'Inbox', 'Zu prüfen']) {
       await expect(page.getByRole('link', { name: new RegExp(`^${titel}:\\s?\\d`) })).toBeVisible()
     }
@@ -34,16 +33,19 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('heading', { level: 2, name: /^Zu prüfen \d/ })).toBeVisible()
   })
 
-  test('Reiter wechseln, Neuladen behält den Reiter, unbekannter Wert fällt zurück', async ({ page }) => {
+  test('Handy-Dashboard nur im Bearbeiten über den Umschalter Desktop | Handy', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await page.getByRole('tab', { name: /^Mobil/ }).click()
-    await expect(page).toHaveURL(/dashboard=/)
-    await page.reload()
-    await expect(page.getByRole('tab', { name: /^Mobil/ })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('heading', { level: 2, name: 'Skonto' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /^Kosten im Jahr:/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Dashboard' })).toHaveCount(0)
 
-    await page.goto('/?jahr=2026&dashboard=unbekannt')
-    await expect(page.getByRole('tab', { name: 'Überblick' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    const umschalter = page.getByRole('group', { name: 'Dashboard' })
+    await expect(umschalter.getByRole('button', { name: 'Desktop' })).toHaveAttribute('aria-pressed', 'true')
+    await umschalter.getByRole('button', { name: 'Handy' }).click()
+    const handy = page.getByRole('figure', { name: 'Handy' })
+    await expect(handy).toBeVisible()
+    await expect(handy.getByRole('button', { name: /^Kachel .+ bearbeiten$/ })).toHaveCount(6)
+    await expect(page.getByRole('heading', { level: 2, name: 'Skonto' })).toHaveCount(0)
   })
 
   test('Klick auf „Zu prüfen“ führt zur gefilterten Belegliste', async ({ page }) => {
