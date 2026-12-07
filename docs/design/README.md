@@ -16,7 +16,8 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 | Datei | Inhalt |
 |---|---|
 | `Login.dc.html` | Anmeldung in fünf Schritten: anmelden, totp, registrieren, freigabe, ersteinrichtung |
-| `Main.dc.html` | Dashboard |
+| `Main.dc.html` | Dashboard (Stand vor „Dashboard – neue Version“) |
+| `dashboard-neu/Main.dc.html`, `Bearbeiten.dc.html`, `Handy.dc.html` | Dashboard – neue Version: lesend, Bearbeitungsmodus, Handy (maßgeblich) |
 | `Belege.dc.html` | Belegliste in drei Darstellungen (Tabelle, kleine Karten, große Karten) |
 | `BelegeKleineKarten.dc.html`, `BelegeGrosseKarten.dc.html` | dieselbe Seite mit anderer Startdarstellung |
 | `BelegDetail.dc.html` | Beleg-Detail mit Viewer und sechs Tabs |
@@ -51,51 +52,72 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 
 ## Dashboard-Baukasten
 
-`Main.dc.html` und `MobilDashboard.dc.html` zeigen das Dashboard im Auslieferungszustand: das Desktop- und das
-Handy-Dashboard (es gibt genau diese zwei). Seit dem Baukasten ist die Anordnung nicht mehr fest – Admins stellen Kacheln, Werte und
-Anzeigeart auf der Seite selbst ein. Für den Bearbeitungsmodus gibt es kein Artboard; maßgeblich sind die Spec
-`docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md` und die Regeln hier. Der Code liegt unter
-`frontend/src/features/dashboard/`.
+Maßgeblich sind die Artboards in `dashboard-neu/` („Dashboard – neue Version“): `Main.dc.html` (Desktop, lesend),
+`Bearbeiten.dc.html` (Bearbeitungsmodus) und `Handy.dc.html` (Handy-Dashboard, 390 px); Bilder davon unter
+`dashboard-neu/vorschau/`. `Main.dc.html` und `MobilDashboard.dc.html` hier im Ordner zeigen den Stand davor.
+Die Anordnung ist nicht fest – Admins stellen Kacheln, Werte und Anzeigeart auf der Seite selbst ein; es gibt genau
+ein Desktop- und ein Handy-Dashboard. Regeln und Verhalten stehen in der Spec
+`docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md`, der Code unter `frontend/src/features/dashboard/`.
 
-- **Kachel:** Karte wie überall (Fläche `karte`, Rand, Radius 12 px) mit Titel, optionalem Link „Belege ansehen“ und
-  eigenem Lade-, Fehler- und Leerzustand. Zwei Arten: Auswertung (Kennzahl × Gruppierung × Zeitraum × Filter ×
-  Anzeigeart) und Fertigkachel (die Spezialkarten aus dem Design, unverändert).
+- **Kachel:** Karte wie überall (Fläche `karte`, Rand, Radius 12 px) mit eigenem Lade-, Fehler- und Leerzustand.
+  Kopf: Titel als Link mit `chevron_right` (führt in die gefilterte Liste), darunter eine graue Unterzeile
+  (z. B. „2026 · nach Kategorie“), rechts ein farbiger Status ohne Hintergrund („5 Belege“ orange, „2 überfällig“
+  rot, „16,71 € möglich“ grün, „Alles in Ordnung“ mit Punkt). Erklärungen stehen im Tooltip am Titel.
+- **Kennzahl-Kacheln:** ruhig, ohne Chip: Titel, große Zahl (Cent kleiner), darunter die Änderung zum Vorjahr als
+  Pfeil mit Prozent und „ggü. Vorjahr“ (bei Beständen die Anzahl Belege). Liefert der Server einen Verlauf (Zahl-Kacheln
+  mit Zeitbezug, nicht „Gesamt“), liegt er als flache Kurve im Hintergrund am unteren Rand. Die ganze
+  Kachel ist ein Link; vorgelesen wird ein Satz mit Wert und Vergleich.
+- **Listen-Kacheln:** eine Zeile je Eintrag, links der Name, rechts genau ein Wert (Betrag, Grund oder Datum); eine
+  zweite Zeile nur für das Fälligkeitsdatum. Keine Chips, keine Icons pro Zeile.
+- **Diagramme:** Achsen mit runden Schritten (höchstens vier Abschnitte), keine Werte an den Balken, gestapelte
+  Segmente mit 2 px Fuge, nur das oberste Segment mit runden Ecken; die Legende beginnt bündig mit der Zeichenfläche.
+  Die Animation läuft nur beim ersten Erscheinen und nie bei reduzierter Bewegung.
 - **Raster:** 12 Spalten, Zeilenhöhe 56 px, Abstand 16 px. Eine Kachel ist genau so hoch wie gespeichert
   (h × 56 px + (h − 1) × 16 px) – in der Anzeige wie im Editor. Passt der Inhalt nicht, bleibt die Überschrift stehen
   und der Inhalt scrollt in der Kachel (schmale Bildlaufleiste, per Tastatur erreichbar).
 - **Schmale Fenster:** Ist der Raster-Container schmaler als 900 px, fließen die Kacheln in einem 6er-Raster in
   Lesereihenfolge (Breite bis 3 → ein Drittel, 4–6 → die Hälfte, ab 7 → voll); die gespeicherte Höhe ist dort nur
-  die Mindesthöhe, die Kachel wächst mit dem Inhalt. Unter 1024 px Fensterbreite erscheint nur das als mobil
-  markierte Dashboard, einspaltig und ebenfalls ohne Scrollen in der Kachel.
+  die Mindesthöhe, die Kachel wächst mit dem Inhalt. Unter 1024 px Fensterbreite erscheint nur das Handy-Dashboard.
+- **Handy:** zwei Spalten; Kacheln bis zur halben Breite (b ≤ 6) stehen paarweise, breitere über die volle Breite.
+  Kopf mit „Dashboard“ und dem Zeitraum als 44 px großem Knopf mit runden Vor-/Zurück-Knöpfen. Der Monatsverlauf
+  erscheint kompakt: Summe groß, einfarbige Balken, der letzte Monat mit Wert in der Akzentfarbe.
 - **Anzeigearten:** Zahl, Balken, Linie, Ring, Rangliste, Tabelle. Diagrammfarben kommen aus
   `--color-diagramm-1` bis `-8` (`frontend/src/styles/tokens.css`, hell und dunkel), in dieser Reihenfolge; Kategorien
   mit eigener Farbe behalten sie. Jedes Diagramm hat eine `sr-only`-Tabelle; die Änderung zum Vorjahr steht als Pfeil
-  mit Text da, nie nur als Farbe. Die große Zahl skaliert mit der Kachelbreite (`cqi`), damit Beträge nicht
-  abgeschnitten werden.
-- **Seitenkopf:** Es gibt genau ein Desktop- und ein Handy-Dashboard, deshalb keine Auswahl. Rechts stehen
-  „Bearbeiten“, der Umschalter Monat/Quartal/Jahr und die Jahreswahl. Im Bearbeiten-Modus steht dort nur ein
-  Segment-Umschalter „Desktop | Handy“ (Icons `desktop_windows`, `smartphone`), gesperrt, solange es ungespeicherte
-  Änderungen gibt.
-- **Bearbeiten:** Leiste über dem Raster bzw. Handy (Kachel hinzufügen, Verwerfen, Speichern). Jede Kachel hat
-  eine Lasche mittig auf der Oberkante zum Ziehen und unten rechts einen Griff für die Größe; der Platzhalter beim
-  Ziehen ist die Akzentfarbe mit 15 % Deckkraft. Die gewählte Kachel bekommt einen Umriss in der Akzentfarbe. Das Panel rechts ist
-  das schmale Seitenpanel (400 px) ohne eigene Vorschau – jede Änderung erscheint sofort an der Kachel im Raster.
-  Die Felder stehen in Abschnitten (Allgemein, Daten, Gruppen, Darstellung, Filter, Position und Größe), kurze
-  Auswahlen paarweise nebeneinander; die Anzeigeart wählt man über Icon-Kacheln, die Richtung über einen
-  Segment-Umschalter. „Kachel löschen“ steht unten fest in voller Breite.
-- **Handy-Dashboard bearbeiten:** Statt des Rasters steht ein Handy-Mockup (Bildschirm 390 px wie
-  `MobilDashboard.dc.html`, Rahmen mit abgerundeten Ecken, Statusleiste mit Dynamic Island, mobile Kopfzeile,
-  Bottom-Navigation, Home-Indikator), darüber „Auf dem Handy“. Die Kacheln stehen darin einspaltig wie auf dem
-  Handy, mit Zeitraum „Jahr“; der Bereich scrollt im Gerät. Jede Kachel hat oben mittig die Lasche zum Ziehen, die
-  Einfügestelle ist ein 3 px Strich in der Akzentfarbe. Wird es neben dem Panel eng, schrumpft das Gerät als Ganzes
-  (bis 55 %). Im Panel ersetzt „Reihenfolge auf dem Handy“ (Platz n von m, Knöpfe nach oben/unten) den Abschnitt
-  Position und Größe.
+  mit Text da, nie nur als Farbe.
+- **Seitenkopf:** „Dashboard“, darunter „November 2026 · aktualisiert vor 3 Minuten“. Rechts die Zeitraumwahl:
+  Segment Monat | Quartal | Jahr (nur, wenn eine Kachel den Zeitraum `Dashboard` nutzt), Zurück, ein Knopf mit
+  Kalender-Icon und dem Zeitraum (öffnet ein Popover mit Jahreswechsel und Monats-, Quartals- oder Jahresraster),
+  Vor (gesperrt in der Zukunft), daneben der Icon-Knopf „Dashboard anpassen“ (`edit`, nur Admins am Desktop). Die
+  Wahl steht in der URL (`zeitraum`, `jahr`, `monat`).
+- **Bearbeiten, Leiste:** in einer Zeile Titel, Segment „Desktop | Handy“ (gesperrt bei ungespeicherten
+  Änderungen), „Kachel hinzufügen“, Rückgängig/Wiederholen (Icon-Knöpfe, auch Strg+Z / Strg+Y außerhalb von
+  Eingabefeldern), rechts „n ungespeicherte Änderungen“ mit orangem Punkt, „Verwerfen“ und „Speichern“.
+- **Bearbeiten, Raster:** hinter den Kacheln die zwölf Spalten als hellgraue Streifen. Beim Überfahren bekommt eine
+  Kachel einen gestrichelten Umriss, die Lasche zum Ziehen mittig auf der Oberkante und die Griffe; die gewählte
+  einen durchgezogenen Umriss in der Akzentfarbe, Griffe (10 px, weiß mit Akzentrand) an allen Kanten und Ecken,
+  rechts unten das Etikett „8 × 6“ und oben rechts eine kleine Leiste (Ziehen, Duplizieren, Löschen). Gezogen wird
+  am Kopf der Kachel. Am Ende eine gestrichelte Fläche „Kachel hinzufügen“ über die volle Breite (zwei Zeilen hoch).
+- **Bearbeiten, Panel:** 352 px breit, schwebt rechts über der Fläche (Schatten `popover`, Radius 12 px) und klebt
+  beim Scrollen 16 px unter dem Fensterrand; das Raster bleibt so breit wie vorher. Kopf „Kachel bearbeiten“ mit
+  „Auswertung · Balken“ bzw. „Fertigkachel“. Felder: Titel, Darstellung (Icon-Kacheln, unpassende ausgegraut mit
+  Grund darunter), Daten (Kennzahl, Nebenkennzahl, Zeitraum, Schalter „Vergleich mit dem Vorjahr“), Gruppen
+  (Gruppierung, Unterteilung, Limit, Schalter „Leere Gruppe ausblenden“). „Filter“ und „Position und Größe“ sind
+  zugeklappt und nennen ihren Stand („Eingang · alle Belegarten“, „8 × 6“). Unten „Kachel löschen“ (rot, ohne
+  Fläche) und „Fertig“. Auswahlen sind Radix-Selects (`components/ui/select.tsx`), Schalter `components/ui/switch.tsx`.
+- **Handy-Dashboard bearbeiten:** Statt des Rasters steht ein Handy-Mockup (Bildschirm 390 px, Rahmen mit
+  abgerundeten Ecken, Statusleiste mit Dynamic Island, mobile Kopfzeile, Bottom-Navigation, Home-Indikator),
+  darüber „Auf dem Handy“. Die Kacheln stehen darin einspaltig in der Reihenfolge des Handys; der Bereich scrollt im
+  Gerät. Jede Kachel hat oben mittig die Lasche zum Ziehen, die Einfügestelle ist ein 3 px Strich in der
+  Akzentfarbe. Wird es eng, schrumpft das Gerät als Ganzes (bis 55 %). Im Panel steht „Reihenfolge auf dem Handy“
+  (aufgeklappt, Platz n von m, Knöpfe nach oben/unten) statt Position und Größe.
 - **Verschieben:** Eine Zeile sind die Kacheln mit derselben Oberkante. Verlässt eine Kachel ihre Zeile, rücken die
   übrigen nach links auf und wachsen von links reihum in den frei gewordenen Platz; am Ziel weichen überlappende
   Kacheln nach unten aus. Danach rücken alle Kacheln nach oben und links auf. Waagerecht in der eigenen Zeile
   verschieben heißt umsortieren. Größe ändern füllt nichts auf: Überlappendes rutscht nach unten, frei gewordener
   Platz bleibt frei.
-- **Ohne Maus:** Lage und Größe lassen sich im Panel über Icon-Knöpfe (Gruppen „Verschieben“ und „Größe“, Name als
-  `aria-label` und Tooltip) und Zahlenfelder ändern; jede Änderung wird angesagt (`aria-live`).
+- **Ohne Maus:** Pfeiltasten auf einer Kachel verschieben sie, mit Umschalt ändern sie die Größe, Eingabe öffnet das
+  Panel. Dort lassen sich Lage und Größe auch über Icon-Knöpfe (Gruppen „Verschieben“ und „Größe“) und Zahlenfelder
+  ändern; jede Änderung wird angesagt (`aria-live`), ebenso Rückgängig und Wiederholen.
 - **Neue Anzeigeart oder Fertigkachel:** in `anzeigen/registry.ts` bzw. `kachel/FertigKachel.tsx` eintragen, die
   Regeln in `regeln.ts` gegen `docs/api/kachel-regeln.json` halten und eine Vorlage in `editor/katalog.ts` ergänzen.
