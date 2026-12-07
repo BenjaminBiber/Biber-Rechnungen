@@ -241,7 +241,8 @@ public sealed class MigrationTests(ApiFabrik fabrik)
         var handy = await AltesDashboardEinfuegenAsync(db, "Unterwegs", 1, mobil: true);
         await AltesDashboardEinfuegenAsync(db, "Ccc", 2, mobil: false);
 
-        await migrator.MigrateAsync();
+        // Nur bis hierher: „DashboardsNeuesLayout“ danach löscht beide (eigener Test).
+        await migrator.MigrateAsync("ZweiDashboards");
 
         (await db.Dashboards.AsNoTracking().OrderBy(d => d.IstMobil).Select(d => d.Id).ToListAsync())
             .ShouldBe([erstes, handy]);
@@ -251,6 +252,33 @@ public sealed class MigrationTests(ApiFabrik fabrik)
 
         (await db.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM dashboard ORDER BY reihenfolge").ToListAsync())
             .ShouldBe(["Überblick", "Mobil"]);
+    }
+
+    [Fact]
+    public async Task DashboardsNeuesLayout_entfernt_gespeicherte_Dashboards_genau_einmal()
+    {
+        await using var datenbank = await FrischeDatenbank.AnlegenAsync(fabrik);
+        await using var db = datenbank.Kontext();
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("ZweiDashboards");
+        db.Dashboards.AddRange(
+            new Dashboard { Id = Guid.NewGuid(), IstMobil = false, Version = 7, GeaendertAm = DateTimeOffset.UtcNow },
+            new Dashboard { Id = Guid.NewGuid(), IstMobil = true, Version = 3, GeaendertAm = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync();
+
+        (await db.Dashboards.CountAsync()).ShouldBe(0);
+
+        // Danach angelegte oder angepasste Dashboards bleiben: Die Migration läuft kein zweites Mal.
+        var spaeter = new Dashboard { Id = Guid.NewGuid(), IstMobil = false, Version = 2, GeaendertAm = DateTimeOffset.UtcNow };
+        db.Dashboards.Add(spaeter);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await db.Database.MigrateAsync();
+
+        (await db.Dashboards.AsNoTracking().Select(d => d.Id).ToListAsync()).ShouldBe([spaeter.Id]);
     }
 
     [Fact]
