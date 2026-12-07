@@ -16,8 +16,8 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 | Datei | Inhalt |
 |---|---|
 | `Login.dc.html` | Anmeldung in fünf Schritten: anmelden, totp, registrieren, freigabe, ersteinrichtung |
-| `Main.dc.html` | Dashboard (Stand vor „Dashboard – neue Version“) |
-| `dashboard-neu/Main.dc.html`, `Bearbeiten.dc.html`, `Handy.dc.html` | Dashboard – neue Version: lesend, Bearbeitungsmodus, Handy (maßgeblich) |
+| `Main.dc.html` | Dashboard |
+| `DashboardBearbeiten.dc.html` | Dashboard im Bearbeitungsmodus |
 | `Belege.dc.html` | Belegliste in drei Darstellungen (Tabelle, kleine Karten, große Karten) |
 | `BelegeKleineKarten.dc.html`, `BelegeGrosseKarten.dc.html` | dieselbe Seite mit anderer Startdarstellung |
 | `BelegDetail.dc.html` | Beleg-Detail mit Viewer und sechs Tabs |
@@ -52,9 +52,9 @@ Die Werte der Platzhalter und die **Beispieldaten** stehen unten in `renderVals(
 
 ## Dashboard-Baukasten
 
-Maßgeblich sind die Artboards in `dashboard-neu/` („Dashboard – neue Version“): `Main.dc.html` (Desktop, lesend),
-`Bearbeiten.dc.html` (Bearbeitungsmodus) und `Handy.dc.html` (Handy-Dashboard, 390 px); Bilder davon unter
-`dashboard-neu/vorschau/`. `Main.dc.html` und `MobilDashboard.dc.html` hier im Ordner zeigen den Stand davor.
+Maßgeblich sind `Main.dc.html` (Desktop, lesend), `DashboardBearbeiten.dc.html` (Bearbeitungsmodus) und
+`MobilDashboard.dc.html` (Handy-Dashboard, 390 px) aus dem Mockup „Dashboard – neue Version“; Bilder davon unter
+`vorschau/`. Den Stand davor zeigt die Git-Historie.
 Die Anordnung ist nicht fest – Admins stellen Kacheln, Werte und Anzeigeart auf der Seite selbst ein; es gibt genau
 ein Desktop- und ein Handy-Dashboard. Regeln und Verhalten stehen in der Spec
 `docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md`, der Code unter `frontend/src/features/dashboard/`.
