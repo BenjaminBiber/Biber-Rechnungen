@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Dashboard – Bearbeiten</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Material+Symbols+Outlined&amp;display=block">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2F2D86}a:hover{color:#24226B}
+.material-symbols-outlined{font-size:20px;line-height:1;vertical-align:-5px}
+.card{background:#FFFFFF;border:1px solid #E3E6EB;border-radius:12px;box-sizing:border-box;box-shadow:0 1px 2px rgba(21,25,34,.04)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #D5D9E0;background:#FFFFFF;color:#151922;font:500 14px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#F0F2F5;color:#151922}
+.btn-p{background:#2F2D86;border-color:#2F2D86;color:#FFFFFF}.btn-p:hover{background:#24226B;color:#FFFFFF}
+.chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:11px;font:500 12px 'IBM Plex Sans',sans-serif;white-space:nowrap}
+.t-orange{background:#FDF0E3;color:#A44A06}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:#5E6676}
+.h2{margin:0;font:600 16px 'IBM Plex Sans',sans-serif;color:#151922}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#E9ECF1}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;font:500 13px 'IBM Plex Sans',sans-serif;color:#4A5262;cursor:pointer}
+.ib{display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#4A5262;cursor:pointer}.ib:hover{background:#F0F2F5}
+.gr{position:absolute;width:10px;height:10px;box-sizing:border-box;border:2px solid #2F2D86;border-radius:3px;background:#FFFFFF}
+.lbl{display:block;margin-bottom:4px;font:500 12px 'IBM Plex Sans',sans-serif;color:#4A5262}
+.sek{margin:0;font:600 11px 'IBM Plex Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#4A5262}
+.sel{display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;box-sizing:border-box;padding:0 6px 0 10px;border:1px solid #D5D9E0;border-radius:8px;background:#FFFFFF;font:400 14px 'IBM Plex Sans',sans-serif;color:#151922;cursor:pointer}
+.opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px;border:1px solid #E3E6EB;border-radius:8px;background:#FFFFFF;font:400 13px 'IBM Plex Sans',sans-serif;color:#4A5262;cursor:pointer}
+@media (max-width:1000px){.panel{position:static!important;width:auto!important;margin:0 16px 24px}.raster{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:auto!important}.raster>*{grid-row:auto!important;grid-column:1/-1!important}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; line-height: 1.35; color: #151922; background: #F4F5F7">
+  <div style="flex: 0 0 auto; display: flex; background: #34334F"><dc-import name="Sidebar" active="dashboard" hint-size="240px,900px"></dc-import></div>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="Topbar" hint-size="100%,64px"></dc-import>
+    <div style="position: relative; flex: 1; display: flex; flex-direction: column">
+      <main style="width: 100%; box-sizing: border-box; padding: 28px 32px 36px; display: flex; flex-direction: column; gap: 20px">
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+          <h1 style="margin: 0 4px 0 0; font-size: 22px; font-weight: 600; line-height: 1.25">Dashboard</h1>
+          <div class="seg" role="group" aria-label="Dashboard">
+            <button type="button" aria-pressed="true" style="background: #FFFFFF; color: #151922; box-shadow: 0 1px 2px rgba(0,0,0,0.12)"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px">desktop_windows</span>Desktop</button>
+            <button type="button" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px">smartphone</span>Handy</button>
+          </div>
+          <button type="button" class="btn"><span class="material-symbols-outlined" aria-hidden="true">add</span>Kachel hinzufügen</button>
+          <div role="group" aria-label="Verlauf" style="display: inline-flex; align-items: center; height: 36px; box-sizing: border-box; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF; overflow: hidden">
+            <button type="button" aria-label="Rückgängig" title="Rückgängig (Strg Z)" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 100%; padding: 0; border: 0; border-right: 1px solid #E3E6EB; background: transparent; color: #151922; cursor: pointer"><span class="material-symbols-outlined" aria-hidden="true">undo</span></button>
+            <button type="button" aria-label="Wiederholen" title="Wiederholen (Strg Y)" disabled="true" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 100%; padding: 0; border: 0; background: transparent; color: #C9CED6"><span class="material-symbols-outlined" aria-hidden="true">redo</span></button>
+          </div>
+          <span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #4A5262"><span style="width: 7px; height: 7px; border-radius: 50%; background: #D0761C"></span>2 ungespeicherte Änderungen</span>
+          <a href="Main.dc.html" class="btn">Verwerfen</a>
+          <a href="Main.dc.html" class="btn btn-p"><span class="material-symbols-outlined" aria-hidden="true">check</span>Speichern</a>
+        </div>
+
+        <div style="padding-bottom: 72px; background: repeating-linear-gradient(to right, rgba(47,45,134,0.055) 0, rgba(47,45,134,0.055) calc((100% - 176px) / 12), transparent calc((100% - 176px) / 12), transparent calc((100% - 176px) / 12 + 16px))">
+          <div class="raster" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 56px; gap: 16px">
+
+            <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="6">
+              <div class="card" style="position: relative; grid-column: span 2; grid-row: span 2; container-type: inline-size; display: flex; flex-direction: column; min-width: 0; padding: 14px 16px 0; outline: {{ k.umriss }}; outline-offset: 2px; cursor: grab">
+                <span aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; overflow: hidden; border-radius: 0 0 11px 11px; color: {{ k.graph }}">
+                  <svg viewBox="0 0 100 40" preserveAspectRatio="none" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; mask-image: linear-gradient(to bottom, #000 0%, transparent 100%)"><path d="{{ k.flaeche }}" style="fill: currentColor; opacity: 0.24"></path></svg>
+                  <svg viewBox="0 0 100 40" preserveAspectRatio="none" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%"><path d="{{ k.linie }}" style="fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.6; vector-effect: non-scaling-stroke"></path></svg>
+                </span>
+                <sc-if value="{{ k.hover }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; top: -11px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; width: 40px; height: 20px; border-radius: 10px; border: 1px solid #C9CED6; background: #FFFFFF; color: #4A5262; box-shadow: 0 1px 2px rgba(0,0,0,0.12)"><span class="material-symbols-outlined" style="font-size: 16px; transform: rotate(90deg)">drag_indicator</span></span></sc-if>
+                <span style="position: relative; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #4A5262">
+                  <sc-if value="{{ k.hasDot }}" hint-placeholder-val="{{ false }}"><span style="flex: none; width: 7px; height: 7px; border-radius: 50%; background: #D0761C"></span></sc-if>
+                  {{ k.label }}
+                </span>
+                <span class="num" style="position: relative; display: flex; align-items: baseline; margin-top: 4px; color: {{ k.fg }}"><span style="font-size: min(26px, 18cqi); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15">{{ k.main }}</span><span style="font-size: 15px; font-weight: 500; color: {{ k.restFg }}">{{ k.rest }}</span></span>
+                <span class="num muted" style="position: relative; display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px">
+                  <sc-if value="{{ k.hasDelta }}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 2px; font-weight: 500; color: #A44A06"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 14px">trending_up</span>{{ k.delta }}</span></sc-if>
+                  {{ k.sub }}
+                </span>
+              </div>
+            </sc-for>
+
+            <section class="card" aria-labelledby="t-kosten" style="position: relative; grid-column: span 8; grid-row: span 6; display: flex; flex-direction: column; min-width: 0; padding: 20px; outline: 2px solid #2F2D86; outline-offset: 2px">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; cursor: grab">
+                <div>
+                  <h2 id="t-kosten" class="h2">Gesamtkosten pro Monat</h2>
+                  <p class="muted" style="margin: 2px 0 0; font-size: 13px">2026 · nach Kategorie</p>
+                </div>
+                <div role="toolbar" aria-label="Kachel" style="flex: none; display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF; overflow: hidden">
+                  <button type="button" aria-label="Verschieben" title="Zum Verschieben ziehen" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 100%; padding: 0; border: 0; border-right: 1px solid #E3E6EB; background: transparent; color: #4A5262; cursor: grab"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px">drag_indicator</span></button>
+                  <button type="button" aria-label="Duplizieren" title="Duplizieren" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 100%; padding: 0; border: 0; border-right: 1px solid #E3E6EB; background: transparent; color: #4A5262; cursor: pointer"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px">content_copy</span></button>
+                  <button type="button" aria-label="Löschen" title="Löschen" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 100%; padding: 0; border: 0; background: transparent; color: #4A5262; cursor: pointer"><span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px">delete</span></button>
+                </div>
+              </div>
+              <div role="img" aria-label="Vorschau der Kachel: gestapelte Balken je Monat 2026" style="display: flex; gap: 10px">
+                <div class="num muted" style="flex: none; width: 46px; height: 240px; display: flex; flex-direction: column-reverse; font-size: 11px">
+                  <div style="flex: none; height: 28.5714%; display: flex; align-items: flex-end; justify-content: flex-end"><span style="transform: translateY(50%)">0 €</span></div>
+                  <div style="flex: none; height: 28.5714%; display: flex; align-items: flex-end; justify-content: flex-end"><span style="transform: translateY(50%)">1.000 €</span></div>
+                  <div style="flex: none; height: 28.5714%; display: flex; align-items: flex-end; justify-content: flex-end"><span style="transform: translateY(50%)">2.000 €</span></div>
+                  <div style="flex: none; height: 28.5714%; display: flex; align-items: flex-end; justify-content: flex-end"><span style="transform: translateY(50%)">3.000 €</span></div>
+                </div>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+                  <div style="height: 240px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); background: repeating-linear-gradient(to top, #E3E6EB 0, #E3E6EB 1px, transparent 1px, transparent 28.5714%)">
+                    <sc-for list="{{ monate }}" as="m" hint-placeholder-count="12">
+                      <div style="position: relative; height: 100%; display: flex; flex-direction: column-reverse; align-items: center">
+                        <sc-for list="{{ m.teile }}" as="t" hint-placeholder-count="5">
+                          <div style="flex: none; box-sizing: border-box; width: 60%; max-width: 36px; height: {{ t.h }}px; background: {{ t.farbe }}; border-top: {{ t.rand }}; border-radius: {{ t.radius }}"></div>
+                        </sc-for>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div class="muted" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); font-size: 11.5px; text-align: center">
+                    <span>Jan</span><span>Feb</span><span>Mär</span><span>Apr</span><span>Mai</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Okt</span><span>Nov</span><span>Dez</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; padding-left: 56px; font-size: 12px; color: #4A5262">
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #2F2D86"></span>Software &amp; Hosting</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5B8DEF"></span>Telekommunikation</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #E3893B"></span>Bürobedarf</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #1F8A70"></span>Fahrzeug</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #9AA4B5"></span>Hardware</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #CFCEEA"></span>Sonstiges</span>
+              </div>
+              <span class="gr" aria-hidden="true" style="top: -8px; left: -8px; cursor: nwse-resize"></span>
+              <span class="gr" aria-hidden="true" style="top: -8px; left: calc(50% - 5px); cursor: ns-resize"></span>
+              <span class="gr" aria-hidden="true" style="top: -8px; right: -8px; cursor: nesw-resize"></span>
+              <span class="gr" aria-hidden="true" style="top: calc(50% - 5px); left: -8px; cursor: ew-resize"></span>
+              <span class="gr" aria-hidden="true" style="top: calc(50% - 5px); right: -8px; cursor: ew-resize"></span>
+              <span class="gr" aria-hidden="true" style="bottom: -8px; left: -8px; cursor: nesw-resize"></span>
+              <span class="gr" aria-hidden="true" style="bottom: -8px; left: calc(50% - 5px); cursor: ns-resize"></span>
+              <span class="gr" aria-hidden="true" style="bottom: -8px; right: -8px; cursor: nwse-resize"></span>
+              <span class="num" style="position: absolute; right: 16px; bottom: -13px; display: flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: #2F2D86; color: #FFFFFF; font-size: 11px; font-weight: 600" title="Breite × Höhe im Raster">8 × 6</span>
+            </section>
+
+            <section class="card" aria-labelledby="t-top" style="grid-column: span 4; grid-row: span 6; display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 20px">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; margin-bottom: 10px">
+                <h2 id="t-top" class="h2">Top-Korrespondenten</h2>
+              </div>
+              <sc-for list="{{ top }}" as="t" hint-placeholder-count="5">
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; padding: 8px 0">
+                  <span style="display: flex; align-items: center; gap: 10px">
+                    <span style="flex: none; width: 30px; height: 30px; border-radius: 7px; background: {{ t.bg }}; color: {{ t.fg }}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">{{ t.ini }}</span>
+                    <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.name }}</span>
+                    <span class="num" style="font-weight: 600">{{ t.sum }}</span>
+                  </span>
+                  <span style="height: 6px; border-radius: 3px; background: #EEF0F3; margin-left: 40px"><span style="display: block; height: 6px; border-radius: 3px; width: {{ t.pct }}%; background: #2F2D86"></span></span>
+                </div>
+              </sc-for>
+            </section>
+
+            <button type="button" style="grid-column: 1 / -1; grid-row: span 2; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px dashed #C9CED6; border-radius: 12px; background: rgba(255,255,255,0.6); font: 500 14px 'IBM Plex Sans', sans-serif; color: #4A5262; cursor: pointer"><span class="material-symbols-outlined" aria-hidden="true">add</span>Kachel hinzufügen</button>
+
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel" aria-label="Kachel bearbeiten" style="position: absolute; top: 84px; right: 32px; bottom: 24px; width: 352px; box-sizing: border-box; display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; box-shadow: 0 16px 40px rgba(20, 26, 42, 0.18)">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px 16px">
+          <div style="flex: 1; min-width: 0"><h2 class="h2">Kachel bearbeiten</h2><p class="muted" style="margin: 1px 0 0; font-size: 13px">Auswertung · Balken</p></div>
+          <button type="button" class="ib" aria-label="Schließen"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+        </div>
+        <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 16px">
+          <div>
+            <label class="lbl" for="kachel-titel">Titel</label>
+            <input id="kachel-titel" type="text" value="Gesamtkosten pro Monat" style="width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF; font: 400 14px 'IBM Plex Sans', sans-serif; color: #151922">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <h3 class="sek">Darstellung</h3>
+            <div role="radiogroup" aria-label="Anzeigeart" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+              <button type="button" role="radio" aria-checked="false" aria-disabled="true" class="opt" style="opacity: 0.45; cursor: not-allowed"><span class="material-symbols-outlined" aria-hidden="true">pin</span>Zahl</button>
+              <button type="button" role="radio" aria-checked="true" class="opt" style="border-color: #2F2D86; background: #F1F1F9; color: #2F2D86; font-weight: 500"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Balken</button>
+              <button type="button" role="radio" aria-checked="false" class="opt"><span class="material-symbols-outlined" aria-hidden="true">show_chart</span>Linie</button>
+              <button type="button" role="radio" aria-checked="false" aria-disabled="true" class="opt" style="opacity: 0.45; cursor: not-allowed"><span class="material-symbols-outlined" aria-hidden="true">donut_large</span>Ring</button>
+              <button type="button" role="radio" aria-checked="false" aria-disabled="true" class="opt" style="opacity: 0.45; cursor: not-allowed"><span class="material-symbols-outlined" aria-hidden="true">format_list_numbered</span>Rangliste</button>
+              <button type="button" role="radio" aria-checked="false" class="opt"><span class="material-symbols-outlined" aria-hidden="true">table</span>Tabelle</button>
+            </div>
+            <p class="muted" style="margin: 0; font-size: 12px">Zahl, Ring und Rangliste passen nicht zu „Monat“.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <h3 class="sek">Daten</h3>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <div><span class="lbl">Kennzahl</span><button type="button" class="sel" aria-haspopup="listbox" aria-label="Kennzahl: Brutto">Brutto<span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">expand_more</span></button></div>
+              <div><span class="lbl">Nebenkennzahl</span><button type="button" class="sel" aria-haspopup="listbox" aria-label="Nebenkennzahl: Keine">Keine<span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">expand_more</span></button></div>
+            </div>
+            <div><span class="lbl">Zeitraum</span><button type="button" class="sel" aria-haspopup="listbox" aria-label="Zeitraum: Gewähltes Jahr">Gewähltes Jahr<span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">expand_more</span></button></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+              <span id="lbl-vorjahr">Vergleich mit dem Vorjahr</span>
+              <button type="button" role="switch" aria-checked="true" aria-labelledby="lbl-vorjahr" style="position: relative; flex: none; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: #2F2D86; cursor: pointer"><span style="position: absolute; top: 2px; left: 18px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></button>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <h3 class="sek">Gruppen</h3>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <div><span class="lbl">Gruppierung</span><button type="button" class="sel" aria-haspopup="listbox" aria-label="Gruppierung: Monat">Monat<span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">expand_more</span></button></div>
+              <div><span class="lbl">Unterteilung</span><button type="button" class="sel" aria-haspopup="listbox" aria-label="Unterteilung: Kategorie">Kategorie<span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">expand_more</span></button></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <button type="button" aria-expanded="false" style="display: flex; align-items: center; gap: 10px; height: 42px; padding: 0; border: 0; border-top: 1px solid #E3E6EB; background: transparent; font: 400 14px 'IBM Plex Sans', sans-serif; color: #151922; cursor: pointer; text-align: left"><span class="sek" style="flex: none">Filter</span><span class="muted" style="flex: 1; min-width: 0; font-size: 13px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Eingang · alle Belegarten</span><span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">chevron_right</span></button>
+            <button type="button" aria-expanded="false" style="display: flex; align-items: center; gap: 10px; height: 42px; padding: 0; border: 0; border-top: 1px solid #E3E6EB; background: transparent; font: 400 14px 'IBM Plex Sans', sans-serif; color: #151922; cursor: pointer; text-align: left"><span class="sek" style="flex: none">Position und Größe</span><span class="num muted" style="flex: 1; min-width: 0; font-size: 13px; text-align: right">8 × 6</span><span class="material-symbols-outlined" aria-hidden="true" style="color: #5E6676">chevron_right</span></button>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid #E3E6EB">
+          <button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 8px; background: transparent; font: 500 14px 'IBM Plex Sans', sans-serif; color: #B42318; cursor: pointer"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Kachel löschen</button>
+          <span style="flex: 1"></span>
+          <button type="button" class="btn btn-p">Fertig</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const farben = ['#2F2D86', '#5B8DEF', '#E3893B', '#1F8A70', '#9AA4B5', '#CFCEEA'];
+    const reihen = [
+      [452, 184, 312, 540, 0, 218],
+      [452, 179, 96, 610, 1240, 142],
+      [468, 184, 148, 420, 0, 306],
+      [468, 192, 402, 388, 0, 174],
+      [468, 184, 88, 702, 386, 96],
+      [471, 184, 126, 455, 0, 260],
+      [471, 188, 233, 512, 0, 188],
+      [471, 184, 94, 620, 1790, 142],
+      [489, 184, 318, 388, 0, 210],
+      [489, 184, 142, 470, 214, 165],
+      [489, 186, 264, 534, 0, 231],
+      [0, 0, 0, 0, 0, 0]
+    ];
+    const proEuro = 240 / 3500;
+    const summen = reihen.map((werte) => werte.reduce((a, w) => a + w, 0));
+    const monate = reihen.map((werte) => {
+      const teile = werte.map((w, k) => ({ w, farbe: farben[k] })).filter((t) => t.w > 0);
+      return {
+        teile: teile.map((t, k) => ({
+          h: Math.round(t.w * proEuro * 10) / 10,
+          farbe: t.farbe,
+          rand: k === teile.length - 1 ? '0 none' : '2px solid #FFFFFF',
+          radius: k === teile.length - 1 ? '4px 4px 0 0' : '0'
+        }))
+      };
+    });
+
+    // Verlauf im Hintergrund der Kennzahl-Kacheln: weiche Kurve über die Werte, darunter die Fläche (viewBox 100 × 40)
+    const kurve = (werte) => {
+      const max = Math.max(...werte), min = Math.min(...werte), spanne = max - min || 1;
+      const p = werte.map((w, i) => [i / (werte.length - 1) * 100, 5 + (1 - (w - min) / spanne) * 27]);
+      let d = 'M' + p[0][0].toFixed(1) + ',' + p[0][1].toFixed(1);
+      for (let i = 1; i < p.length; i++) {
+        const mitte = ((p[i - 1][0] + p[i][0]) / 2).toFixed(1);
+        d += ' C' + mitte + ',' + p[i - 1][1].toFixed(1) + ' ' + mitte + ',' + p[i][1].toFixed(1) + ' ' + p[i][0].toFixed(1) + ',' + p[i][1].toFixed(1);
+      }
+      return { linie: d, flaeche: d + ' L100,40 L0,40 Z' };
+    };
+    const kostenMonat = summen.slice(0, 11);
+    const kostenJahr = kostenMonat.map((_, i) => kostenMonat.slice(0, i + 1).reduce((a, w) => a + w, 0));
+    const kpi = (label, main, rest, sub, werte, mehr) => ({ label, main, rest, sub, fg: '#151922', restFg: '#4A5262', graph: '#2F2D86', hasDelta: false, delta: '', hasDot: false, hover: false, umriss: '0 none', ...kurve(werte), ...mehr });
+    return {
+      monate,
+      kpis: [
+        kpi('Kosten', '1.704', ',00 €', 'ggü. Vorjahr', kostenMonat, { hasDelta: true, delta: '5,8 %' }),
+        kpi('Kosten im Jahr', '20.845', ',00 €', 'ggü. Vorjahr', kostenJahr, { hasDelta: true, delta: '9,7 %', hover: true, umriss: '2px dashed #8F8DC8' }),
+        kpi('Offen', '2.418', ',40 €', '9 Belege', [1890, 2240, 2010, 1760, 2120, 2530, 2380, 1950, 2210, 2640, 2418]),
+        kpi('Überfällig', '412', ',30 €', '2 Belege · seit 28.10.', [0, 0, 180, 180, 0, 95, 95, 0, 178, 178, 412], { fg: '#B42318', restFg: '#B42318', graph: '#B42318' }),
+        kpi('Inbox', '12', '', 'Belege', [4, 7, 3, 9, 6, 11, 8, 5, 9, 14, 12]),
+        kpi('Zu prüfen', '5', '', 'mit offenem Befund', [2, 3, 1, 4, 2, 3, 6, 4, 3, 4, 5], { hasDot: true, graph: '#D0761C' })
+      ],
+      top: [
+        { ini: 'AB', name: 'Autohaus Brenner GmbH', sum: '5.639,00 €', pct: 100, bg: '#DDF0EA', fg: '#145C4B' },
+        { ini: 'HS', name: 'Hostwerk Süd GmbH', sum: '5.188,00 €', pct: 92, bg: '#E7E7F4', fg: '#2F2D86' },
+        { ini: 'HN', name: 'Hardwareversand Nord GmbH', sum: '3.630,00 €', pct: 64, bg: '#EEF0F3', fg: '#4A5262' },
+        { ini: 'BK', name: 'Bürowelt Krämer KG', sum: '2.223,00 €', pct: 39, bg: '#FDF0E3', fg: '#A44A06' },
+        { ini: 'NT', name: 'Netzfunk Telekom AG', sum: '2.033,00 €', pct: 36, bg: '#E1F3F4', fg: '#0E6168' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
