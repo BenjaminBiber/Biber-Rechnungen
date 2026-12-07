@@ -173,6 +173,9 @@ Genau eines der beiden Unterobjekte ist gesetzt, passend zu `Art`.
 
 - **Standard-Dashboards:** Ist die Tabelle leer, legt `DashboardsDienst` beim ersten Lesen „Überblick“ und „Mobil“
   an (`StandardDashboards`). Ein Migrations-Seed scheidet aus, weil die Integrationstests alle Tabellen leeren.
+- **Neues Standard-Layout:** Die Migration `DashboardsNeuesLayout` löscht einmalig beide gespeicherten Dashboards;
+  beim nächsten Lesen entstehen sie mit dem Layout von „Dashboard – neue Version“ neu. Eigene Anpassungen davor gehen
+  verloren (so entschieden); spätere bleiben, weil die Migration je Datenbank nur einmal läuft.
 - **Tolerantes Lesen:** Kacheln werden einzeln gelesen. Eine unlesbare Kachel wird übersprungen und in
   `UebersprungeneKacheln` gezählt; der Editor warnt vor dem Speichern.
 - **Speichern:** `PUT` schickt die bekannte `Version` mit. Weicht sie ab, antwortet der Server mit 409; die
