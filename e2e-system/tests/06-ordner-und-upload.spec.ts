@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { mailSenden, mailsImOrdner } from '../hilfen/mail'
 import {
   ADMIN_SITZUNG,
   aufVorgaengeWarten,
@@ -25,34 +24,6 @@ test('Datei in den Eingangsordner → Beleg entsteht, Eingang ist danach leer', 
   expect(vorgang.dateiname).toBe('scanner-ordner.pdf')
   expect((await belegLesen(page.request, vorgang.belegId!)).id).toBe(vorgang.belegId)
   expect(eingangDateien()).toEqual([])
-})
-
-test('Mail mit PDF-Anhang → Beleg mit Quelle E-Mail, Mail liegt in „Verarbeitet“; ohne Anhang → „Ohne Beleg“', async ({ page }) => {
-  await einstellungenSetzen(page.request, 'mail', { aktiv: true, abrufintervallMinuten: 1 })
-  const bekannte = new Set((await vorgaenge(page.request)).map((v) => v.id))
-
-  await mailSenden('Rechnung per Mail E2E', [
-    { dateiname: 'rechnung-mail.pdf', inhalt: await einfachesPdf('Mail-Import E2E'), typ: 'application/pdf' },
-  ])
-  await mailSenden('Nur eine Frage, kein Beleg')
-
-  const abruf = await page.request.post('/api/einstellungen/mail/jetzt-abrufen')
-  expect(abruf.ok(), await abruf.text()).toBeTruthy()
-
-  const neue = await aufVorgaengeWarten(page.request, (v) => !bekannte.has(v.id) && v.quelle === 'Mail', 2)
-  const mitAnhang = neue.find((v) => v.dateiname === 'rechnung-mail.pdf')
-  expect(mitAnhang?.status).toBe('Fertig')
-  const ohneAnhang = neue.find((v) => v.status === 'OhneBeleg')
-  expect(ohneAnhang).toBeTruthy()
-
-  // Quelle E-Mail steht am Beleg und in seiner Historie.
-  expect((await belegLesen(page.request, mitAnhang!.belegId!)).quelle).toBe('Mail')
-  await page.goto(`/belege/${mitAnhang!.belegId}/historie`)
-  await expect(page.getByRole('listitem').filter({ hasText: 'Importiert aus E-Mail: rechnung-mail.pdf' })).toBeVisible()
-
-  await expect.poll(() => mailsImOrdner('Verarbeitet')).toContain('Rechnung per Mail E2E')
-  await expect.poll(() => mailsImOrdner('Ohne Beleg')).toContain('Nur eine Frage, kein Beleg')
-  expect(await mailsImOrdner('INBOX')).toEqual([])
 })
 
 test('foto.heic hochladen → abgelehnt mit Meldung und Benachrichtigung in der Glocke', async ({ page }) => {

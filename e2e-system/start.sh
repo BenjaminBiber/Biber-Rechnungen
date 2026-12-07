@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut und startet das komplette System samt Nachbildungen (azure-mock, mail, werkzeug) mit leeren Volumes.
+# Baut und startet das komplette System samt Nachbildungen (azure-mock, werkzeug) mit leeren Volumes.
 # Aufruf aus beliebigem Ordner: bash e2e-system/start.sh
 set -euo pipefail
 
