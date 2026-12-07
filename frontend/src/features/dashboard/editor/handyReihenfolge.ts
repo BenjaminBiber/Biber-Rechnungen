@@ -35,6 +35,45 @@ export function umsortieren(kacheln: Kachel[], id: string, ziel: number): Kachel
   return stapeln(liste)
 }
 
+/** Platz einer Kachel in der Liste des Handys: Oberkante und Höhe in Pixeln. */
+export type Kasten = { oben: number; hoehe: number }
+
+/**
+ * Stelle (0 … Anzahl), vor der eine gezogene Kachel eingefügt würde: vor der ersten Kachel, deren Mitte unter dem
+ * Zeiger liegt, sonst am Ende. `kaesten` sind die Plätze der Kacheln in Lesereihenfolge, in denselben Koordinaten
+ * wie `y`.
+ */
+export function einfuegestelle(kaesten: readonly Kasten[], y: number): number {
+  const stelle = kaesten.findIndex(({ oben, hoehe }) => y < oben + hoehe / 2)
+  return stelle < 0 ? kaesten.length : stelle
+}
+
+/** Platz (ab 0), den die Kachel von Platz `alt` einnimmt, wenn sie vor der Stelle `einfuegen` abgelegt wird. */
+export function platzNachEinfuegen(alt: number, einfuegen: number): number {
+  return einfuegen > alt ? einfuegen - 1 : einfuegen
+}
+
+/**
+ * Wohin die Kachel auf Platz `platz` ausweicht, während eine andere von Platz `von` auf Platz `nach` gezogen wird:
+ * −1 um deren Höhe nach oben (sie rückt in die Lücke), +1 nach unten (sie macht Platz), 0 gar nicht.
+ */
+export function ausweichen(platz: number, von: number, nach: number): -1 | 0 | 1 {
+  if (von < platz && platz <= nach) return -1
+  if (nach <= platz && platz < von) return 1
+  return 0
+}
+
+/**
+ * Oberkante des Platzes, auf dem eine Kachel landet, die von Platz `von` auf Platz `nach` gezogen wird: Die Kacheln
+ * dazwischen rücken um ihre Höhe samt `abstand` in die Lücke, die Kachel selbst an ihnen vorbei.
+ */
+export function zielOberkante(kaesten: readonly Kasten[], abstand: number, von: number, nach: number): number {
+  let oben = kaesten[von].oben
+  for (let i = von + 1; i <= nach; i++) oben += kaesten[i].hoehe + abstand
+  for (let i = nach; i < von; i++) oben -= kaesten[i].hoehe + abstand
+  return oben
+}
+
 /** Text der Ansage nach dem Umsortieren auf dem Handy, z. B. „Platz 2 von 6“. */
 export function platzText(kacheln: readonly Kachel[], id: string): string {
   return `Platz ${platzVon(kacheln, id) + 1} von ${kacheln.length}`

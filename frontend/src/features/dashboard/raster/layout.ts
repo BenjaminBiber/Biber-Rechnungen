@@ -1,9 +1,24 @@
 import type { CSSProperties } from 'react'
 import type { Kachel, KachelLayout } from '@/api/typen'
+import { kachelRegeln } from '../regeln'
 
 /** Kacheln in Lesereihenfolge: zeilenweise von oben nach unten, innerhalb einer Zeile von links nach rechts. */
 export function lesereihenfolge(kacheln: readonly Kachel[]): Kachel[] {
   return [...kacheln].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)
+}
+
+/** Maße des 12er-Rasters am Desktop in Pixeln: Zeilenhöhe und Abstand (lesend per CSS, im Editor per Raster-Bibliothek). */
+export const RASTER_ZEILE = 56
+export const RASTER_ABSTAND = 16
+
+/** Größe einer Kachel in Pixeln, wenn das Raster `rasterBreite` breit ist. */
+export function kachelGroesse({ b, h }: KachelLayout, rasterBreite: number): { breite: number; hoehe: number } {
+  const { spalten } = kachelRegeln.layout
+  const spalte = (rasterBreite - (spalten - 1) * RASTER_ABSTAND) / spalten
+  return {
+    breite: Math.round(b * spalte + (b - 1) * RASTER_ABSTAND),
+    hoehe: h * RASTER_ZEILE + (h - 1) * RASTER_ABSTAND,
+  }
 }
 
 /** Platz im 12er-Raster als CSS-Grid-Linien (Layout zählt ab 0, CSS ab 1). */

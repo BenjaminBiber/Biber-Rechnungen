@@ -44,30 +44,40 @@ test('Editor: alle Vorlagen ins Desktop-Dashboard, speichern, neu laden, Handy u
 
   try {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
     const umschalter = page.getByRole('group', { name: 'Dashboard' })
     await expect(umschalter.getByRole('button', { name: 'Desktop' })).toHaveAttribute('aria-pressed', 'true')
 
-    const hinzufuegen = page.getByRole('button', { name: 'Kachel hinzufügen' })
-    for (const vorlage of vorlagen) {
+    // Zwei Knöpfe „Kachel hinzufügen“: in der Leiste oben und als Fläche am Ende des Rasters.
+    const hinzufuegen = page.getByRole('button', { name: 'Kachel hinzufügen' }).first()
+    // Jede neue Kachel öffnet ihre Einstellungen in einem modalen Dialog.
+    const dialog = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
+    for (const [nr, vorlage] of vorlagen.entries()) {
       await hinzufuegen.click()
       const katalog = page.getByRole('dialog', { name: 'Kachel hinzufügen' })
       await katalog.getByRole('button', { name: new RegExp(`^${vorlage}`) }).click()
       await expect(katalog).toBeHidden()
+      await expect(dialog.getByLabel('Titel')).toBeFocused()
+      // Der Dialog der letzten Kachel bleibt offen: Titel ändern, breiter machen.
+      if (nr < vorlagen.length - 1) {
+        await dialog.getByRole('button', { name: 'Fertig' }).click()
+        await expect(dialog).toBeHidden()
+      }
     }
-    await expect(page.locator('[data-kachel]')).toHaveCount(anzahl + vorlagen.length)
+    await expect(page.locator('.raster-bearbeiten [data-kachel]')).toHaveCount(anzahl + vorlagen.length)
 
-    // Die zuletzt hinzugefügte Kachel ist gewählt: Titel ändern, breiter machen.
-    const panel = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
-    await panel.getByLabel('Titel').fill('Texterkennung')
-    await panel.getByRole('button', { name: 'Breiter' }).click()
+    // „Document Intelligence“ ist eine Fertigkachel: ohne Reiter, Position und Größe stehen direkt unter dem Titel.
+    await dialog.getByLabel('Titel').fill('Texterkennung')
+    await dialog.getByRole('button', { name: 'Breiter' }).click()
     await expect(page.locator('main p[aria-live="polite"]')).toContainText('Breite')
+    await dialog.getByRole('button', { name: 'Fertig' }).click()
+    await expect(dialog).toBeHidden()
     // Mit ungespeicherten Änderungen sperrt der Umschalter.
     await expect(umschalter.getByRole('button', { name: 'Handy' })).toBeDisabled()
 
     await page.getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dashboard anpassen' })).toBeVisible()
 
     const desktop = await gespeichert(page.request)
     expect(desktop.kacheln).toHaveLength(anzahl + vorlagen.length)
@@ -82,7 +92,7 @@ test('Editor: alle Vorlagen ins Desktop-Dashboard, speichern, neu laden, Handy u
     await expect(page.getByText('konnte nicht geladen werden')).toHaveCount(0)
 
     // Handy-Dashboard: im Handy die erste Kachel per Tastatur einen Platz nach unten, speichern.
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
     await umschalter.getByRole('button', { name: 'Handy' }).click()
     const handy = page.getByRole('figure', { name: 'Handy' })
     const erste = handy.getByRole('button', { name: /^Kachel .+ bearbeiten$/ }).first()

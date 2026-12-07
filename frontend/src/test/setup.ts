@@ -20,8 +20,10 @@ configure({ asyncUtilTimeout: 3000 })
 // jsdom kennt kein Scrollen; der Router stellt die Scroll-Position wieder her.
 window.scrollTo = () => {}
 
-// jsdom kennt weder Pointer-Capture noch scrollIntoView; Radix-Select (Auswahlfelder) braucht beides.
+// jsdom kennt weder Pointer-Capture noch scrollIntoView; Radix-Select (Auswahlfelder) braucht beides, der
+// Handy-Editor des Dashboards fängt den Zeiger beim Ziehen einer Kachel.
 Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.setPointerCapture ??= () => {}
 Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
 

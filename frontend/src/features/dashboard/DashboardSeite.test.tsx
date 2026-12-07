@@ -390,14 +390,15 @@ describe('Dashboard', () => {
     expect(await artKnopf('Handy')).toBeEnabled()
 
     await userEvent.click(kosten)
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    await userEvent.type(within(panel).getByLabelText('Titel'), ' neu')
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    await userEvent.type(within(dialog).getByLabelText('Titel'), ' neu')
+    // Der Dialog ist modal: Erst nach „Fertig“ ist die Seite dahinter wieder erreichbar.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
     const handy = await artKnopf('Handy')
     await waitFor(() => expect(handy).toBeDisabled())
     expect(handy).toHaveAccessibleDescription('Erst speichern oder verwerfen')
     // Das aktive bleibt bedienbar, damit der Fokus nicht verloren geht.
     expect(await artKnopf('Desktop')).toBeEnabled()
-    await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     const frage = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' })
     expect(frage).toHaveTextContent('Die ungespeicherten Änderungen am Desktop-Dashboard gehen verloren.')
@@ -406,7 +407,7 @@ describe('Dashboard', () => {
     expect(screen.getByRole('button', { name: /^Zeitraum wählen: / })).toBeInTheDocument()
   })
 
-  it('Bearbeiten (Admin): Kacheln wählen, Vorschau inert, „Verwerfen“ ohne Änderung beendet den Modus', async () => {
+  it('Bearbeiten (Admin): Kachel öffnen, Vorschau inert, „Verwerfen“ ohne Änderung beendet den Modus', async () => {
     renderDashboard()
     await mobilBearbeiten()
     const knoepfe = await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
@@ -422,12 +423,16 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('button', { name: 'Dashboard anpassen' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
 
-    // Wahl einer Kachel: `aria-pressed` und sichtbarer Rahmen.
+    // Ein Klick öffnet die Einstellungen; solange bleibt die Kachel hervorgehoben.
+    expect(knoepfe[2]).toHaveAttribute('aria-haspopup', 'dialog')
     await userEvent.click(knoepfe[2])
-    expect(knoepfe[2]).toHaveAttribute('aria-pressed', 'true')
-    expect(knoepfe[0]).toHaveAttribute('aria-pressed', 'false')
-    // Die Vorschau ist inert: ihre Links sind nicht erreichbar.
+    await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
     const offen = document.querySelector(`[data-kachel="${kachelIds.mobilOffen}"]`)!
+    expect(offen).toHaveAttribute('data-gewaehlt')
+    expect(document.querySelectorAll('[data-kachel][data-gewaehlt]')).toHaveLength(1)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(offen).not.toHaveAttribute('data-gewaehlt'))
+    // Die Vorschau ist inert: ihre Links sind nicht erreichbar.
     expect(offen.querySelector('[inert]')).not.toBeNull()
 
     // Ohne Änderungen endet „Verwerfen“ den Modus sofort.
@@ -439,7 +444,7 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('group', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('Handy-Dashboard im Editor: bearbeitet im Handy, Panel mit Reihenfolge statt Lage', async () => {
+  it('Handy-Dashboard im Editor: bearbeitet im Handy, Dialog mit Reihenfolge statt Lage', async () => {
     renderDashboard()
     await mobilBearbeiten()
     const handy = await screen.findByRole('figure', { name: 'Handy' })
@@ -461,27 +466,37 @@ describe('Dashboard', () => {
     expect(within(handy).queryByRole('navigation')).not.toBeInTheDocument()
     expect(within(handy).queryByRole('button', { name: 'Volltextsuche' })).not.toBeInTheDocument()
 
-    // Ein Klick im Handy wählt die Kachel; das Panel zeigt ihren Platz statt Spalte, Zeile und Größe.
+    // Ein Klick im Handy öffnet den Dialog; der Reiter zeigt den Platz statt Spalte, Zeile und Größe.
     await userEvent.click(within(handy).getByRole('button', { name: 'Kachel Inbox bearbeiten' }))
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    const reihenfolge = within(panel).getByRole('region', { name: 'Reihenfolge auf dem Handy' })
-    expect(within(panel).queryByRole('region', { name: 'Position und Größe' })).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(dialog).queryByRole('tab', { name: 'Position und Größe' })).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Reihenfolge' }))
+    const reihenfolge = within(dialog).getByRole('tabpanel', { name: 'Reihenfolge' })
     expect(within(reihenfolge).getByText('Platz 1 von 6')).toBeInTheDocument()
     expect(within(reihenfolge).getByRole('button', { name: 'Nach oben' })).toBeDisabled()
     await userEvent.click(within(reihenfolge).getByRole('button', { name: 'Nach unten' }))
     expect(await within(reihenfolge).findByText('Platz 2 von 6')).toBeInTheDocument()
-    const reihe = within(handy).getAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
-    expect(reihe.slice(0, 2).map((k) => k.getAttribute('aria-label'))).toEqual([
-      'Kachel Zu prüfen bearbeiten',
-      'Kachel Inbox bearbeiten',
-    ])
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
+    // Der Dialog sagt den neuen Platz selbst an – die Seite dahinter ist solange verborgen.
+    expect(
+      within(dialog)
+        .getAllByText('Platz 2 von 6')
+        .some((e) => e.getAttribute('aria-live') === 'polite'),
+    ).toBe(true)
+    // Die Vorschau im Dialog ist so breit wie die Kachel auf dem Handy.
+    expect(dialog.querySelector<HTMLElement>('[data-vorschau]')).toHaveStyle({ width: '358px' })
 
-    // Änderungen im Panel erscheinen sofort im Handy.
-    const titel = within(panel).getByLabelText('Titel')
+    // Änderungen im Dialog wirken sofort auf den Entwurf: das Handy dahinter zeigt sie nach „Fertig“.
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Inhalt' }))
+    const titel = within(dialog).getByLabelText('Titel')
     await userEvent.clear(titel)
     await userEvent.type(titel, 'Posteingang')
-    expect(await within(handy).findByRole('button', { name: 'Kachel Posteingang bearbeiten' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+    const reihe = await waitFor(() => within(handy).getAllByRole('button', { name: /^Kachel .+ bearbeiten$/ }))
+    expect(reihe.slice(0, 2).map((k) => k.getAttribute('aria-label'))).toEqual([
+      'Kachel Zu prüfen bearbeiten',
+      'Kachel Posteingang bearbeiten',
+    ])
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
   })
 
   it('Handy-Dashboard mit der Tastatur: Pfeil hoch und runter verschieben um einen Platz, mit Ansage', async () => {
@@ -504,11 +519,12 @@ describe('Dashboard', () => {
     expect(await screen.findByText('Platz 3 von 6')).toBeInTheDocument()
 
     await userEvent.keyboard('{Enter}')
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    expect(within(panel).getByText('Platz 3 von 6')).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Reihenfolge' }))
+    expect(within(dialog).getByText('Platz 3 von 6')).toBeInTheDocument()
   })
 
-  it('Bearbeiten nur mit der Tastatur: Pfeiltasten, Ansage, Eingabe öffnet das Panel', async () => {
+  it('Bearbeiten nur mit der Tastatur: Pfeiltasten, Ansage, Eingabe öffnet den Dialog', async () => {
     // Raster (nur beim Desktop-Dashboard) mit den Kacheln des Handy-Dashboards: zwei halbe Kacheln je Zeile.
     db.dashboards[0] = { ...db.dashboards[0], kacheln: structuredClone(db.dashboards[1].kacheln) }
     renderDashboard()
@@ -528,24 +544,48 @@ describe('Dashboard', () => {
     expect(await screen.findByText(/^Spalte 7, Zeile 1, Breite 6, Höhe 3$/)).toBeInTheDocument()
 
     await userEvent.keyboard('{Enter}')
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    expect(within(panel).getByLabelText('Höhe')).toHaveValue(3)
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Position und Größe' }))
+    expect(within(dialog).getByLabelText('Höhe')).toHaveValue(3)
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Kachel Inbox bearbeiten' })).toHaveFocus())
   })
 
-  it('Raster im Bearbeitungsmodus: Leiste an der gewählten Kachel, Fläche „Kachel hinzufügen“ am Ende', async () => {
+  it('Raster im Bearbeitungsmodus: Menü an jeder Kachel, Fläche „Kachel hinzufügen“ am Ende', async () => {
     renderDashboard()
     await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Kachel Kosten bearbeiten' }))
-    const leiste = screen.getByRole('group', { name: 'Kachel Kosten' })
-    expect(within(leiste).getByRole('button', { name: 'Duplizieren' })).toBeInTheDocument()
-    // Größe der gewählten Kachel als Etikett (nur sichtbar; angesagt wird die Lage).
-    const kachel = document.querySelector('[data-kachel][data-gewaehlt]')!
-    expect(kachel).toHaveTextContent('2 × 2')
+    const menueOeffnen = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Aktionen für Kachel Kosten' }))
+      return screen.findByRole('menu')
+    }
+    // Keine Leiste, keine Lasche und keine Griffe an den Kanten mehr: die Aktionen stehen im Menü der Kachel.
+    expect(screen.queryByRole('group', { name: 'Kachel Kosten' })).not.toBeInTheDocument()
+    let menue = await menueOeffnen()
+    expect(within(menue).getAllByRole('menuitem')).toHaveLength(3)
 
-    await userEvent.click(within(leiste).getByRole('button', { name: 'Löschen' }))
-    expect(screen.queryByRole('button', { name: 'Kachel Kosten bearbeiten' })).not.toBeInTheDocument()
+    // „Bearbeiten“ öffnet denselben Dialog wie ein Klick auf die Kachel.
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Bearbeiten' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(dialog).getByLabelText('Titel')).toHaveValue('Kosten')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+
+    // „Duplizieren“ stellt eine Kopie ans Ende und öffnet sie.
+    menue = await menueOeffnen()
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Duplizieren' }))
+    dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(dialog).getByLabelText('Titel')).toHaveValue('Kosten (Kopie)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+    expect(await screen.findByRole('button', { name: 'Kachel Kosten (Kopie) bearbeiten' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Kachel Kosten (Kopie) bearbeiten' })).not.toBeInTheDocument(),
+    )
+
+    menue = await menueOeffnen()
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Löschen' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Kachel Kosten bearbeiten' })).not.toBeInTheDocument(),
+    )
     expect(screen.getByText('1 ungespeicherte Änderung')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(await screen.findByRole('button', { name: 'Kachel Kosten bearbeiten' })).toBeInTheDocument()

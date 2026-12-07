@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Kachel } from '@/api/typen'
-import { kompaktPosition, kompaktSpalten, lesereihenfolge, rasterPosition, rasterVariablen } from './layout'
+import {
+  kachelGroesse,
+  kompaktPosition,
+  kompaktSpalten,
+  lesereihenfolge,
+  rasterPosition,
+  rasterVariablen,
+} from './layout'
 
 const kachel = (id: string, x: number, y: number): Kachel => ({
   id,
@@ -18,6 +25,13 @@ describe('layout', () => {
 
   it('übersetzt das Layout in Grid-Linien ab 1', () => {
     expect(rasterPosition({ x: 8, y: 2, b: 4, h: 5 })).toEqual({ gridColumn: '9 / span 4', gridRow: '3 / span 5' })
+  })
+
+  it('Größe in Pixeln: Spalten und Zeilen samt der Abstände dazwischen', () => {
+    // 1136 px breites Raster: zwölf Spalten zu 80 px mit elf Abständen zu 16 px.
+    expect(kachelGroesse({ x: 0, y: 0, b: 2, h: 2 }, 1136)).toEqual({ breite: 176, hoehe: 128 })
+    expect(kachelGroesse({ x: 4, y: 2, b: 12, h: 6 }, 1136)).toEqual({ breite: 1136, hoehe: 416 })
+    expect(kachelGroesse({ x: 0, y: 0, b: 1, h: 1 }, 1136)).toEqual({ breite: 80, hoehe: 56 })
   })
 
   it.each([
