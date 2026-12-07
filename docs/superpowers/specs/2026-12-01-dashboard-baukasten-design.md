@@ -132,10 +132,16 @@ AuswertungErgebnisDto
   Zeilen[]            Schluessel, Bezeichnung, Id?, Farbe?, Logo?, Wert, Nebenwert?, Vorjahr?, AnzahlBelege, Teile[]
   Summe, SummeVorjahr?, AenderungProzent?, AnzahlBelege
   Mehrfachzuordnung, Hinweise[]
+  Verlauf?            Aufgelaufen, Punkte[] (Monat, Wert)
 ```
 
 Besondere Schlüssel: `ohne` (leere Gruppe), `sonstige` (Top-N-Rest), `gesamt` (Gruppierung `Keine`). `Farbe` liefert
 der Server nur für Kategorien; alle anderen Gruppen färbt die Oberfläche über die Tokens `--color-diagramm-1…8`.
+
+`Verlauf` gibt es nur für Zahl-Kacheln mit Zeitbezug: bei Jahres-Zeiträumen (Jahr, Vorjahr, Jahr bis heute) die
+aufgelaufenen Werte je Monat ab Januar, sonst die letzten zwölf Monate bis zum Ende des Zeitraums, jeweils höchstens
+bis zum Stichtag. Die Kachel zeichnet daraus die Kurve im Hintergrund; Kacheln mit Zeitraum „Gesamt“ (z. B. die
+Bestände Offen und Überfällig) haben keinen.
 
 ### Drill-down
 
@@ -182,7 +188,7 @@ Genau eines der beiden Unterobjekte ist gesetzt, passend zu `Art`.
 | --- | --- | --- | --- |
 | GET | `/api/dashboards` | Lesen | `DashboardDefinitionDto[]`: zuerst Desktop, dann Handy |
 | PUT | `/api/dashboards/{id}` | Admin | `{ version, kacheln }` → `DashboardDefinitionDto`, 409 bei alter Version |
-| GET | `/api/dashboards/{id}/kacheln/{kachelId}/daten?zeitraum&jahr` | Lesen | `AuswertungErgebnisDto` |
+| GET | `/api/dashboards/{id}/kacheln/{kachelId}/daten?zeitraum&jahr&stichtag` | Lesen | `AuswertungErgebnisDto` |
 | POST | `/api/auswertung/abfrage` | Lesen | `AuswertungErgebnisDto` |
 
 Die Anzeige lädt jede Kachel einzeln per GET: So hat jede ihren eigenen Lade- und Fehlerzustand, und der Service
@@ -193,39 +199,55 @@ Entwurf per POST. Beide Wege rufen dieselbe Abfrage auf.
 
 ### Anzeigen
 
-- **Seitenkopf:** Am Desktop immer das Desktop-Dashboard, ohne Auswahl. Umschalter Monat/Quartal/Jahr (nur sichtbar,
-  wenn eine Kachel den Zeitraum `Dashboard` nutzt) und Jahreswahl; „Bearbeiten“ nur für Admins am Desktop. Im
-  Bearbeitungsmodus steht dort nur der Umschalter Desktop | Handy (gesperrt bei ungespeicherten Änderungen).
+Vorlage ist das Mockup „Dashboard – neue Version“ (`docs/design/dashboard-neu/`, Regeln in `docs/design/README.md`).
+
+- **Seitenkopf:** Am Desktop immer das Desktop-Dashboard, ohne Auswahl. Unter dem Titel der gewählte Zeitraum und
+  „aktualisiert vor n Minuten“. Rechts die Zeitraumwahl: Segment Monat | Quartal | Jahr (nur sichtbar, wenn eine
+  Kachel den Zeitraum `Dashboard` nutzt), Zurück/Vor und ein Knopf mit dem Zeitraum, der ein Popover mit
+  Jahreswechsel und Monats-, Quartals- oder Jahresraster öffnet; künftige Zeiträume sind gesperrt. Die Wahl steht in
+  der URL (`zeitraum`, `jahr`, `monat`); der Server rechnet Zeiträume bis zum Ende der Wahl (`stichtag`).
+  „Dashboard anpassen“ nur für Admins am Desktop. Im Bearbeitungsmodus steht dort nur der Umschalter Desktop | Handy
+  (gesperrt bei ungespeicherten Änderungen).
 - **Raster:** CSS-Grid mit 12 Spalten und fester Zeilenhöhe. Der Inhalt einer Kachel scrollt, wenn er nicht passt.
-- **Kachel-Hülle:** Titel, Link „Belege ansehen“, eigener Lade-, Fehler- und Leerzustand, Hinweis-Zeichen mit Text.
+- **Kachel-Hülle:** Titel als Link in die gefilterte Liste (mit Pfeil), Unterzeile, farbiger Status rechts, Tooltip
+  mit Erklärung, eigener Lade-, Fehler- und Leerzustand, Hinweis-Zeichen mit Text.
+- **Kennzahlen:** ohne Chip; große Zahl, darunter die Änderung zum Vorjahr. Liefert der Server einen `Verlauf`
+  (Kosten je Tag bzw. Monat im Zeitraum), liegt er als Kurve im Hintergrund der Kachel.
 - **Anzeigearten:** Jedes Diagramm bringt eine `sr-only`-Tabelle mit. Die Änderung zum Vorjahr erscheint als Pfeil
   mit Text, nie nur als Farbe. Ein Ring mit negativen Werten zeigt einen Hinweis und die Tabelle.
-- **Mobil:** `MobilDashboard` zeigt das mobile Dashboard einspaltig in Lesereihenfolge (oben nach unten, dann links
-  nach rechts).
+- **Mobil:** `MobilDashboard` zeigt das mobile Dashboard zweispaltig in Lesereihenfolge (oben nach unten, dann links
+  nach rechts); Kacheln bis zur halben Breite stehen paarweise.
 
 ### Bearbeiten
 
 - **Entwurf:** Der Bearbeitungsmodus arbeitet auf einer lokalen Kopie des Dashboards. „Speichern“ schreibt sie,
   „Verwerfen“ stellt den gespeicherten Stand wieder her. Neue Serverdaten ersetzen den Entwurf nicht. Wer mit
   ungespeicherten Änderungen die Seite verlässt, wird gefragt.
+- **Verlauf:** Jede Änderung ist ein Schritt, der sich rückgängig machen und wiederholen lässt (Knöpfe in der Leiste,
+  Strg+Z / Strg+Y außerhalb von Eingabefeldern; höchstens 100 Schritte). Tippen im Titel derselben Kachel ist ein
+  Schritt; was nichts ändert, ist keiner. Die Leiste nennt die Zahl der Schritte seit dem geladenen Stand
+  („n ungespeicherte Änderungen“), 0, sobald der Entwurf ihm wieder gleicht.
 - **Raster:** Ziehen und Größe ändern mit der Maus über `react-grid-layout` 2.x, nur im Bearbeitungsmodus geladen.
-  Beim Verschieben rückt die verlassene Zeile nach links auf und füllt den frei gewordenen Platz; danach rücken alle
-  Kacheln nach oben und links auf. Größe ändern füllt nichts auf.
+  Gezogen wird am Kopf der Kachel, die Größe an Griffen an allen Kanten und Ecken. Die gewählte Kachel trägt ihre
+  Größe und eine kleine Leiste (Ziehen, Duplizieren, Löschen); am Ende steht eine Fläche „Kachel hinzufügen“. Beim
+  Verschieben rückt die verlassene Zeile nach links auf und füllt den frei gewordenen Platz; danach rücken alle
+  Kacheln nach oben und links auf. Größe ändern füllt nichts auf. Duplizieren stellt eine Kopie („(Kopie)“) ans Ende.
 - **Handy-Dashboard:** Statt des Rasters steht ein Handy (390 px Bildschirm, wird es eng, verkleinert) mit
   Statusleiste, mobiler Kopfzeile, den Kacheln einspaltig in Lesereihenfolge und Bottom-Navigation. Kopfzeile und
   Navigation sind Kulisse (`inert`). Ein Klick wählt die Kachel, an der Lasche zieht man sie auf einen anderen Platz,
   Pfeil hoch/runter verschiebt sie um einen Platz. Umsortiert wird in der Liste; danach steht das Layout als Stapel
   (x = 0, y fortlaufend, Breite und Höhe bleiben). Das Panel zeigt statt Position und Größe „Reihenfolge auf dem
   Handy“ mit Platz und Knöpfen nach oben/unten.
-- **Panel:** Ein Klick auf eine Kachel öffnet rechts das Panel mit Titel, Kennzahl, Nebenkennzahl, Gruppierung,
-  Unterteilung, Zeitraum, Vorjahresvergleich, Limit, Filter und Anzeigeart. Unpassende Anzeigearten sind deaktiviert
-  und nennen den Grund. Position und Größe lassen sich im Panel auch über Felder und Icon-Knöpfe ändern
-  (Tastatur-Alternative).
+- **Panel:** Ein Klick auf eine Kachel öffnet rechts das Panel; es schwebt über der Fläche, statt sie zu stauchen.
+  Reihenfolge: Titel, Darstellung (Anzeigeart), Daten (Kennzahl, Nebenkennzahl, Zeitraum, Vorjahresvergleich),
+  Gruppen (Gruppierung, Unterteilung, Limit, leere Gruppe), zugeklappt Filter und Position und Größe. Unpassende
+  Anzeigearten sind deaktiviert und nennen den Grund. Position und Größe lassen sich auch über Felder und Icon-Knöpfe
+  ändern (Tastatur-Alternative). „Fertig“ schließt das Panel, „Kachel löschen“ entfernt die Kachel.
 - **Vorschau:** Jede Änderung zeigt die Kachel sofort im Raster mit echten Daten, um 300 ms entprellt; das Panel
   hat keine eigene Vorschau.
 - **Katalog:** „Kachel hinzufügen“ bietet Vorlagen für Auswertungen und die Fertigkacheln an.
-- **Leiste:** nur „Kachel hinzufügen“, „Verwerfen“ und „Speichern“; Desktop- und Handy-Dashboard wechselt der
-  Umschalter im Seitenkopf.
+- **Leiste:** „Kachel hinzufügen“, Rückgängig/Wiederholen, Zahl der ungespeicherten Änderungen, „Verwerfen“ und
+  „Speichern“; Desktop- und Handy-Dashboard wechselt der Umschalter im Seitenkopf.
 
 ## 5. Lieferung
 
