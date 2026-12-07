@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type Ref } from 'react'
+import { useId, type ComponentProps, type ReactNode, type Ref } from 'react'
 import { Icon } from '@/components/Icon'
 import { kachelRegeln } from '../regeln'
 
@@ -26,11 +26,14 @@ function GrundKnopf({ grund, children, ...props }: { grund?: string } & Omit<Com
 }
 
 /**
- * Leiste des Bearbeitungsmodus über Raster bzw. Handy: Kachel hinzufügen, Verwerfen und Speichern. Speichern ist ohne
+ * Kopfzeile des Bearbeitungsmodus über Raster bzw. Handy, alles in einer Zeile: Seitentitel, Umschalter Desktop |
+ * Handy, Kachel hinzufügen, Verwerfen und Speichern. Speichern ist ohne
  * Änderung oder mit Fehlern im Entwurf gesperrt; die Fehler stehen als Liste darunter, eine Ablehnung des Servers
  * (400) als Alert.
  */
 export function EditorLeiste({
+  titel,
+  umschalter,
   anzahlKacheln,
   hinzufuegenRef,
   onHinzufuegen,
@@ -42,6 +45,10 @@ export function EditorLeiste({
   onVerwerfen,
   onSpeichern,
 }: {
+  /** Seitentitel (h1) links in der Zeile; die Seite zeigt im Bearbeitungsmodus keinen eigenen Seitenkopf. */
+  titel?: string
+  /** Umschalter Desktop | Handy, steht neben dem Titel. */
+  umschalter?: ReactNode
   anzahlKacheln: number
   hinzufuegenRef?: Ref<HTMLButtonElement>
   onHinzufuegen: () => void
@@ -58,8 +65,10 @@ export function EditorLeiste({
   const voll = anzahlKacheln >= maxKacheln
 
   return (
-    <div className="karte flex flex-col gap-3 px-4 py-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
+        {titel && <h1 className="m-0 mr-2 text-[22px] font-semibold text-text">{titel}</h1>}
+        {umschalter}
         <GrundKnopf
           ref={hinzufuegenRef}
           className="btn"
@@ -70,20 +79,22 @@ export function EditorLeiste({
           Kachel hinzufügen
         </GrundKnopf>
         {voll && <span className="hinweis m-0">Höchstens {maxKacheln} Kacheln je Dashboard.</span>}
-        <button type="button" className="btn ml-auto" onClick={onVerwerfen}>
-          Verwerfen
-        </button>
-        <button
-          type="button"
-          className="btn btn-primaer"
-          onClick={onSpeichern}
-          disabled={!geaendert || fehler.length > 0 || speichertGerade}
-          aria-busy={speichertGerade || undefined}
-          aria-describedby={fehler.length > 0 ? fehlerId : undefined}
-        >
-          <Icon name="check" />
-          Speichern
-        </button>
+        <div className="ml-auto flex items-center gap-3">
+          <button type="button" className="btn" onClick={onVerwerfen}>
+            Verwerfen
+          </button>
+          <button
+            type="button"
+            className="btn btn-primaer"
+            onClick={onSpeichern}
+            disabled={!geaendert || fehler.length > 0 || speichertGerade}
+            aria-busy={speichertGerade || undefined}
+            aria-describedby={fehler.length > 0 ? fehlerId : undefined}
+          >
+            <Icon name="check" />
+            Speichern
+          </button>
+        </div>
       </div>
 
       {uebersprungeneKacheln > 0 && (

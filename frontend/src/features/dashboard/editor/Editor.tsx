@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { istApiFehler } from '@/api/client'
 import { useDashboards, useDashboardSpeichern } from '@/api/dashboards'
 import type { DashboardDefinition, Kachel } from '@/api/typen'
@@ -42,11 +42,17 @@ function problemText(fehler: Record<string, string[]> | undefined, titel: string
  * liegt.
  */
 export default function Editor({
+  titel,
+  umschalter,
   dashboard,
   umgebung,
   onFertig,
   onGeaendert,
 }: {
+  /** Seitentitel; steht mit dem Umschalter in der Zeile der Editor-Aktionen. */
+  titel?: string
+  /** Umschalter Desktop | Handy der Seite. */
+  umschalter?: ReactNode
   dashboard: DashboardDefinition
   umgebung: KachelUmgebung
   onFertig: () => void
@@ -137,6 +143,8 @@ export default function Editor({
   return (
     <div className="flex flex-col gap-4">
       <EditorLeiste
+        titel={titel}
+        umschalter={umschalter}
         anzahlKacheln={entwurf.kacheln.length}
         hinzufuegenRef={hinzufuegenRef}
         onHinzufuegen={() => setKatalogOffen(true)}
