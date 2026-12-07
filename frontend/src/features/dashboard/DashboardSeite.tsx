@@ -96,7 +96,7 @@ export function UebersprungeneKacheln({ anzahl }: { anzahl: number }) {
 /**
  * Das Desktop-Dashboard mit Zeitraum- und Jahreswahl (`onWahl` schreibt sie in die URL). Admins bearbeiten hier
  * direkt (Zustand nur lokal, nicht in der URL); solange zeigt die Kopfzeile statt Zeitraum und Jahr den Umschalter
- * Desktop | Handy – gesperrt, solange der Entwurf ungespeicherte Änderungen hat.
+ * Desktop | Handy – gesperrt, solange der Entwurf ungespeicherte Änderungen hat – zusammen mit den Editor-Aktionen.
  */
 export function DashboardSeite({
   zeitraum,
@@ -124,6 +124,38 @@ export function DashboardSeite({
     setEntwurfGeaendert(false)
   }
   const umgebung = { zeitraum, jahr, heute }
+  const umschalter = bearbeiten && (
+    <ArtUmschalter
+      art={bearbeitet}
+      gesperrt={entwurfGeaendert ? 'Erst speichern oder verwerfen' : undefined}
+      onArt={setBearbeitet}
+    />
+  )
+
+  // Im Bearbeitungsmodus stehen Titel, Umschalter und Editor-Aktionen in einer Zeile (die Leiste des Editors).
+  if (bearbeiten && aktiv)
+    return (
+      <main className="seite flex flex-col gap-5">
+        <Suspense
+          fallback={
+            <>
+              <Seitenkopf titel="Dashboard" className="mb-0" aktionen={umschalter} />
+              <Raster dashboard={aktiv} umgebung={umgebung} />
+            </>
+          }
+        >
+          <Editor
+            key={aktiv.id}
+            titel="Dashboard"
+            umschalter={umschalter}
+            dashboard={aktiv}
+            umgebung={umgebung}
+            onGeaendert={setEntwurfGeaendert}
+            onFertig={bearbeitenBeenden}
+          />
+        </Suspense>
+      </main>
+    )
 
   return (
     <main className="seite flex flex-col gap-5">
@@ -132,11 +164,7 @@ export function DashboardSeite({
         className="mb-0"
         aktionen={
           bearbeiten ? (
-            <ArtUmschalter
-              art={bearbeitet}
-              gesperrt={entwurfGeaendert ? 'Erst speichern oder verwerfen' : undefined}
-              onArt={setBearbeitet}
-            />
+            umschalter
           ) : (
             <>
               {aktiv && istAdmin && (
@@ -201,21 +229,7 @@ export function DashboardSeite({
       {aktiv && (
         <div className="flex flex-col gap-4">
           <UebersprungeneKacheln anzahl={aktiv.uebersprungeneKacheln} />
-          {bearbeiten ? (
-            <Suspense fallback={<Raster dashboard={aktiv} umgebung={umgebung} />}>
-              <Editor
-                key={aktiv.id}
-                dashboard={aktiv}
-                umgebung={umgebung}
-                onGeaendert={setEntwurfGeaendert}
-                onFertig={bearbeitenBeenden}
-              />
-            </Suspense>
-          ) : aktiv.kacheln.length === 0 ? (
-            <KeineKacheln />
-          ) : (
-            <Raster dashboard={aktiv} umgebung={umgebung} />
-          )}
+          {aktiv.kacheln.length === 0 ? <KeineKacheln /> : <Raster dashboard={aktiv} umgebung={umgebung} />}
         </div>
       )}
     </main>
