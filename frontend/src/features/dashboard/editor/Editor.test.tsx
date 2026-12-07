@@ -69,7 +69,7 @@ function renderEditor(dashboard: DashboardDefinition = structuredClone(dashboard
         <Link to="/tags">Andere Seite</Link>
         <Editor
           dashboard={dashboard}
-          umgebung={{ zeitraum: 'Jahr', jahr: 2026, heute: new Date() }}
+          umgebung={{ zeitraum: 'Jahr', jahr: 2026, stichtag: '2026-12-31', heute: new Date() }}
           onFertig={onFertig}
         />
         <ToastBereich />
@@ -249,7 +249,7 @@ describe('Editor', () => {
     await waitFor(() => expect(koerper).toHaveLength(1))
     const neu = koerper[0].kacheln.find((k) => k.titel === 'Größte Lieferanten')
     expect(neu).toMatchObject({ art: 'Auswertung', auswertung: { gruppierung: 'Korrespondent', limit: 5 } })
-    expect(neu?.layout).toMatchObject({ x: 0, b: 4, h: 5 })
+    expect(neu?.layout).toMatchObject({ x: 0, b: 4, h: 6 })
     ende()
   })
 

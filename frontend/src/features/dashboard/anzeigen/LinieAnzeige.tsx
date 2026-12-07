@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { AuswertungKennzahl } from '@/api/typen'
-import { formatZahl } from '@/lib/format'
 import { formatWert } from '../texte'
+import { ACHSE_BREITE, ANIMATION_MS, achsenWert, runderAchse, useErsteAnimation } from './diagramm'
 import { SrTabelle } from './SrTabelle'
 import { TooltipKarte } from './TooltipKarte'
 import { achsenText, type AnzeigeProps } from './typen'
@@ -29,8 +29,13 @@ function LinieTooltip({
 
 /** Verlauf über die Zeitachse; mit Vorjahresvergleich als gestrichelte zweite Linie. */
 export function LinieAnzeige(props: AnzeigeProps) {
-  const { kachel, ergebnis } = props
+  const { titel, kachel, ergebnis } = props
   const { oeffnen, ueber, zeiger } = useZeileOeffnen(props)
+  const animieren = useErsteAnimation(`linie:${titel}`)
+  const achse = runderAchse(
+    ergebnis.zeilen.flatMap((z) => [z.wert, z.vorjahr ?? 0]),
+    kachel.kennzahl === 'Anzahl',
+  )
   const mitVorjahr = ergebnis.zeilen.some((z) => z.vorjahr != null)
   const punkte: Punkt[] = ergebnis.zeilen.map((z) => ({
     name: achsenText(kachel, z, ergebnis.zeilen),
@@ -50,14 +55,23 @@ export function LinieAnzeige(props: AnzeigeProps) {
             onMouseLeave={() => ueber(null)}
           >
             <CartesianGrid vertical={false} stroke="var(--color-linie)" />
-            <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: 'var(--color-schalter-aus)' }} fontSize={11} />
+            <XAxis
+              dataKey="name"
+              tickLine={false}
+              axisLine={{ stroke: 'var(--color-linie)' }}
+              fontSize={11}
+              tick={{ fill: 'var(--color-gedaempft)' }}
+            />
             <YAxis
-              tickFormatter={(v: number) => formatZahl(v, 0)}
-              allowDecimals={kachel.kennzahl !== 'Anzahl'}
+              tickFormatter={achsenWert(kachel.kennzahl)}
+              allowDecimals={false}
+              domain={achse?.domain}
+              ticks={achse?.ticks}
               tickLine={false}
               axisLine={false}
               fontSize={11}
-              width={48}
+              tick={{ fill: 'var(--color-gedaempft)' }}
+              width={ACHSE_BREITE}
             />
             <Tooltip content={<LinieTooltip kennzahl={kachel.kennzahl} />} />
             {mitVorjahr && (
@@ -70,7 +84,15 @@ export function LinieAnzeige(props: AnzeigeProps) {
                 isAnimationActive={false}
               />
             )}
-            <Line dataKey="wert" name={ergebnis.zeitraum.bezeichnung} stroke="var(--color-akzent)" strokeWidth={2} />
+            <Line
+              dataKey="wert"
+              name={ergebnis.zeitraum.bezeichnung}
+              stroke="var(--color-akzent)"
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={animieren}
+              animationDuration={ANIMATION_MS}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>

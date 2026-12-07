@@ -1,5 +1,5 @@
 import type { AuswertungErgebnis, AuswertungKennzahl } from '@/api/typen'
-import { formatEuro, formatProzent, formatZahl } from '@/lib/format'
+import { formatDatum, formatEuro, formatProzent, formatZahl } from '@/lib/format'
 
 export const kennzahlText: Record<AuswertungKennzahl, string> = {
   Brutto: 'Brutto',
@@ -29,4 +29,23 @@ export function belegeText(anzahl: number): string {
 /** Farbe der n-ten Reihe ohne eigene Farbe (`--color-diagramm-1…8`, danach von vorn). */
 export function diagrammFarbe(index: number): string {
   return `var(--color-diagramm-${(index % 8) + 1})`
+}
+
+/** „28.10.“ aus „2026-10-28“: kurzes Datum für Listenzeilen, das Jahr steht im Tooltip. */
+export function kurzDatum(iso: string): string {
+  return formatDatum(iso).slice(0, 6)
+}
+
+/** Tage von `heute` (lokales Datum) bis zum Datum „JJJJ-MM-TT“. */
+export function tageBis(iso: string, heute: Date): number {
+  const [j, m, t] = iso.split('-').map(Number)
+  const von = Date.UTC(heute.getFullYear(), heute.getMonth(), heute.getDate())
+  return Math.round((Date.UTC(j, m - 1, t) - von) / 86_400_000)
+}
+
+/** Beträge und Rechnungsnummer für Tooltips: „Rechnung 2026-48817 · 264,00 €“. */
+export function belegKurz(e: { rechnungsnummer?: string | null; brutto?: number | null }): string {
+  return [e.rechnungsnummer ? `Rechnung ${e.rechnungsnummer}` : null, e.brutto != null ? formatEuro(e.brutto) : null]
+    .filter(Boolean)
+    .join(' · ')
 }

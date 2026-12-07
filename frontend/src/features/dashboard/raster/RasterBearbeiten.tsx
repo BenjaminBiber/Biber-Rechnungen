@@ -140,12 +140,7 @@ export function RasterBearbeiten({
               >
                 <VorschauRahmen>
                   <KachelFehlergrenze titel={k.titel}>
-                    <KachelVorschau
-                      kachel={k}
-                      zeitraum={umgebung.zeitraum}
-                      jahr={umgebung.jahr}
-                      heute={umgebung.heute}
-                    />
+                    <KachelVorschau kachel={k} umgebung={umgebung} />
                   </KachelFehlergrenze>
                 </VorschauRahmen>
                 <button

@@ -90,8 +90,8 @@ describe('KachelPanel', () => {
     expect(knopf('Nach links')).toBeDisabled()
     expect(knopf('Nach oben')).toBeDisabled()
     expect(knopf('Schmaler')).toBeDisabled()
-    // Die Kennzahl steht im Standard-Dashboard eine Zeile über ihrer Mindesthöhe.
-    expect(knopf('Niedriger')).toBeEnabled()
+    // Die Kennzahl steht im Standard-Dashboard schon auf ihrer Mindesthöhe.
+    expect(knopf('Niedriger')).toBeDisabled()
 
     // Reine Icon-Knöpfe: der Name steht auch als Tooltip am Knopf.
     expect(knopf('Nach rechts')).toHaveAttribute('title', 'Nach rechts')
@@ -123,7 +123,7 @@ describe('KachelPanel', () => {
     expect(within(panel()).getByLabelText('Titel')).toHaveValue('Skonto')
     expect(within(panel()).queryByLabelText('Kennzahl')).not.toBeInTheDocument()
     expect(within(panel()).queryByRole('radiogroup')).not.toBeInTheDocument()
-    expect(within(panel()).getByLabelText('Zeile')).toHaveValue(10)
+    expect(within(panel()).getByLabelText('Zeile')).toHaveValue(9)
     await user.click(within(panel()).getByRole('button', { name: 'Kachel löschen' }))
     expect(onLoeschen).toHaveBeenCalled()
   })

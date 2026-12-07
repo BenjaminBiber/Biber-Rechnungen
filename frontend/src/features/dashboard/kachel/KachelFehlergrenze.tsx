@@ -23,7 +23,7 @@ export class KachelFehlergrenze extends Component<{ titel: string; children: Rea
     return (
       <KachelHuelle
         titel={this.props.titel}
-        status="fehler"
+        zustand="fehler"
         fehlerText="Diese Kachel konnte nicht angezeigt werden."
         onErneut={() => this.setState({ fehler: false })}
       />

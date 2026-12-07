@@ -50,6 +50,9 @@ export const dashboardsRouten: Route[] = [
       return ungueltig('jahr', 'Das Jahr liegt außerhalb des gültigen Bereichs.')
     const kachel = db.dashboards.find((d) => d.id === params.id)?.kacheln.find((x) => x.id === params.kachelId)
     if (kachel?.art !== 'Auswertung' || !kachel.auswertung) return nichtGefunden('Kachel')
-    return HttpResponse.json(auswertung({ kachel: kachel.auswertung, zeitraum, jahr: jahr ?? null }))
+    const stichtag = parameter.get('stichtag')
+    if (stichtag !== null && !/^\d{4}-\d{2}-\d{2}$/.test(stichtag))
+      return ungueltig('stichtag', 'Der Stichtag ist kein Datum.')
+    return HttpResponse.json(auswertung({ kachel: kachel.auswertung, zeitraum, jahr: jahr ?? null, stichtag }))
   }),
 ]

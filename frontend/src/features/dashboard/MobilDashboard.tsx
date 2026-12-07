@@ -3,12 +3,24 @@ import { useDashboards } from '@/api/dashboards'
 import type { Kachel } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { LadeBereich, SkelettKarte } from '@/components/ui/skelett'
-import { KeineKacheln, UebersprungeneKacheln } from './DashboardSeite'
-import { KachelAnzeige } from './raster/Raster'
+import { cn } from '@/lib/utils'
+import { KeineKacheln, nutztDashboardZeitraum, UebersprungeneKacheln } from './DashboardSeite'
+import { KachelAnzeige, type KachelUmgebung } from './raster/Raster'
 import { lesereihenfolge } from './raster/layout'
+import { ZeitraumAuswahl } from './ZeitraumAuswahl'
+import { stichtag, type ZeitraumWahl } from './zeitraum'
+
+/** Bis zu dieser gespeicherten Breite (von 12) stehen auf dem Handy zwei Kacheln nebeneinander. */
+const HALBE_BREITE = 6
+
+/** Kennzahl-Kacheln haben auf dem Handy eine feste Höhe, damit Paare gleich hoch sind. */
+function istKennzahl(k: Kachel): boolean {
+  return k.art === 'Auswertung' && k.auswertung?.anzeige === 'Zahl'
+}
 
 /**
- * Kacheln des Handy-Dashboards einspaltig in Lesereihenfolge (dieselbe Reihenfolge wie im Handy des Editors).
+ * Kacheln des Handy-Dashboards in Lesereihenfolge (dieselbe Reihenfolge wie im Handy des Editors): Kacheln mit
+ * gespeicherter Breite bis 6 stehen zu zweit nebeneinander, breitere über die ganze Breite.
  */
 export function MobilKachelListe({
   kacheln,
@@ -18,15 +30,38 @@ export function MobilKachelListe({
   kachel: (k: Kachel) => ReactNode
 }) {
   if (kacheln.length === 0) return <KeineKacheln />
-  return lesereihenfolge(kacheln).map((k) => (
-    <div key={k.id} className="grid min-w-0" data-kachel={k.id}>
-      {kachel(k)}
+  return (
+    <div className="grid grid-cols-2 gap-2.5" data-raster>
+      {lesereihenfolge(kacheln).map((k) => (
+        <div
+          key={k.id}
+          className={cn(
+            'grid min-w-0',
+            k.layout.b <= HALBE_BREITE ? 'col-span-1' : 'col-span-2',
+            istKennzahl(k) && 'h-24',
+          )}
+          data-kachel={k.id}
+        >
+          {kachel(k)}
+        </div>
+      ))}
     </div>
-  ))
+  )
 }
 
-/** Unter 1024 px: nur das als mobil markierte Dashboard, einspaltig in Lesereihenfolge, ohne Reiter. */
-export function MobilDashboard({ jahr, heute = new Date() }: { jahr: number; heute?: Date }) {
+/**
+ * Unter 1024 px: nur das Handy-Dashboard, ohne Reiter. Oben die Zeitraumwahl (44 px hohe Ziele), darunter die
+ * Kacheln, kleine zu zweit nebeneinander.
+ */
+export function MobilDashboard({
+  wahl,
+  onWahl,
+  heute = new Date(),
+}: {
+  wahl: ZeitraumWahl
+  onWahl: (wahl: ZeitraumWahl) => void
+  heute?: Date
+}) {
   const dashboards = useDashboards()
 
   if (dashboards.isPending)
@@ -34,10 +69,12 @@ export function MobilDashboard({ jahr, heute = new Date() }: { jahr: number; heu
       <LadeBereich
         als="main"
         label="Übersicht wird geladen"
-        className="flex w-full min-w-0 flex-col gap-3.5 px-4 pt-4 pb-6"
+        className="flex w-full min-w-0 flex-col gap-3 px-4 pt-3 pb-6"
       >
-        <SkelettKarte hoehe={88} />
-        <SkelettKarte hoehe={88} />
+        <div className="grid grid-cols-2 gap-2.5">
+          <SkelettKarte hoehe={96} />
+          <SkelettKarte hoehe={96} />
+        </div>
         <SkelettKarte hoehe={200} />
       </LadeBereich>
     )
@@ -55,14 +92,28 @@ export function MobilDashboard({ jahr, heute = new Date() }: { jahr: number; heu
     )
 
   const mobil = dashboards.data.find((d) => d.istMobil) ?? dashboards.data[0]
+  const umgebung: KachelUmgebung = {
+    zeitraum: wahl.zeitraum,
+    jahr: wahl.jahr,
+    stichtag: stichtag(wahl, heute),
+    heute,
+    mobil: true,
+  }
   return (
-    <main className="flex w-full min-w-0 flex-col gap-3.5 px-4 pt-4 pb-6 text-text">
+    <main className="flex w-full min-w-0 flex-col gap-3 px-4 pt-3 pb-6 text-text">
       <h1 className="sr-only">Dashboard</h1>
+      <ZeitraumAuswahl
+        wahl={wahl}
+        heute={heute}
+        onWahl={onWahl}
+        mitArt={mobil ? nutztDashboardZeitraum(mobil) : false}
+        mobil
+      />
       {mobil && <UebersprungeneKacheln anzahl={mobil.uebersprungeneKacheln} />}
       {mobil && (
         <MobilKachelListe
           kacheln={mobil.kacheln}
-          kachel={(k) => <KachelAnzeige dashboard={mobil} kachel={k} umgebung={{ zeitraum: 'Jahr', jahr, heute }} />}
+          kachel={(k) => <KachelAnzeige dashboard={mobil} kachel={k} umgebung={umgebung} />}
         />
       )}
     </main>

@@ -1,11 +1,17 @@
-import { Link } from '@tanstack/react-router'
 import type { DashboardKennzahl, OffenEintrag } from '@/api/typen'
 import { formatDatum, formatEuro } from '@/lib/format'
-import { DashboardKarte } from './gemeinsam'
+import { DashboardKarte, KachelStatus, KachelZeile, ZeilenName } from './gemeinsam'
+import { belegKurz, kurzDatum } from './texte'
 
-/** „Offen & überfällig“: zwei Summenfelder, laufende Lastschriften und die offenen Belege nach Fälligkeit. */
+const ERKLAERUNG =
+  '„Offen“ = kein Zahlungs- oder Lastschrift-Tag gesetzt. „Überfällig“ = offen und Fälligkeit überschritten.'
+
+/**
+ * „Offen und überfällig“: die offenen Belege nach Fälligkeit, je Zeile Korrespondent, Fälligkeit und Betrag. Die
+ * Summen stehen im Tooltip des Titels; laufende Lastschriften als letzte Zeile.
+ */
 export function OffenKarte({
-  titel = 'Offen & überfällig',
+  titel = 'Offen und überfällig',
   offen,
   ueberfaellig,
   wirdEingezogen,
@@ -17,63 +23,59 @@ export function OffenKarte({
   wirdEingezogen: DashboardKennzahl
   eintraege: OffenEintrag[]
 }) {
+  const summen = `Offen: ${offen.anzahl} · ${formatEuro(offen.betrag ?? 0)}. Überfällig: ${ueberfaellig.anzahl} · ${formatEuro(ueberfaellig.betrag ?? 0)}.`
+  let status = null
+  if (ueberfaellig.anzahl > 0) status = <KachelStatus ton="rot">{ueberfaellig.anzahl} überfällig</KachelStatus>
+  else if (offen.anzahl > 0) status = <KachelStatus ton="gedaempft">{offen.anzahl} offen</KachelStatus>
   return (
     <DashboardKarte
       titel={titel}
-      zusatz={
-        <Link to="/belege" search={{ ansicht: 'Offen' } as never}>
-          Alle offenen
-        </Link>
-      }
+      ziel={{ to: '/belege', search: { ansicht: 'Offen' } }}
+      erklaerung={`${ERKLAERUNG} ${summen}`}
+      status={status}
     >
-      <div className="flex flex-wrap gap-2.5">
-        <div className="grow rounded-[10px] bg-[var(--color-flaeche)] p-3">
-          <div className="gedaempft text-xs">Offen</div>
-          <div className="num whitespace-nowrap text-left text-lg font-semibold">
-            {offen.anzahl} · {formatEuro(offen.betrag ?? 0)}
-          </div>
-        </div>
-        <div className="grow rounded-[10px] bg-[var(--color-rot-flaeche)] p-3 text-[var(--color-rot-text)]">
-          <div className="text-xs">Überfällig</div>
-          <div className="num whitespace-nowrap text-left text-lg font-semibold">
-            {ueberfaellig.anzahl} · {formatEuro(ueberfaellig.betrag ?? 0)}
-          </div>
-        </div>
-      </div>
-      {wirdEingezogen.anzahl > 0 && (
-        <Link
-          to="/belege"
-          search={{ zahlstatus: 'WirdEingezogen' } as never}
-          className="num rounded-[10px] bg-[var(--color-flaeche)] px-3 py-2 text-left text-sm text-text no-underline hover:text-text"
-        >
-          Wird eingezogen · {wirdEingezogen.anzahl} · {formatEuro(wirdEingezogen.betrag ?? 0)}
-        </Link>
+      {eintraege.length === 0 && wirdEingezogen.anzahl === 0 && (
+        <p className="gedaempft m-0 text-[13px]">Keine offenen Rechnungen.</p>
       )}
       {eintraege.map((e) => (
-        <Link
+        <KachelZeile
           key={e.belegId}
-          to="/belege/$belegId"
-          params={{ belegId: e.belegId }}
-          className="flex items-center gap-2.5 border-t border-[var(--color-linie)] py-2 text-sm text-text no-underline hover:text-text"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block truncate">{e.korrespondent ?? 'Unbekannter Korrespondent'}</span>
-            {e.faelligkeitsdatum && (
-              <span
-                className="text-xs"
-                style={{ color: e.ueberfaellig ? 'var(--color-rot-text)' : 'var(--color-gedaempft-stark)' }}
-              >
-                {e.ueberfaellig ? 'überfällig seit ' : 'fällig '}
-                {formatDatum(e.faelligkeitsdatum)}
-              </span>
-            )}
-          </span>
-          <span className="num font-medium">{e.brutto != null ? formatEuro(e.brutto) : '–'}</span>
-        </Link>
+          ziel={{ to: '/belege/$belegId', params: { belegId: e.belegId } }}
+          hinweis={[belegKurz(e), e.faelligkeitsdatum ? `fällig am ${formatDatum(e.faelligkeitsdatum)}` : null]
+            .filter(Boolean)
+            .join(' · ')}
+          links={
+            <>
+              <ZeilenName>{e.korrespondent ?? 'Unbekannter Korrespondent'}</ZeilenName>
+              {e.faelligkeitsdatum && (
+                <span
+                  className="num text-left text-[13px]"
+                  style={{ color: e.ueberfaellig ? 'var(--color-rot-text)' : 'var(--color-gedaempft-stark)' }}
+                >
+                  {e.ueberfaellig ? 'überfällig seit ' : 'fällig am '}
+                  {kurzDatum(e.faelligkeitsdatum)}
+                </span>
+              )}
+            </>
+          }
+          rechts={<span className="num flex-none font-semibold">{e.brutto != null ? formatEuro(e.brutto) : '–'}</span>}
+        />
       ))}
-      <p className="gedaempft m-0 text-xs">
-        „Offen“ = kein Zahlungs- oder Lastschrift-Tag gesetzt. „Überfällig“ = offen und Fälligkeit überschritten.
-      </p>
+      {wirdEingezogen.anzahl > 0 && (
+        <KachelZeile
+          ziel={{ to: '/belege', search: { zahlstatus: 'WirdEingezogen' } }}
+          hinweis="Rechnungen mit Lastschrift-Tag, die noch nicht bezahlt sind."
+          links={
+            <>
+              <ZeilenName>Wird eingezogen</ZeilenName>
+              <span className="text-[13px] text-[var(--color-gedaempft-stark)]">
+                {wirdEingezogen.anzahl === 1 ? '1 Rechnung' : `${wirdEingezogen.anzahl} Rechnungen`} per Lastschrift
+              </span>
+            </>
+          }
+          rechts={<span className="num flex-none font-semibold">{formatEuro(wirdEingezogen.betrag ?? 0)}</span>}
+        />
+      )}
     </DashboardKarte>
   )
 }
