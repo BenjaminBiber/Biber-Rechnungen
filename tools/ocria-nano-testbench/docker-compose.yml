@@ -1,0 +1,14 @@
+services:
+  ocria-testbench:
+    build:
+      context: .
+      args:
+        # Muss bewusst auf "yes" gesetzt werden, z. B. in tools/ocria-nano-testbench/.env (siehe README).
+        OCRIA_NANO_ACCEPT_LICENSE: ${OCRIA_NANO_ACCEPT_LICENSE:-no}
+    image: biber/ocria-nano-testbench:local
+    ports:
+      - "127.0.0.1:8077:8000"
+    volumes:
+      - ../../Beispiel-Rechnungen:/samples:ro
+      - ./messungen:/data
+    mem_limit: 4g
