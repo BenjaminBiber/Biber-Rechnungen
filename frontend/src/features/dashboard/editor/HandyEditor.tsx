@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Kachel } from '@/api/typen'
 import { Icon } from '@/components/Icon'
 import { BottomNavigation } from '@/components/shell/BottomNavigation'
@@ -7,7 +7,15 @@ import { cn } from '@/lib/utils'
 import { KeineKacheln } from '../DashboardSeite'
 import { KachelFehlergrenze } from '../kachel/KachelFehlergrenze'
 import { lesereihenfolge } from '../raster/layout'
-import { platzVon, umsortieren } from './handyReihenfolge'
+import {
+  ausweichen,
+  einfuegestelle,
+  platzNachEinfuegen,
+  platzVon,
+  umsortieren,
+  zielOberkante,
+  type Kasten,
+} from './handyReihenfolge'
 import type { KachelUmgebung } from '../raster/Raster'
 import { KachelVorschau } from './KachelVorschau'
 
@@ -17,11 +25,44 @@ export const HANDY_BREITE = 390
 const RAHMEN_BREITE = HANDY_BREITE + 22
 const KLEINSTER_MASSSTAB = 0.55
 
+/** Ab so vielen Pixeln Bewegung ist ein gedrückter Zeiger ein Zug; darunter bleibt es ein Klick. */
+const ZUG_SCHWELLE = 4
+/** Zone am oberen und unteren Rand des Bildschirms, in der das Handy beim Ziehen von selbst scrollt (px im Handy). */
+const ROLL_ZONE = 56
+/** Höhe der Bottom-Navigation: Sie verdeckt den unteren Rand des Kachelbereichs (px im Handy). */
+const NAVIGATION_HOEHE = 84
+/** Schnellstes Scrollen beim Ziehen am Rand (px je Bild). */
+const ROLL_TEMPO = 14
+
+/** Laufender Zug: welche Kachel, wo der Zeiger war und ist, und die Plätze der Liste beim Beginn. */
+type Zug = {
+  id: string
+  zeiger: number
+  kachel: HTMLElement
+  startX: number
+  startY: number
+  /** Letzte Höhe des Zeigers im Fenster. */
+  y: number
+  /** Scroll-Stand des Handys beim Beginn. */
+  rollStart: number
+  massstab: number
+  /** Erst ab `ZUG_SCHWELLE` Bewegung; vorher kann es noch ein Klick werden. */
+  aktiv: boolean
+  /** Plätze aller Kacheln beim Beginn (px im Handy ab der Oberkante der Liste). */
+  kaesten: Kasten[]
+  /** Platz der Kachel beim Beginn und der, auf dem sie gerade landen würde (ab 0). */
+  von: number
+  nach: number
+}
+
+/** Was das Bild vom laufenden Zug braucht: Die übrigen Kacheln weichen aus, ein Platzhalter zeigt das Ziel. */
+type Ziehen = { id: string; von: number; nach: number; kaesten: Kasten[]; abstand: number }
+
 const knopf = (id: string) => document.querySelector<HTMLElement>(`[data-kachel="${id}"] > button`)
+const kachelnIn = (liste: Element | null) => [...(liste?.querySelectorAll<HTMLElement>(':scope > [data-kachel]') ?? [])]
 
 /**
- * Maßstab des Geräts: 1, solange es in den Elternknoten passt; sonst kleiner (bis 0,55), etwa in schmalen Fenstern
- * mit offenem Kachel-Panel.
+ * Maßstab des Geräts: 1, solange es in den Elternknoten passt; sonst kleiner (bis 0,55), etwa in schmalen Fenstern.
  */
 function useMassstab() {
   const ref = useRef<HTMLElement>(null)
@@ -44,9 +85,14 @@ function useMassstab() {
 /**
  * Editor des Handy-Dashboards: der Entwurf in einem Handy (390 px breit) so, wie ihn das Handy zeigt – Statusleiste,
  * mobile Kopfzeile, Kacheln einspaltig in Lesereihenfolge (Zeitraum „Jahr“ wie auf dem Handy), Bottom-Navigation.
- * Bearbeitet wird direkt darin: Ein Klick auf eine Kachel wählt sie (Panel), am Griff zieht man sie an einen anderen
- * Platz, Pfeil hoch/runter auf der gewählten Kachel verschiebt sie um einen Platz. Kopfzeile und Navigation sind nur
+ * Bearbeitet wird direkt darin, wie im Raster: Ein Klick auf eine Kachel öffnet ihre Einstellungen (Dialog), ziehen
+ * verschiebt sie an einen anderen Platz, Pfeil hoch/runter auf einer Kachel verschiebt sie um einen Platz. Beim
+ * Überfahren zeigt die Kachel denselben Schleier mit Stift wie im Raster. Kopfzeile und Navigation sind nur
  * Kulisse (`inert`, für Screenreader verborgen); der Kachelbereich scrollt wie auf dem Handy.
+ *
+ * Gezogen wird mit Zeiger-Ereignissen an der ganzen Kachel: Sie folgt dem Zeiger, die übrigen Kacheln weichen aus,
+ * ein Platzhalter zeigt, wo sie landet, und am oberen und unteren Rand scrollt das Handy mit. Mit dem Finger zieht
+ * man am Griff oben rechts auf der Ecke – auf der Kachel selbst scrollt eine Wischbewegung das Handy.
  *
  * `transform` macht den Bildschirm zum Bezugsrahmen der fest positionierten Bottom-Navigation, sie sitzt also unten im
  * Handy statt unten im Fenster. Wird es eng, schrumpft das Gerät per CSS `zoom` als Ganzes – das Layout darin bleibt
@@ -68,10 +114,14 @@ export function HandyEditor({
   const { ref, massstab } = useMassstab()
   const hinweisId = useId()
   const fokusNach = useRef<string | null>(null)
-  const [gezogen, setGezogen] = useState<string | null>(null)
-  /** Platz, vor dem die gezogene Kachel landen würde (0 … Anzahl). */
-  const [einfuegen, setEinfuegen] = useState<number | null>(null)
+  const rollbereich = useRef<HTMLDivElement>(null)
+  const zug = useRef<Zug | null>(null)
+  // Ein Zug endet mit einem Klick auf der gezogenen Kachel; der soll die Einstellungen nicht öffnen.
+  const nachZug = useRef(false)
+  const [ziehen, setZiehen] = useState<Ziehen | null>(null)
   const liste = lesereihenfolge(kacheln)
+  // Um so viel weicht eine Kachel aus, an der die gezogene vorbeizieht: deren Höhe samt Abstand.
+  const hub = ziehen ? ziehen.kaesten[ziehen.von].hoehe + ziehen.abstand : 0
 
   // Nach einem Tastaturschritt bleibt der Fokus auf der bewegten Kachel (die DOM-Reihenfolge folgt der Liste).
   useEffect(() => {
@@ -96,32 +146,123 @@ export function HandyEditor({
     onKacheln(neu, id)
   }
 
-  function ziehenUeber(e: DragEvent, index: number) {
-    if (!gezogen) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    const { top, height } = e.currentTarget.getBoundingClientRect()
-    setEinfuegen(e.clientY < top + height / 2 ? index : index + 1)
+  /**
+   * Zeiger gedrückt: Der Zug ist vorgemerkt und beginnt erst, wenn sich der Zeiger wirklich bewegt. Mit dem Finger
+   * nur am Griff – auf der Kachel selbst soll eine Wischbewegung weiter das Handy scrollen.
+   */
+  function zugVormerken(e: PointerEvent<HTMLElement>, id: string, amGriff: boolean) {
+    const kachel = e.currentTarget.closest<HTMLElement>('[data-kachel]')
+    if (e.button !== 0 || !kachel || (e.pointerType === 'touch' && !amGriff)) return
+    // Alle weiteren Ereignisse dieses Zeigers gehen an dieses Element, auch außerhalb des Handys.
+    e.currentTarget.setPointerCapture(e.pointerId)
+    zug.current = {
+      id,
+      zeiger: e.pointerId,
+      kachel,
+      startX: e.clientX,
+      startY: e.clientY,
+      y: e.clientY,
+      rollStart: rollbereich.current?.scrollTop ?? 0,
+      massstab,
+      aktiv: false,
+      kaesten: [],
+      von: -1,
+      nach: -1,
+    }
   }
 
-  function ablegen(e: DragEvent) {
-    if (!gezogen || einfuegen === null) return
-    e.preventDefault()
-    const alt = platzVon(kacheln, gezogen)
-    onKacheln(umsortieren(kacheln, gezogen, einfuegen > alt ? einfuegen - 1 : einfuegen), gezogen)
-    ziehenEnde()
+  /** Die Kachel dem Zeiger nachführen und bestimmen, auf welchem Platz sie landen würde. */
+  function zugNachfuehren(z: Zug) {
+    const liste = z.kachel.parentElement
+    if (!liste) return
+    const eigener = z.kaesten[z.von]
+    const letzter = z.kaesten[z.kaesten.length - 1]
+    const gerollt = (rollbereich.current?.scrollTop ?? z.rollStart) - z.rollStart
+    // Weg in Pixeln des Handys: der Zeiger (um den Maßstab bereinigt) plus das, was das Handy seither gescrollt hat –
+    // begrenzt auf den ersten und letzten Platz, damit die schwebende Kachel den Scrollbereich nicht verlängert.
+    const weg = (z.y - z.startY) / z.massstab + gerollt
+    const hoechstens = letzter.oben + letzter.hoehe - eigener.oben - eigener.hoehe
+    const versatz = Math.min(hoechstens, Math.max(z.kaesten[0].oben - eigener.oben, weg))
+    z.kachel.style.transform = `translateY(${versatz}px)`
+    // Das Ziel ist der Platz unter dem Zeiger, gemessen an den Plätzen beim Beginn: Die übrigen Kacheln weichen aus,
+    // ihre Lage im Bild sagt deshalb nichts mehr.
+    const y = (z.y - liste.getBoundingClientRect().top) / z.massstab
+    const nach = platzNachEinfuegen(z.von, einfuegestelle(z.kaesten, y))
+    if (nach !== z.nach) {
+      z.nach = nach
+      setZiehen((stand) => stand && { ...stand, nach })
+    }
   }
 
-  function ziehenEnde() {
-    setGezogen(null)
-    setEinfuegen(null)
+  /** Solange gezogen wird: Steht der Zeiger am oberen oder unteren Rand des Bildschirms, scrollt das Handy. */
+  function amRandRollen() {
+    const z = zug.current
+    const bereich = rollbereich.current
+    if (!z?.aktiv || !bereich || !z.kachel.isConnected) return
+    const { top, bottom } = bereich.getBoundingClientRect()
+    const zone = ROLL_ZONE * z.massstab
+    const oben = top + zone - z.y
+    const unten = z.y - (bottom - NAVIGATION_HOEHE * z.massstab - zone)
+    const tiefe = Math.max(oben, unten)
+    if (tiefe > 0) {
+      const vorher = bereich.scrollTop
+      bereich.scrollTop += (oben > 0 ? -1 : 1) * Math.min(ROLL_TEMPO, Math.ceil(tiefe / 4))
+      if (bereich.scrollTop !== vorher) zugNachfuehren(z)
+    }
+    requestAnimationFrame(amRandRollen)
   }
 
-  const marke = (index: number) =>
-    gezogen && einfuegen === index ? (
-      // Einfügemarke; die negativen Ränder heben den zusätzlichen Abstand auf, damit nichts springt.
-      <div data-einfuegen className="-my-[8.5px] h-[3px] flex-none rounded-full bg-akzent" />
-    ) : null
+  function zugBewegt(e: PointerEvent<HTMLElement>) {
+    const z = zug.current
+    if (!z || z.zeiger !== e.pointerId) return
+    z.y = e.clientY
+    if (!z.aktiv) {
+      if (Math.hypot(e.clientX - z.startX, e.clientY - z.startY) < ZUG_SCHWELLE) return
+      const liste = z.kachel.parentElement
+      if (!liste) return
+      // Der Zug beginnt: die Plätze aller Kacheln festhalten, solange noch keine verschoben ist.
+      const elemente = kachelnIn(liste)
+      const oberkante = liste.getBoundingClientRect().top
+      z.kaesten = elemente.map((el) => {
+        const { top, height } = el.getBoundingClientRect()
+        return { oben: (top - oberkante) / z.massstab, hoehe: height / z.massstab }
+      })
+      z.von = z.nach = elemente.indexOf(z.kachel)
+      z.aktiv = true
+      const abstand = parseFloat(getComputedStyle(liste).rowGap) || 0
+      setZiehen({ id: z.id, von: z.von, nach: z.von, kaesten: z.kaesten, abstand })
+      requestAnimationFrame(amRandRollen)
+    }
+    zugNachfuehren(z)
+  }
+
+  /** Zeiger losgelassen (oder der Zug wurde abgebrochen): Kachel an ihren neuen Platz setzen. */
+  function zugBeenden(e: PointerEvent<HTMLElement>, abgebrochen: boolean) {
+    const z = zug.current
+    if (!z || z.zeiger !== e.pointerId) return
+    zug.current = null
+    z.kachel.style.transform = ''
+    if (!z.aktiv) return
+    setZiehen(null)
+    // Der Klick folgt unmittelbar auf das Loslassen; danach zählt der nächste wieder.
+    nachZug.current = true
+    setTimeout(() => {
+      nachZug.current = false
+    })
+    // Am alten Platz losgelassen: nichts ändern, damit der Entwurf nicht als geändert gilt.
+    if (abgebrochen || z.nach === z.von) return
+    onKacheln(umsortieren(kacheln, z.id, z.nach), z.id)
+  }
+
+  /** Zeiger-Ereignisse für alles, woran man eine Kachel ziehen kann: die Kachel selbst und ihr Griff. */
+  const ziehbar = (id: string, amGriff: boolean) => ({
+    onPointerDown: (e: PointerEvent<HTMLElement>) => zugVormerken(e, id, amGriff),
+    onPointerMove: zugBewegt,
+    onPointerUp: (e: PointerEvent<HTMLElement>) => zugBeenden(e, false),
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => zugBeenden(e, true),
+    // Fängt der Browser den Zeiger nicht mehr (ohne dass er losgelassen wurde), endet der Zug ohne Wirkung.
+    onLostPointerCapture: (e: PointerEvent<HTMLElement>) => zugBeenden(e, true),
+  })
 
   return (
     <figure ref={ref} aria-label="Handy" className="sticky top-20 m-0 flex flex-col items-center gap-2" data-handy>
@@ -143,67 +284,102 @@ export function HandyEditor({
           <div inert aria-hidden="true" className="flex-none">
             <MobilKopfzeile ladebalken={false} />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-[84px] [scrollbar-width:none]">
+          <div ref={rollbereich} className="min-h-0 flex-1 overflow-y-auto pb-[84px] [scrollbar-width:none]">
             <p id={hinweisId} className="sr-only">
               Pfeil hoch und runter verschieben die Kachel, Eingabe öffnet die Einstellungen.
             </p>
-            <div
-              className="flex w-full min-w-0 flex-col gap-3.5 px-4 pt-4 pb-6"
-              onDragOver={(e) => gezogen && e.preventDefault()}
-              onDrop={ablegen}
-            >
+            <div className="relative flex w-full min-w-0 flex-col gap-3.5 px-4 pt-4 pb-6">
               {liste.length === 0 && <KeineKacheln />}
+              {ziehen && (
+                // Platzhalter dort, wo die gezogene Kachel landet – wie im Raster.
+                <div
+                  data-einfuegen
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-4 rounded-karte bg-[color-mix(in_srgb,var(--color-akzent)_15%,transparent)] transition-[top] duration-150 motion-reduce:transition-none"
+                  style={{
+                    top: zielOberkante(ziehen.kaesten, ziehen.abstand, ziehen.von, ziehen.nach),
+                    height: ziehen.kaesten[ziehen.von].hoehe,
+                  }}
+                />
+              )}
               {liste.map((k, index) => {
                 const istGewaehlt = k.id === gewaehlt
+                const istGezogen = k.id === ziehen?.id
+                // Kacheln, an denen die gezogene vorbeizieht, rücken in die Lücke, die sie hinterlässt.
+                const versatz = ziehen && !istGezogen ? ausweichen(index, ziehen.von, ziehen.nach) * hub : 0
+                // Stift und Griff zeigen sich beim Überfahren und mit Tastaturfokus; beim Ziehen weichen sie.
+                const beimUeberfahren = istGezogen
+                  ? 'opacity-0'
+                  : 'opacity-0 group-has-[:focus-visible]/kachel:opacity-100 group-hover/kachel:opacity-100'
                 return (
-                  <Fragment key={k.id}>
-                    {marke(index)}
-                    <div
-                      data-kachel={k.id}
-                      onDragOver={(e) => ziehenUeber(e, index)}
+                  <div
+                    key={k.id}
+                    data-kachel={k.id}
+                    data-gewaehlt={istGewaehlt || undefined}
+                    data-gezogen={istGezogen || undefined}
+                    // Die gezogene Kachel führt `zugNachfuehren` direkt am Element nach, nicht über React.
+                    style={versatz ? { transform: `translateY(${versatz}px)` } : undefined}
+                    className={cn(
+                      'group/kachel relative grid min-w-0 rounded-karte',
+                      // Die gezogene Kachel schwebt über den anderen; die übrigen gleiten an ihren Platz.
+                      istGezogen
+                        ? 'z-10 shadow-popover'
+                        : ziehen && 'transition-transform duration-150 motion-reduce:transition-none',
+                    )}
+                  >
+                    <div inert className="grid min-w-0">
+                      <KachelFehlergrenze titel={k.titel}>
+                        <KachelVorschau kachel={k} umgebung={{ ...umgebung, mobil: true }} />
+                      </KachelFehlergrenze>
+                    </div>
+                    {/* Die ganze Kachel ist der Griff: ziehen verschiebt, ein Klick ohne Ziehen öffnet die Einstellungen. */}
+                    <button
+                      type="button"
+                      aria-label={`Kachel ${k.titel} bearbeiten`}
+                      aria-haspopup="dialog"
+                      aria-describedby={hinweisId}
+                      {...ziehbar(k.id, false)}
+                      onClick={() => {
+                        if (!nachZug.current) onWahl(k.id)
+                      }}
+                      onKeyDown={(e) => taste(e, k.id)}
                       className={cn(
-                        'relative grid min-w-0 rounded-karte',
-                        istGewaehlt && 'outline-2 outline-offset-2 outline-akzent outline-solid',
-                        gezogen === k.id && 'opacity-40',
+                        'absolute inset-0 z-[1] flex items-center justify-center rounded-karte border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-akzent focus-visible:outline-dashed',
+                        istGezogen ? 'cursor-grabbing' : 'cursor-pointer',
                       )}
                     >
-                      <div inert className="grid min-w-0">
-                        <KachelFehlergrenze titel={k.titel}>
-                          <KachelVorschau kachel={k} umgebung={{ ...umgebung, mobil: true }} />
-                        </KachelFehlergrenze>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={`Kachel ${k.titel} bearbeiten`}
-                        aria-pressed={istGewaehlt}
-                        aria-describedby={hinweisId}
-                        onClick={() => onWahl(k.id)}
-                        onKeyDown={(e) => taste(e, k.id)}
-                        className="absolute inset-0 z-[1] cursor-pointer rounded-karte border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-akzent focus-visible:outline-dashed"
-                      />
-                      {/* Lasche mittig auf der Oberkante, wie im Raster. */}
+                      {/* Wie im Raster: Schleier und Stift beim Überfahren, mit Fokus und bei offenen Einstellungen. */}
                       <span
-                        data-griff
                         aria-hidden
-                        draggable
-                        title="Zum Verschieben ziehen"
-                        onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = 'move'
-                          e.dataTransfer.setData('text/plain', k.id)
-                          const kachel = e.currentTarget.parentElement
-                          if (kachel) e.dataTransfer.setDragImage(kachel, kachel.clientWidth / 2, 12)
-                          setGezogen(k.id)
-                        }}
-                        onDragEnd={ziehenEnde}
-                        className="absolute -top-2.5 left-1/2 z-[2] flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border border-rand bg-karte text-gedaempft-stark shadow-sm active:cursor-grabbing"
+                        className="absolute inset-0 rounded-karte bg-[color-mix(in_srgb,var(--color-akzent)_10%,transparent)] opacity-0 shadow-[inset_0_0_0_1.5px_var(--color-akzent)] transition-opacity duration-150 group-has-[:focus-visible]/kachel:opacity-100 group-hover/kachel:opacity-100 group-data-[gewaehlt]/kachel:opacity-100 group-data-[gezogen]/kachel:opacity-100"
+                      />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'relative flex size-9 items-center justify-center rounded-full bg-karte text-akzent-text shadow-blatt transition-opacity duration-150',
+                          beimUeberfahren,
+                        )}
                       >
-                        <Icon name="drag_indicator" className="rotate-90 text-[16px]" />
+                        <Icon name="edit" className="text-[20px]" ausloeser="aus" />
                       </span>
-                    </div>
-                  </Fragment>
+                    </button>
+                    {/* Griff oben rechts auf der Ecke (im Raster sitzt dort das Menü): Er zeigt, dass man ziehen kann,
+                        und ist der Griff für den Finger – ohne Maus steht er deshalb immer da. */}
+                    <span
+                      data-griff
+                      aria-hidden
+                      title="Zum Verschieben ziehen"
+                      {...ziehbar(k.id, true)}
+                      className={cn(
+                        'absolute -top-2 -right-2 z-[2] flex size-7 cursor-grab touch-none items-center justify-center rounded-full border border-rand bg-karte text-gedaempft-stark shadow-blatt transition-opacity duration-150 active:cursor-grabbing [@media(hover:none)]:opacity-100',
+                        beimUeberfahren,
+                      )}
+                    >
+                      <Icon name="drag_indicator" className="text-[18px]" ausloeser="aus" />
+                    </span>
+                  </div>
                 )
               })}
-              {marke(liste.length)}
             </div>
           </div>
           <div inert aria-hidden="true">

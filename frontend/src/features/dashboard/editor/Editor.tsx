@@ -22,7 +22,7 @@ import { alsSpeichern, dashboardName, kachelKopie } from './entwurf'
 import { EditorLeiste } from './EditorLeiste'
 import { HandyEditor } from './HandyEditor'
 import { platzText } from './handyReihenfolge'
-import { KachelPanel, lageText } from './KachelPanel'
+import { KachelDialog, lageText } from './KachelDialog'
 import { neueKachel } from './katalog'
 import { KatalogDialog } from './KatalogDialog'
 import { useDashboardEntwurf } from './useDashboardEntwurf'
@@ -126,7 +126,7 @@ export default function Editor({
   }, [])
 
   /**
-   * Lage oder Größe geändert (Raster, Handy, Tastatur, Panel); mit `id` wird das Ergebnis angesagt – im Handy der
+   * Lage oder Größe geändert (Raster, Handy, Tastatur, Dialog); mit `id` wird das Ergebnis angesagt – im Handy der
    * Platz in der Liste, im Raster Spalte, Zeile und Größe.
    */
   function lageAendern(kacheln: Kachel[], id?: string) {
@@ -135,7 +135,8 @@ export default function Editor({
     if (layout) setAnsage(handy ? platzText(kacheln, id) : lageText(layout))
   }
 
-  function panelSchliessen() {
+  /** Dialog schließen; der Fokus geht zurück an die Kachel, deren Einstellungen offen waren. */
+  function dialogSchliessen() {
     const id = gewaehlt
     setGewaehlt(undefined)
     if (id)
@@ -151,7 +152,7 @@ export default function Editor({
     requestAnimationFrame(() => hinzufuegenRef.current?.focus())
   }
 
-  /** Kopie ans Ende stellen und wählen; das Panel öffnet mit ihr. */
+  /** Kopie ans Ende stellen und wählen; der Dialog öffnet mit ihr. */
   function kachelDuplizieren(id: string) {
     const original = entwurf.kacheln.find((k) => k.id === id)
     if (!original || voll) return
@@ -220,39 +221,39 @@ export default function Editor({
           Dieses Dashboard hat noch keine Kacheln. Füge über „Kachel hinzufügen“ die erste hinzu.
         </p>
       )}
-      {/* Das Handy-Dashboard bearbeitet man im Handy (einspaltig), das Desktop-Dashboard im 12er-Raster. Das Panel
-          schwebt rechts über der Fläche, statt sie zu stauchen. */}
-      <div className="relative">
-        {handy ? (
-          <HandyEditor
-            kacheln={entwurf.kacheln}
-            gewaehlt={gewaehlt}
-            onWahl={setGewaehlt}
-            onKacheln={lageAendern}
-            umgebung={umgebung}
-          />
-        ) : (
-          <RasterBearbeiten
-            kacheln={entwurf.kacheln}
-            gewaehlt={gewaehlt}
-            onWahl={setGewaehlt}
-            onKacheln={lageAendern}
-            onDuplizieren={voll ? undefined : kachelDuplizieren}
-            onLoeschen={kachelLoeschen}
-            onHinzufuegen={voll ? undefined : () => setKatalogOffen(true)}
-            umgebung={umgebung}
-          />
-        )}
-        <KachelPanel
-          kachel={gewaehlteKachel}
+      {/* Das Handy-Dashboard bearbeitet man im Handy (einspaltig), das Desktop-Dashboard im 12er-Raster. */}
+      {handy ? (
+        <HandyEditor
           kacheln={entwurf.kacheln}
-          onAendern={(kachel) => aendern({ art: 'kachelAendern', id: kachel.id, kachel })}
-          onKacheln={(kacheln) => lageAendern(kacheln, gewaehlt)}
-          handy={handy}
-          onLoeschen={() => kachelLoeschen()}
-          onSchliessen={panelSchliessen}
+          gewaehlt={gewaehlt}
+          onWahl={setGewaehlt}
+          onKacheln={lageAendern}
+          umgebung={umgebung}
         />
-      </div>
+      ) : (
+        <RasterBearbeiten
+          kacheln={entwurf.kacheln}
+          gewaehlt={gewaehlt}
+          onWahl={setGewaehlt}
+          onKacheln={lageAendern}
+          onDuplizieren={voll ? undefined : kachelDuplizieren}
+          onLoeschen={kachelLoeschen}
+          onHinzufuegen={voll ? undefined : () => setKatalogOffen(true)}
+          umgebung={umgebung}
+        />
+      )}
+      {/* Einstellungen der gewählten Kachel: modaler Dialog mit eigener Vorschau – er verdeckt die Kachel nie. */}
+      <KachelDialog
+        kachel={gewaehlteKachel}
+        kacheln={entwurf.kacheln}
+        umgebung={umgebung}
+        onAendern={(kachel) => aendern({ art: 'kachelAendern', id: kachel.id, kachel })}
+        onKacheln={(kacheln) => lageAendern(kacheln, gewaehlt)}
+        handy={handy}
+        onLoeschen={() => kachelLoeschen()}
+        onDuplizieren={voll || !gewaehlt ? undefined : () => kachelDuplizieren(gewaehlt)}
+        onSchliessen={dialogSchliessen}
+      />
       <KatalogDialog
         offen={katalogOffen}
         onOffen={setKatalogOffen}

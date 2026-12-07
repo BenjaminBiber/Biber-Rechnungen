@@ -13,7 +13,7 @@ import { FertigKachel } from '../kachel/FertigKachel'
 import { KachelHuelle } from '../kachel/KachelHuelle'
 import { pruefeKachel } from '../regeln'
 
-/** Wartezeit, bis eine geänderte Definition die Vorschau neu rechnet (Tippen im Panel). */
+/** Wartezeit, bis eine geänderte Definition die Vorschau neu rechnet (Tippen im Dialog). */
 const VORSCHAU_ENTPRELLT_MS = 300
 
 function AuswertungVorschau({

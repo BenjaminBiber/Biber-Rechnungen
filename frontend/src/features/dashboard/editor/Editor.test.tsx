@@ -229,13 +229,37 @@ describe('Editor', () => {
     expect(lage()).toBe('x=2')
   })
 
-  it('Duplizieren stellt eine Kopie ans Ende und öffnet sie im Panel', async () => {
+  it('Duplizieren stellt eine Kopie ans Ende und öffnet sie im Dialog', async () => {
     renderEditor()
     await userEvent.click(await screen.findByRole('button', { name: 'Kosten duplizieren' }))
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    expect(within(panel).getByLabelText('Titel')).toHaveValue('Kosten (Kopie)')
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(dialog).getByLabelText('Titel')).toHaveValue('Kosten (Kopie)')
     expect(screen.getByTestId('titel')).toHaveTextContent(/\|Kosten \(Kopie\)$/)
-    expect(speichern()).toBeEnabled()
+
+    // Auch aus dem Dialog heraus: die nächste Kopie ersetzt die offene Kachel im Dialog.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Duplizieren' }))
+    await waitFor(() => expect(within(dialog).getByLabelText('Titel')).toHaveValue('Kosten (Kopie) (Kopie)'))
+    await waitFor(() => expect(within(dialog).getByLabelText('Titel')).toHaveFocus())
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(speichern()).toBeEnabled())
+    expect(screen.getByText('2 ungespeicherte Änderungen')).toBeInTheDocument()
+  })
+
+  it('„Fertig“ schließt den Dialog; die Seite dahinter ist solange nicht erreichbar', async () => {
+    renderEditor()
+    const kosten = await screen.findByRole('button', { name: 'Kosten wählen' })
+    await userEvent.click(kosten)
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(dialog).toHaveAccessibleDescription('Auswertung · Zahl')
+    // Modal: „Speichern“ gibt es erst wieder, wenn der Dialog zu ist.
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
+    // Die Vorschau im Dialog zeigt die Kachel, bedienen lässt sie sich nicht.
+    expect(dialog.querySelector('[data-vorschau]')).toHaveAttribute('inert')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kachel bearbeiten' })).not.toBeInTheDocument())
+    await waitFor(() => expect(kosten).toHaveFocus())
+    expect(speichern()).toBeDisabled()
   })
 
   it('Fehler des Entwurfs stehen als Liste in der Leiste; Speichern bleibt gesperrt', async () => {
@@ -285,23 +309,25 @@ describe('Editor', () => {
     expect(screen.getByText(/^Spalte 3, Zeile 1, Breite \d+, Höhe \d+$/)).toHaveAttribute('aria-live', 'polite')
   })
 
-  it('Katalog: die gewählte Vorlage landet im Entwurf, das Panel öffnet mit Fokus im Titel', async () => {
+  it('Katalog: die gewählte Vorlage landet im Entwurf, der Dialog öffnet mit Fokus im Titel', async () => {
     const { koerper, ende } = putMitschnitt()
     renderEditor()
     await userEvent.click(await screen.findByRole('button', { name: 'Kachel hinzufügen' }))
     const katalog = await screen.findByRole('dialog', { name: 'Kachel hinzufügen' })
     await userEvent.click(within(katalog).getByRole('button', { name: /^Rangliste/ }))
 
-    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
-    const titel = within(panel).getByLabelText('Titel')
+    const dialog = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    const titel = within(dialog).getByLabelText('Titel')
     await waitFor(() => expect(titel).toHaveFocus())
     expect(titel).toHaveValue('Rangliste')
-    expect(within(panel).getByLabelText('Gruppierung')).toHaveTextContent('Korrespondent')
+    expect(within(dialog).getByLabelText('Gruppierung')).toHaveTextContent('Korrespondent')
     expect(screen.queryByRole('dialog', { name: 'Kachel hinzufügen' })).not.toBeInTheDocument()
 
     await userEvent.clear(titel)
     await userEvent.type(titel, 'Größte Lieferanten')
     expect(screen.getByTestId('titel')).toHaveTextContent('Größte Lieferanten')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(speichern()).toBeEnabled())
     await userEvent.click(speichern())
     await waitFor(() => expect(koerper).toHaveLength(1))
     const neu = koerper[0].kacheln.find((k) => k.titel === 'Größte Lieferanten')
@@ -322,7 +348,7 @@ describe('Editor', () => {
     expect(speichern()).toBeEnabled()
   })
 
-  it('Panel schließen gibt den Fokus an die Kachel zurück', async () => {
+  it('Dialog mit Escape schließen gibt den Fokus an die Kachel zurück', async () => {
     renderEditor()
     const kosten = await screen.findByRole('button', { name: 'Kosten wählen' })
     await userEvent.click(kosten)

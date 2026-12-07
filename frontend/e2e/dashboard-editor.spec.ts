@@ -17,7 +17,7 @@ async function kasten(element: Locator) {
   return box!
 }
 
-/** Wartet, bis sich die Lage eines Elements nicht mehr ändert (Übergänge von Panel und Raster). */
+/** Wartet, bis sich die Lage eines Elements nicht mehr ändert (Übergänge von Dialog und Raster). */
 async function stillstand(element: Locator) {
   let zuletzt = ''
   await expect
@@ -59,42 +59,47 @@ test.describe('Dashboard-Editor', () => {
       .getByRole('button', { name: /^Rangliste/ })
       .click()
 
-    const panel = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
-    await expect(panel.getByLabel('Titel')).toBeFocused()
-    await panel.getByLabel('Titel').fill('Größte Lieferanten')
-    await panel.getByLabel('Limit').fill('3')
-    const kachel = kachelIm(page, 'Größte Lieferanten')
-    await expect(kachel.locator('ol li')).toHaveCount(3)
+    const dialog = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
+    await expect(dialog.getByLabel('Titel')).toBeFocused()
+    await dialog.getByLabel('Titel').fill('Größte Lieferanten')
+    await dialog.getByLabel('Limit').fill('3')
 
-    // Das Panel schwebt über dem Raster, statt es zu stauchen; das Raster bleibt so breit wie sein Container.
-    const flaeche = await kasten(page.locator('.raster-bearbeiten'))
-    const schwebend = await kasten(panel)
-    expect(schwebend.x).toBeLessThan(flaeche.x + flaeche.width)
-    expect(schwebend.x + schwebend.width).toBeLessThanOrEqual(flaeche.x + flaeche.width + 0.5)
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const raster = document.querySelector('.raster-bearbeiten .react-grid-layout')!
-          const container = document.querySelector('.raster-bearbeiten')!
-          return raster.getBoundingClientRect().width - container.getBoundingClientRect().width
-        }),
-      )
-      .toBeLessThanOrEqual(0.5)
+    // Der Dialog zeigt die Kachel selbst neben den Einstellungen – er verdeckt also nie, was man gerade einstellt.
+    const vorschau = dialog.locator('[data-vorschau]')
+    await expect(vorschau.locator('ol li')).toHaveCount(3)
+    const rahmen = await kasten(dialog.getByRole('complementary', { name: 'Vorschau' }))
+    const bild = await kasten(vorschau)
+    expect(bild.x).toBeGreaterThanOrEqual(rahmen.x)
+    expect(bild.y).toBeGreaterThanOrEqual(rahmen.y)
+    expect(bild.x + bild.width).toBeLessThanOrEqual(rahmen.x + rahmen.width + 0.5)
+    expect(bild.y + bild.height).toBeLessThanOrEqual(rahmen.y + rahmen.height + 0.5)
+    // Der Dialog passt ganz ins Fenster; die Seite scrollt nicht waagerecht.
+    const fenster = page.viewportSize()!
+    const flaeche = await kasten(dialog)
+    expect(flaeche.x).toBeGreaterThanOrEqual(0)
+    expect(flaeche.y).toBeGreaterThanOrEqual(0)
+    expect(flaeche.x + flaeche.width).toBeLessThanOrEqual(fenster.width)
+    expect(flaeche.y + flaeche.height).toBeLessThanOrEqual(fenster.height)
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
       .toBeLessThanOrEqual(0)
-    await panel.getByRole('button', { name: 'Schließen' }).click()
-    await expect(panel).toBeHidden()
+    await dialog.getByRole('button', { name: 'Fertig' }).click()
+    await expect(dialog).toBeHidden()
 
-    // Ziehen am Kopf auf den Platz von „Ablage und Sicherung“ (vier Spalten rechts, vier Zeilen darüber); erst wenn
-    // die Kachel im Bild ist und das Raster nach dem Schließen des Panels wieder still steht. Allein in ihrer Zeile
-    // nach rechts gezogen, rückte die Kachel beim Loslassen wieder an den linken Rand.
+    const kachel = kachelIm(page, 'Größte Lieferanten')
+    await expect(kachel.locator('ol li')).toHaveCount(3)
+    // Größe ändert man rechts, unten und an der Ecke dazwischen – keine Griffe rund um die Kachel, keine Lasche oben.
+    await expect(kachel.locator('.react-resizable-handle')).toHaveCount(3)
+    await expect(kachel.locator('[data-griff]')).toHaveCount(1)
+
+    // Die ganze Kachel ist der Griff: ziehen auf den Platz von „Ablage und Sicherung“ (vier Spalten rechts, vier
+    // Zeilen darüber); erst wenn die Kachel im Bild ist und das Raster nach dem Schließen des Dialogs wieder still
+    // steht. Allein in ihrer Zeile nach rechts gezogen, rückte die Kachel beim Loslassen wieder an den linken Rand.
     await kachel.scrollIntoViewIfNeeded()
     await stillstand(kachel)
     const vorher = await kasten(kachel)
     const spalte = (await kasten(page.locator('.raster-bearbeiten'))).width / 12
-    // Der Kopf der Kachel ist der Griff.
-    const griff = await kasten(kachel.locator('[data-griff]').first())
+    const griff = await kasten(kachel.locator('[data-griff]'))
     await ziehen(
       page,
       { x: griff.x + griff.width / 2, y: griff.y + griff.height / 2 },
@@ -102,6 +107,8 @@ test.describe('Dashboard-Editor', () => {
     )
     // Die Zeile prüft der gespeicherte Stand unten: die Seite wird kürzer und scrollt, die Lage im Fenster sagt nichts.
     await expect.poll(async () => (await kasten(kachel)).x).toBeGreaterThan(vorher.x + spalte * 3)
+    // Der Klick, mit dem der Zug endet, öffnet die Einstellungen nicht.
+    await expect(dialog).toBeHidden()
 
     // Größe an der Ecke unten rechts: zwei Spalten breiter.
     await kachel.scrollIntoViewIfNeeded()
@@ -140,6 +147,125 @@ test.describe('Dashboard-Editor', () => {
     await navigation.getByRole('link', { name: /^Dashboard$/ }).click()
     await expect(ansicht.locator('ol li')).toHaveCount(3)
     expect(await kasten(ansicht)).toEqual(position)
+  })
+
+  test('Kachel im Bearbeitungsmodus: Stift und Menü erst beim Überfahren; Klick öffnet, Menü dupliziert und löscht', async ({
+    page,
+  }) => {
+    await page.goto('/?jahr=2026')
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
+    const kachel = kachelIm(page, 'Kosten')
+    const menue = kachel.getByRole('button', { name: 'Aktionen für Kachel Kosten' })
+    // Die Kacheln sehen aus wie im lesenden Dashboard: kein Raster dahinter, Stift und Menü erst beim Überfahren.
+    await expect(menue).toHaveCSS('opacity', '0')
+    await expect(kachel.locator('.kachel-stift')).toHaveCSS('opacity', '0')
+    await kachel.hover()
+    await expect(menue).toHaveCSS('opacity', '1')
+    await expect(kachel.locator('.kachel-stift')).toHaveCSS('opacity', '1')
+
+    // Ein Klick auf die Kachel öffnet die Einstellungen; solange bleibt sie hervorgehoben.
+    await kachel.click()
+    const dialog = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
+    await expect(dialog.getByLabel('Titel')).toHaveValue('Kosten')
+    // Hinter dem modalen Dialog ist die Seite für Rollen-Abfragen verborgen, daher über das Attribut.
+    await expect(
+      page.locator('[data-kachel][data-gewaehlt] > button[aria-label="Kachel Kosten bearbeiten"]'),
+    ).toHaveCount(1)
+    // Drei Reiter statt einer langen Spalte; unter den Feldern stehen keine Hinweistexte.
+    await expect(dialog.getByRole('tab')).toHaveText(['Inhalt', 'Filter', 'Position und Größe'])
+    await expect(dialog.getByText('Nur ohne Zeitachse')).toHaveClass(/sr-only/)
+    await dialog.getByRole('tab', { name: 'Position und Größe' }).click()
+    await expect(dialog.getByLabel('Breite', { exact: true })).toHaveValue('2')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+
+    // Menü oben rechts an der Kachel: duplizieren öffnet die Kopie, löschen entfernt sie wieder.
+    await kachel.hover()
+    await menue.click()
+    await page.getByRole('menuitem', { name: 'Duplizieren' }).click()
+    await expect(dialog.getByLabel('Titel')).toHaveValue('Kosten (Kopie)')
+    await expect(dialog.getByLabel('Titel')).toBeFocused()
+    await dialog.getByRole('button', { name: 'Fertig' }).click()
+    await expect(dialog).toBeHidden()
+    const kopie = kachelIm(page, 'Kosten (Kopie)')
+    await expect(kopie).toHaveCount(1)
+    await kopie.scrollIntoViewIfNeeded()
+    await kopie.hover()
+    await kopie.getByRole('button', { name: 'Aktionen für Kachel Kosten (Kopie)' }).click()
+    await page.getByRole('menuitem', { name: 'Löschen' }).click()
+    await expect(kopie).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Kachel hinzufügen' }).first()).toBeFocused()
+  })
+
+  test('Handy-Dashboard mit der Maus: ziehen an der Kachel oder am Griff verschiebt sie, ein Klick öffnet sie', async ({
+    page,
+  }) => {
+    await page.goto('/?jahr=2026')
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
+    await page.getByRole('group', { name: 'Dashboard' }).getByRole('button', { name: 'Handy' }).click()
+    const handy = page.getByRole('figure', { name: 'Handy' })
+    const kacheln = handy.getByRole('button', { name: /^Kachel .+ bearbeiten$/ })
+    await expect(kacheln).toHaveCount(6)
+    const titel = () => kacheln.evaluateAll((knoepfe) => knoepfe.map((k) => k.getAttribute('aria-label')))
+    const vorher = await titel()
+    const dialog = page.getByRole('dialog', { name: 'Kachel bearbeiten' })
+    const mitte = (k: { x: number; y: number; width: number; height: number }, anteil = 0.5) => ({
+      x: k.x + k.width / 2,
+      y: k.y + k.height * anteil,
+    })
+
+    // Die ganze Kachel ist der Griff, wie im Raster: die erste bis unter die Mitte der dritten ziehen.
+    await stillstand(kacheln.nth(2))
+    const start = mitte(await kasten(kacheln.nth(0)))
+    const ziel = mitte(await kasten(kacheln.nth(2)), 0.8)
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x, start.y + 8, { steps: 2 })
+    await page.mouse.move(ziel.x, ziel.y, { steps: 10 })
+    // Unterwegs schwebt die Kachel, ein Platzhalter zeigt ihr Ziel, und die übersprungenen Kacheln rücken auf.
+    await expect(handy.locator('[data-kachel][data-gezogen]')).toHaveCount(1)
+    await expect(handy.locator('[data-einfuegen]')).toHaveCount(1)
+    await expect
+      .poll(() => handy.locator('[data-kachel]').evaluateAll((k) => k.filter((e) => e.style.transform).length))
+      .toBe(3)
+    await page.mouse.up()
+    await expect(ansage(page)).toHaveText('Platz 3 von 6')
+    expect(await titel()).toEqual([vorher[1], vorher[2], vorher[0], ...vorher.slice(3)])
+    await expect(handy.locator('[data-einfuegen]')).toHaveCount(0)
+    await expect(handy.locator('[data-kachel][style*="transform"]')).toHaveCount(0)
+    // Der Klick, mit dem der Zug endet, öffnet die Einstellungen nicht.
+    await expect(dialog).toBeHidden()
+
+    // Am runden Griff auf der Ecke oben rechts (er erscheint beim Überfahren) geht es genauso: zurück nach oben.
+    await handy.locator('[data-kachel]').nth(2).hover()
+    const griff = handy.locator('[data-kachel]').nth(2).locator('[data-griff]')
+    await expect(griff).toHaveCSS('opacity', '1')
+    const amGriff = mitte(await kasten(griff))
+    const oben = mitte(await kasten(kacheln.nth(0)), 0.2)
+    await page.mouse.move(amGriff.x, amGriff.y)
+    await page.mouse.down()
+    await page.mouse.move(amGriff.x, amGriff.y - 8, { steps: 2 })
+    await page.mouse.move(oben.x, oben.y, { steps: 10 })
+    await page.mouse.up()
+    await expect(ansage(page)).toHaveText('Platz 1 von 6')
+    expect(await titel()).toEqual(vorher)
+    await expect(dialog).toBeHidden()
+
+    // Ein Klick ohne Ziehen öffnet die Einstellungen; am alten Platz loslassen ändert nichts.
+    await kacheln.nth(0).click()
+    await expect(dialog.getByLabel('Titel')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('2 ungespeicherte Änderungen')).toBeVisible()
+    const stelle = mitte(await kasten(kacheln.nth(1)))
+    await page.mouse.move(stelle.x, stelle.y)
+    await page.mouse.down()
+    await page.mouse.move(stelle.x, stelle.y + 12, { steps: 3 })
+    await page.mouse.up()
+    expect(await titel()).toEqual(vorher)
+    await expect(page.getByText('2 ungespeicherte Änderungen')).toBeVisible()
+    await expect(dialog).toBeHidden()
   })
 
   test('nur mit der Tastatur: hinzufügen, verschieben, Größe ändern, speichern', async ({ page }) => {
