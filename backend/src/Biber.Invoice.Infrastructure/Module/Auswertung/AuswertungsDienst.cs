@@ -6,6 +6,7 @@ using Biber.Invoice.Contracts.Dto.Einstellungen;
 using Biber.Invoice.Domain.Entitaeten;
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Regeln;
+using Biber.Invoice.Infrastructure.Module.Pruefungen.Regeln;
 using Biber.Invoice.Infrastructure.Persistenz;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,16 +41,13 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
         ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
     /// <param name="jahr">Jahr der Auswertung; <c>0</c> oder kleiner steht für das laufende Jahr.</param>
-    public async Task<DashboardDto> DashboardAsync(string zeitraum, int jahr, CancellationToken ct)
+    /// <param name="bezug">Bezugszeitpunkt der Zeitraumwahl; geht vor <paramref name="jahr"/>, höchstens heute.</param>
+    public async Task<DashboardDto> DashboardAsync(string zeitraum, int jahr, DateOnly? bezug, CancellationToken ct)
     {
         var heute = await HeuteAsync(ct);
         var modus = (await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct)).LastschriftModus;
-        if (jahr <= 0)
-        {
-            jahr = heute.Year;
-        }
-
-        var stichtag = AuswertungsZeit.Stichtag(jahr, heute);
+        var stichtag = AuswertungsZeit.Stichtag(jahr > 0 ? jahr : null, bezug, heute);
+        jahr = stichtag.Year;
 
         var tage = await TagesSummenAsync(new DateOnly(jahr - 1, 1, 1), new DateOnly(jahr, 12, 31), ct);
         var kategorien = await db.Kategorien.AsNoTracking().ToDictionaryAsync(k => k.Id, ct);
@@ -305,15 +303,21 @@ public sealed class AuswertungsDienst(BiberDbContext db, IEinstellungen einstell
                 Korrespondent = b.Korrespondent == null ? null : b.Korrespondent.Name,
                 b.Rechnungsnummer,
                 b.Brutto,
-                Gruende = b.Befunde
+                Befunde = b.Befunde
                     .Where(f => f.Ergebnis == PruefErgebnis.Fehlgeschlagen)
                     .OrderBy(f => f.Zeitpunkt).ThenBy(f => f.Pruefung)
-                    .Select(f => f.Detail)
+                    .Select(f => new { f.Pruefung, f.Detail })
                     .ToList(),
             })
             .ToListAsync(ct);
         return belege
-            .Select(b => new ZuPruefenEintragDto(b.Id, b.Korrespondent, b.Rechnungsnummer, b.Brutto, string.Join(" · ", b.Gruende)))
+            .Select(b => new ZuPruefenEintragDto(
+                b.Id,
+                b.Korrespondent,
+                b.Rechnungsnummer,
+                b.Brutto,
+                string.Join(" · ", b.Befunde.Select(f => f.Detail)),
+                b.Befunde.Count == 0 ? "" : BefundKurztext.Aus(b.Befunde[0].Pruefung, b.Befunde[0].Detail)))
             .ToArray();
     }
 

@@ -79,7 +79,7 @@ public static class KachelRegeln
     ];
 
     /// <summary>Mindestgröße jeder Fertigkachel.</summary>
-    public static KachelGroesse FertigMindestgroesse { get; } = new(3, 3);
+    public static KachelGroesse FertigMindestgroesse { get; } = new(3, 2);
 
     public static bool IstZeitachse(AuswertungGruppierung gruppierung) => Zeitachsen.Contains(gruppierung);
 

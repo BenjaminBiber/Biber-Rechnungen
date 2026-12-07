@@ -26,7 +26,10 @@ public sealed class DashboardEndpunkte : IEndpunktModul
         Guid id, DashboardSpeichernDto? dashboard, DashboardsDienst dienst, CancellationToken ct) =>
         Antwort(await dienst.SpeichernAsync(id, dashboard, ct));
 
-    /// <summary>Wie <c>POST /api/auswertung/abfrage</c> mit der gespeicherten Kachel. Fehlerschlüssel <c>zeitraum</c>, <c>jahr</c>.</summary>
+    /// <summary>
+    /// Wie <c>POST /api/auswertung/abfrage</c> mit der gespeicherten Kachel. <c>stichtag</c> ist der Bezugszeitpunkt der
+    /// Zeitraumwahl (geht vor <c>jahr</c>, höchstens heute). Fehlerschlüssel <c>zeitraum</c>, <c>jahr</c>.
+    /// </summary>
     private static async Task<IResult> KachelDatenAsync(
         Guid id,
         Guid kachelId,
@@ -34,7 +37,8 @@ public sealed class DashboardEndpunkte : IEndpunktModul
         IAuswertungsAbfrage abfrage,
         CancellationToken ct,
         string? zeitraum = null,
-        int? jahr = null)
+        int? jahr = null,
+        DateOnly? stichtag = null)
     {
         var fehler = new Dictionary<string, string[]>();
         // Namensvergleich statt Enum.TryParse: TryParse nähme auch Zahlen wie "1".
@@ -63,7 +67,7 @@ public sealed class DashboardEndpunkte : IEndpunktModul
         }
 
         return TypedResults.Ok(await abfrage.AbfragenAsync(
-            new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = Enum.Parse<DashboardZeitraum>(name!), Jahr = jahr }, ct));
+            new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = Enum.Parse<DashboardZeitraum>(name!), Jahr = jahr, Stichtag = stichtag }, ct));
     }
 
     private static IResult Antwort(DashboardAusgang ausgang) => ausgang switch

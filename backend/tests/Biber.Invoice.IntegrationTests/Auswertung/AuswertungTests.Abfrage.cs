@@ -441,11 +441,73 @@ public sealed partial class AuswertungTests
     private static DashboardKennzahlDto Kennzahl(AuswertungErgebnisDto ergebnis) =>
         new(ergebnis.AnzahlBelege, ergebnis.Summe, ergebnis.AenderungProzent, ergebnis.Zeitraum.Vergleichsbezeichnung, null);
 
+    [Fact]
+    public async Task Abfrage_Zahl_liefert_den_Monatsverlauf_der_letzten_zwoelf_Monate()
+    {
+        var ergebnis = await AbfrageAsync(new() { VergleichVorjahr = true });
+
+        var verlauf = ergebnis.Verlauf.ShouldNotBeNull();
+        verlauf.Aufgelaufen.ShouldBeFalse();
+        verlauf.Punkte.Select(p => p.Monat).ShouldBe(
+            ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+        verlauf.Punkte[^1].Wert.ShouldBe(ergebnis.Summe);
+        // Januar bis November 2026 zusammen = Kosten im Jahr bis heute; der Dezember 2025 (100 €) kommt davor.
+        verlauf.Punkte.Skip(1).Sum(p => p.Wert).ShouldBe(1650.00m);
+        verlauf.Punkte[0].Wert.ShouldBe(100.00m);
+    }
+
+    [Fact]
+    public async Task Abfrage_Jahr_bis_Stichtag_liefert_den_aufgelaufenen_Verlauf()
+    {
+        var ergebnis = await AbfrageAsync(new() { Zeitraum = Z.JahrBisStichtag });
+
+        var verlauf = ergebnis.Verlauf.ShouldNotBeNull();
+        verlauf.Aufgelaufen.ShouldBeTrue();
+        verlauf.Punkte.Length.ShouldBe(11);
+        verlauf.Punkte[0].Monat.ShouldBe("2026-01");
+        verlauf.Punkte[^1].ShouldBe(new AuswertungVerlaufPunktDto("2026-11", 1650.00m));
+        verlauf.Punkte.Select(p => p.Wert).ShouldBe(verlauf.Punkte.Select(p => p.Wert).Order());
+    }
+
+    [Fact]
+    public async Task Abfrage_ohne_Zeitbezug_oder_als_Diagramm_hat_keinen_Verlauf()
+    {
+        (await AbfrageAsync(new() { Zeitraum = Z.Gesamt, Filter = NurRechnungen with { Ansicht = BelegAnsicht.Offen } }))
+            .Verlauf.ShouldBeNull();
+        (await AbfrageAsync(new() { Gruppierung = G.Monat, Zeitraum = Z.Jahr, Anzeige = AuswertungAnzeige.Balken }))
+            .Verlauf.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Abfrage_mit_Stichtag_nimmt_den_gewaehlten_Monat_und_nie_die_Zukunft()
+    {
+        var oktober = await AbfrageAsync(new() { VergleichVorjahr = true }, stichtag: new DateOnly(2026, 10, 31));
+        var zukunft = await AbfrageAsync(new() { VergleichVorjahr = true }, stichtag: new DateOnly(2027, 3, 31));
+        var quartal = await AbfrageAsync(new(), DashboardZeitraum.Quartal, jahr: 2026, stichtag: new DateOnly(2025, 9, 30));
+
+        oktober.Zeitraum.ShouldBe(new AuswertungsZeitraumDto(new(2026, 10, 1), new(2026, 10, 31), "Oktober 2026", "Okt 2025"));
+        oktober.Verlauf.ShouldNotBeNull().Punkte[^1].Monat.ShouldBe("2026-10");
+        zukunft.Zeitraum.Bezeichnung.ShouldBe("November 2026");
+        quartal.Zeitraum.Bezeichnung.ShouldBe("Q3 2025");
+    }
+
+    [Fact]
+    public async Task Dashboard_mit_Stichtag_rechnet_zum_gewaehlten_Monat()
+    {
+        var url = $"{ApiRouten.Auswertung.Dashboard}?zeitraum=Monat&stichtag=2025-11-30";
+        var dashboard = (await fabrik.ErzeugeClient().GetJsonAsync<DashboardDto>(url)).ShouldNotBeNull();
+
+        dashboard.Kosten.Vergleichszeitraum.ShouldBe("Nov 2024");
+        dashboard.KostenProMonat[0].Monat.ShouldBe("2025-01");
+        (await fabrik.ErzeugeClient().GetAsync($"{ApiRouten.Auswertung.Dashboard}?stichtag=morgen"))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     private async Task<AuswertungErgebnisDto> AbfrageAsync(
-        AuswertungKachelDto kachel, DashboardZeitraum zeitraum = DashboardZeitraum.Monat, int? jahr = null)
+        AuswertungKachelDto kachel, DashboardZeitraum zeitraum = DashboardZeitraum.Monat, int? jahr = null, DateOnly? stichtag = null)
     {
         using var scope = fabrik.ErzeugeScope();
-        return await scope.ServiceProvider.GetRequiredService<IAuswertungsAbfrage>()
-            .AbfragenAsync(new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = zeitraum, Jahr = jahr }, CancellationToken.None);
+        return await scope.ServiceProvider.GetRequiredService<IAuswertungsAbfrage>().AbfragenAsync(
+            new AuswertungAbfrageDto { Kachel = kachel, Zeitraum = zeitraum, Jahr = jahr, Stichtag = stichtag }, CancellationToken.None);
     }
 }

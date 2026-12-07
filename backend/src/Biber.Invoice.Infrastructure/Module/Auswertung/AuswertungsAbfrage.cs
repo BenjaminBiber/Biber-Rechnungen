@@ -41,8 +41,8 @@ public sealed class AuswertungsAbfrage(BiberDbContext db, IEinstellungen einstel
         var allgemein = await einstellungen.LesenAsync<AllgemeinEinstellungen>(ct);
         var heute = AuswertungsZeit.Heute(zeit, allgemein.Zeitzone);
         var modus = allgemein.LastschriftModus;
-        var jahr = abfrage.Jahr is > 0 ? abfrage.Jahr.Value : heute.Year;
-        var zeitraum = AuswertungsZeit.Aufloesen(kachel.Zeitraum, abfrage.Zeitraum, jahr, heute);
+        var stichtag = AuswertungsZeit.Stichtag(abfrage.Jahr is > 0 ? abfrage.Jahr.Value : null, abfrage.Stichtag, heute);
+        var zeitraum = AuswertungsZeit.Aufloesen(kachel.Zeitraum, abfrage.Zeitraum, stichtag);
         var zeitbezug = zeitraum.Von != null || KachelRegeln.IstZeitachse(kachel.Gruppierung);
         var belege = Grundmenge(kachel, zeitbezug, heute, modus);
 
@@ -67,7 +67,45 @@ public sealed class AuswertungsAbfrage(BiberDbContext db, IEinstellungen einstel
             aenderung,
             aktuell.Gesamt.Sum(s => s.Anzahl),
             Mehrfachzuordnung: kachel.Gruppierung == AuswertungGruppierung.Tag,
-            await HinweiseAsync(kachel.Filter, ct));
+            await HinweiseAsync(kachel.Filter, ct),
+            kachel.Anzeige == AuswertungAnzeige.Zahl
+                ? await VerlaufAsync(belege, kachel, AuswertungsZeit.Wirksam(kachel.Zeitraum, abfrage.Zeitraum), zeitraum, stichtag, heute, modus, ct)
+                : null);
+    }
+
+    /// <summary>
+    /// Verlaufskurve einer Zahl-Kachel: dieselbe Grundmenge je Monat (siehe <see cref="AuswertungsZeit.VerlaufMonate"/>);
+    /// aufgelaufen enthält jeder Punkt alle Monate ab dem ersten. Ohne Zeitbezug („Gesamt“) <c>null</c>.
+    /// </summary>
+    private static async Task<AuswertungVerlaufDto?> VerlaufAsync(
+        IQueryable<Beleg> belege,
+        AuswertungKachelDto kachel,
+        AuswertungZeitraum wirksam,
+        AufgeloesterZeitraum zeitraum,
+        DateOnly stichtag,
+        DateOnly heute,
+        LastschriftModus modus,
+        CancellationToken ct)
+    {
+        if (AuswertungsZeit.VerlaufMonate(wirksam, zeitraum, stichtag) is not { } bereich)
+        {
+            return null;
+        }
+
+        var (erster, letzter, aufgelaufen) = bereich;
+        var bis = letzter.AddMonths(1).AddDays(-1);
+        var summen = (await LadenAsync(ImBereich(belege, erster, bis), kachel, heute, modus, ct)).Gesamt;
+        var punkte = new List<AuswertungVerlaufPunktDto>();
+        for (var monat = erster; monat <= letzter; monat = monat.AddMonths(1))
+        {
+            var m = monat;
+            var imMonat = summen.Where(s => aufgelaufen
+                ? new DateOnly(s.Jahr, s.Monat, 1) <= m
+                : s.Jahr == m.Year && s.Monat == m.Month).ToList();
+            punkte.Add(new AuswertungVerlaufPunktDto(AuswertungsZeit.MonatSchluessel(m.Year, m.Month), Wert(kachel.Kennzahl, imMonat)));
+        }
+
+        return new AuswertungVerlaufDto(aufgelaufen, [.. punkte]);
     }
 
     private IQueryable<Beleg> Grundmenge(AuswertungKachelDto kachel, bool zeitbezug, DateOnly heute, LastschriftModus modus)

@@ -47,7 +47,12 @@ public sealed record KategorieAnteilDto(VerweisDto? Kategorie, string Farbe, dec
 
 public sealed record TopKorrespondentDto(VerweisDto Korrespondent, LogoDto Logo, decimal Summe, int AnzahlBelege);
 
-public sealed record ZuPruefenEintragDto(Guid BelegId, string? Korrespondent, string? Rechnungsnummer, decimal? Brutto, string Grund);
+/// <summary>
+/// Beleg mit offenem Befund. <see cref="Grund"/> nennt alle fehlgeschlagenen Prüfungen im Wortlaut,
+/// <see cref="Kurztext"/> den ersten in Klartext (z. B. „Erkennung unsicher“); leer, wenn kein Befund vorliegt.
+/// </summary>
+public sealed record ZuPruefenEintragDto(
+    Guid BelegId, string? Korrespondent, string? Rechnungsnummer, decimal? Brutto, string Grund, string Kurztext);
 
 public sealed record OffenEintragDto(
     Guid BelegId,

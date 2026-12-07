@@ -65,6 +65,9 @@ internal static class ApiEndpunkte
     private static Endpunkt Delete(string pfad, string? richtlinie, string text) => new("delete", pfad, richtlinie, text) { Status = 204 };
 
     private static readonly Abfrage Jahr = new("jahr", typeof(int?));
+
+    /// <summary>Bezugszeitpunkt der Zeitraumwahl im Dashboard (geht vor <c>jahr</c>, höchstens heute).</summary>
+    private static readonly Abfrage Stichtag = new("stichtag", typeof(DateOnly?));
     private static readonly Abfrage Seite = new("seite", typeof(int), 1);
 
     private static readonly Fehlerantwort[] UstIdVergeben =
@@ -187,7 +190,7 @@ internal static class ApiEndpunkte
         // Alias, weil der Test-Namensraum Biber.Invoice.UnitTests.Auswertung den Namen „Auswertung" verdeckt.
         Get(AuswertungRouten.Dashboard, R.Lesen, "Dashboard") with
         {
-            Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr],
+            Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr, Stichtag],
             Antwort = typeof(DashboardDto),
         },
         Post(AuswertungRouten.Abfrage, R.Lesen, "Auswertung einer Kachel berechnen (Editor-Vorschau)") with
@@ -207,7 +210,7 @@ internal static class ApiEndpunkte
         },
         Get(Dashboards.KachelDaten, R.Lesen, "Ergebnis einer Auswertungs-Kachel") with
         {
-            Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr],
+            Query = [new("zeitraum", typeof(string), "Monat", ["Monat", "Quartal", "Jahr"]), Jahr, Stichtag],
             Antwort = typeof(AuswertungErgebnisDto),
         },
         Get(SystemInfo.Status, R.Lesen, "Systemstatus aller Module") with { Antwort = typeof(SystemStatusEintragDto[]) },
