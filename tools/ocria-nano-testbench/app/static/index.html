@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCRia-nano Testumgebung</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="kopf">
+  <div class="marke">
+    <span class="material-icons-outlined" aria-hidden="true">document_scanner</span>
+    <div>
+      <h1>OCRia-nano-1 Testumgebung</h1>
+      <p>Beleg hochladen, Rohausgabe von LiteParse ansehen</p>
+    </div>
+  </div>
+  <span id="status" class="chip">Verbinde …</span>
+</header>
+
+<main>
+  <section class="steuerung" aria-label="Beleg und Optionen">
+    <label id="drop" class="drop" tabindex="0">
+      <input id="datei" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp" hidden>
+      <span class="material-icons-outlined" aria-hidden="true">upload_file</span>
+      <span id="dropText"><strong>Beleg hierher ziehen</strong> oder klicken · PDF oder Bild, max. 25 MB</span>
+    </label>
+
+    <div class="optionen">
+      <label class="feld">
+        <span>Oder Beispiel-Rechnung</span>
+        <select id="beispiel"><option value="">– keine –</option></select>
+      </label>
+      <label class="feld">
+        <span>OCR-Backend</span>
+        <select id="backend">
+          <option value="ocria-nano">OCRia-nano-1</option>
+          <option value="tesseract">Tesseract</option>
+          <option value="beide">Beide vergleichen</option>
+        </select>
+      </label>
+      <label class="feld schalter" title="Rendert jede Seite als Bild. Ohne diese Option lesen digitale PDFs ihre Textebene und das OCR-Modell arbeitet gar nicht.">
+        <input id="erzwingen" type="checkbox" checked>
+        <span>OCR erzwingen<small>Seite als Bild lesen</small></span>
+      </label>
+      <label class="feld schmal">
+        <span>DPI</span>
+        <input id="dpi" type="number" min="72" max="400" step="10" value="250">
+      </label>
+      <button id="los" class="primaer" type="button" disabled>
+        <span class="material-icons-outlined" aria-hidden="true">play_arrow</span>Analysieren
+      </button>
+    </div>
+    <p id="fehler" class="fehler" role="alert" hidden></p>
+  </section>
+
+  <section id="ergebnis" hidden>
+    <div class="ergebnis-kopf">
+      <div id="laufTabs" class="segmente" role="tablist" aria-label="Backend"></div>
+      <div id="seiten" class="seitenwahl" aria-label="Seite"></div>
+    </div>
+
+    <div id="kennzahlen" class="kennzahlen"></div>
+    <div id="ressourcen" class="ressourcen" aria-label="Dauer und Ressourcen"></div>
+
+    <div class="arbeitsflaeche">
+      <div class="betrachter-rahmen">
+        <div class="werkzeuge">
+          <div class="segmente klein" role="group" aria-label="Ebene">
+            <button data-ebene="woerter" class="aktiv" type="button">Wörter</button>
+            <button data-ebene="zeilen" type="button">Zeilen</button>
+            <button data-ebene="bloecke" type="button">Blöcke</button>
+            <button data-ebene="aus" type="button">Aus</button>
+          </div>
+          <div class="legende" aria-label="Konfidenz">
+            <span><i class="k-hoch"></i>≥ 0,95</span>
+            <span><i class="k-mittel"></i>0,85–0,95</span>
+            <span><i class="k-niedrig"></i>&lt; 0,85</span>
+            <span><i class="k-keine"></i>Textebene</span>
+          </div>
+          <div class="segmente klein" role="group" aria-label="Zoom">
+            <button data-zoom="1" class="aktiv" type="button">Breite</button>
+            <button data-zoom="1.5" type="button">150 %</button>
+            <button data-zoom="2.2" type="button">220 %</button>
+          </div>
+        </div>
+        <div id="betrachter" class="betrachter">
+          <div id="blatt" class="blatt">
+            <img id="seitenbild" alt="Gerenderte Belegseite">
+            <svg id="overlay" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <div id="tooltip" class="tooltip" hidden></div>
+        </div>
+      </div>
+
+      <div class="ausgabe">
+        <div class="segmente klein" role="tablist" aria-label="Ausgabe">
+          <button data-ansicht="md" class="aktiv" type="button">Markdown</button>
+          <button data-ansicht="mdq" type="button">MD-Quelle</button>
+          <button data-ansicht="text" type="button">Text</button>
+          <button data-ansicht="tabellen" type="button">Tabellen</button>
+          <button data-ansicht="zeilen" type="button">Zeilen</button>
+          <button data-ansicht="json" type="button">JSON</button>
+        </div>
+        <div id="ausgabe" class="ausgabe-inhalt"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="leer" class="leer">
+    <span class="material-icons-outlined" aria-hidden="true">receipt_long</span>
+    <p>Noch nichts analysiert. Lade einen Beleg hoch oder wähle eine Beispiel-Rechnung.</p>
+  </section>
+
+  <section class="protokoll" aria-labelledby="protokollTitel">
+    <div class="protokoll-kopf">
+      <h2 id="protokollTitel"><span class="material-icons-outlined" aria-hidden="true">analytics</span>Messprotokoll</h2>
+      <p id="umgebung" class="hinweis"></p>
+      <div class="protokoll-aktionen">
+        <button id="verlaufNeu" class="knopf" type="button"><span class="material-icons-outlined" aria-hidden="true">refresh</span>Aktualisieren</button>
+        <a class="knopf" href="/api/verlauf.csv" download><span class="material-icons-outlined" aria-hidden="true">download</span>CSV</a>
+      </div>
+    </div>
+    <div id="verlauf" class="verlauf"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
