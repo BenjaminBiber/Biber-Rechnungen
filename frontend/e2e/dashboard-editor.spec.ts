@@ -45,12 +45,15 @@ const ansage = (page: Page) => page.locator('main p[aria-live="polite"]')
 const ZEILE = 72
 
 test.describe('Dashboard-Editor', () => {
-  test.skip(({ isMobile }) => isMobile, 'Der Editor ist nur am Desktop da; mobil gibt es keinen Knopf „Bearbeiten“')
+  test.skip(
+    ({ isMobile }) => isMobile,
+    'Der Editor ist nur am Desktop da; mobil gibt es keinen Knopf „Dashboard anpassen“',
+  )
 
   test('mit der Maus: Kachel hinzufügen, einstellen, ziehen, Größe ändern, speichern', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
-    await page.getByRole('button', { name: 'Kachel hinzufügen' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
+    await page.getByRole('button', { name: 'Kachel hinzufügen' }).first().click()
     await page
       .getByRole('dialog', { name: 'Kachel hinzufügen' })
       .getByRole('button', { name: /^Rangliste/ })
@@ -63,7 +66,11 @@ test.describe('Dashboard-Editor', () => {
     const kachel = kachelIm(page, 'Größte Lieferanten')
     await expect(kachel.locator('ol li')).toHaveCount(3)
 
-    // Das Seitenpanel liegt im Fluss: das Raster wird schmaler, nicht breiter als sein Container.
+    // Das Panel schwebt über dem Raster, statt es zu stauchen; das Raster bleibt so breit wie sein Container.
+    const flaeche = await kasten(page.locator('.raster-bearbeiten'))
+    const schwebend = await kasten(panel)
+    expect(schwebend.x).toBeLessThan(flaeche.x + flaeche.width)
+    expect(schwebend.x + schwebend.width).toBeLessThanOrEqual(flaeche.x + flaeche.width + 0.5)
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -79,18 +86,19 @@ test.describe('Dashboard-Editor', () => {
     await panel.getByRole('button', { name: 'Schließen' }).click()
     await expect(panel).toBeHidden()
 
-    // Ziehen am Griff nach oben rechts neben „Document Intelligence“ (vier Spalten breit, drei Zeilen darüber); erst
-    // wenn die Kachel im Bild ist und das Raster nach dem Schließen des Panels wieder still steht. Allein in ihrer
-    // Zeile nach rechts gezogen, rückte die Kachel beim Loslassen wieder an den linken Rand.
+    // Ziehen am Kopf auf den Platz von „Ablage und Sicherung“ (vier Spalten rechts, vier Zeilen darüber); erst wenn
+    // die Kachel im Bild ist und das Raster nach dem Schließen des Panels wieder still steht. Allein in ihrer Zeile
+    // nach rechts gezogen, rückte die Kachel beim Loslassen wieder an den linken Rand.
     await kachel.scrollIntoViewIfNeeded()
     await stillstand(kachel)
     const vorher = await kasten(kachel)
     const spalte = (await kasten(page.locator('.raster-bearbeiten'))).width / 12
-    const griff = await kasten(kachel.locator('[data-griff]'))
+    // Der Kopf der Kachel ist der Griff.
+    const griff = await kasten(kachel.locator('[data-griff]').first())
     await ziehen(
       page,
       { x: griff.x + griff.width / 2, y: griff.y + griff.height / 2 },
-      { x: griff.x + griff.width / 2 + spalte * 4.3, y: griff.y + griff.height / 2 - ZEILE * 3 },
+      { x: griff.x + griff.width / 2 + spalte * 4.3, y: griff.y + griff.height / 2 - ZEILE * 4 },
     )
     // Die Zeile prüft der gespeicherte Stand unten: die Seite wird kürzer und scrollt, die Lage im Fenster sagt nichts.
     await expect.poll(async () => (await kasten(kachel)).x).toBeGreaterThan(vorher.x + spalte * 3)
@@ -112,12 +120,13 @@ test.describe('Dashboard-Editor', () => {
     const koerper = await anfrage
     const gespeichert = koerper.kacheln.find((k) => k.titel === 'Größte Lieferanten')
     expect(gespeichert).toMatchObject({ auswertung: { gruppierung: 'Korrespondent', anzeige: 'Rangliste', limit: 3 } })
-    // Die Kachel steht jetzt in der Zeile von „Document Intelligence“, direkt daneben.
-    const nachbarin = koerper.kacheln.find((k) => k.titel === 'Document Intelligence')!.layout
+    // Die Kachel steht jetzt dort, wo „Ablage und Sicherung“ stand, neben „Preisänderungen“; „Ablage“ ist ausgewichen.
+    const nachbarin = koerper.kacheln.find((k) => k.titel === 'Preisänderungen')!.layout
     expect(gespeichert!.layout).toMatchObject({ x: nachbarin.x + nachbarin.b, y: nachbarin.y })
+    expect(koerper.kacheln.find((k) => k.titel === 'Ablage und Sicherung')!.layout.y).toBeGreaterThan(nachbarin.y)
     expect(gespeichert!.layout.b).toBeGreaterThanOrEqual(6)
     await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dashboard anpassen' })).toBeVisible()
 
     // Kein `page.reload()`: die Mock-Datenbank lebt nur im Speicher der Seite; deshalb weg und zurück per Seitenleiste.
     const ansicht = page.locator('[data-kachel]', {
@@ -135,9 +144,9 @@ test.describe('Dashboard-Editor', () => {
 
   test('nur mit der Tastatur: hinzufügen, verschieben, Größe ändern, speichern', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await page.getByRole('button', { name: 'Bearbeiten' }).focus()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('button', { name: 'Kachel hinzufügen' }).focus()
+    await page.getByRole('button', { name: 'Kachel hinzufügen' }).first().focus()
     await page.keyboard.press('Enter')
     await page
       .getByRole('dialog', { name: 'Kachel hinzufügen' })
@@ -153,25 +162,25 @@ test.describe('Dashboard-Editor', () => {
 
     const knopf = page.getByRole('button', { name: 'Kachel Per Tastatur bearbeiten' })
     await expect(knopf).toBeFocused()
-    // Allein in der letzten Zeile: nach oben tauscht die Kachel mit „Document Intelligence“ darüber.
+    // Allein in der letzten Zeile: nach oben tauscht die Kachel mit „Preisänderungen“ darüber.
     await page.keyboard.press('ArrowUp')
-    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 24, Breite 3, Höhe 2$/)
+    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 14, Breite 2, Höhe 2$/)
     await expect(knopf).toBeFocused()
     await page.keyboard.press('Shift+ArrowRight')
-    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 24, Breite 4, Höhe 2$/)
+    await expect(ansage(page)).toHaveText(/^Spalte 1, Zeile 14, Breite 3, Höhe 2$/)
     await expect(knopf).toBeFocused()
 
     const anfrage = speichernAnfrage(page)
     await page.getByRole('button', { name: 'Speichern' }).focus()
     await page.keyboard.press('Enter')
     const gespeichert = (await anfrage).kacheln.find((k) => k.titel === 'Per Tastatur')
-    expect(gespeichert?.layout).toMatchObject({ x: 0, y: 23, b: 4, h: 2 })
+    expect(gespeichert?.layout).toMatchObject({ x: 0, y: 13, b: 3, h: 2 })
     await expect(page.getByText('Dashboard gespeichert')).toBeVisible()
   })
 
   test('409: eine zweite Sitzung speichert dazwischen, „Neu laden“ holt ihren Stand', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
     await page.getByRole('button', { name: 'Kachel Kosten bearbeiten' }).focus()
     await page.keyboard.press('Shift+ArrowDown')
     await expect(page.getByRole('button', { name: 'Speichern' })).toBeEnabled()
@@ -205,7 +214,7 @@ test.describe('Dashboard-Editor', () => {
 
   test('Verlassen mit ungespeicherten Änderungen fragt nach', async ({ page }) => {
     await page.goto('/?jahr=2026')
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
     await page.getByRole('button', { name: 'Kachel Kosten bearbeiten' }).focus()
     await page.keyboard.press('ArrowRight')
     await expect(page.getByRole('button', { name: 'Speichern' })).toBeEnabled()

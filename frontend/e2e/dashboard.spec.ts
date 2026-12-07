@@ -30,7 +30,8 @@ test.describe('Dashboard', () => {
     for (const titel of karten) {
       await expect(page.getByRole('heading', { level: 2, name: titel, exact: true })).toBeVisible()
     }
-    await expect(page.getByRole('heading', { level: 2, name: /^Zu prüfen \d/ })).toBeVisible()
+    // Die Liste „Zu prüfen“ (die Kennzahl gleichen Namens ist ein Link, keine Überschrift).
+    await expect(page.getByRole('heading', { level: 2, name: 'Zu prüfen', exact: true })).toBeVisible()
   })
 
   test('Handy-Dashboard nur im Bearbeiten über den Umschalter Desktop | Handy', async ({ page }) => {
@@ -38,7 +39,7 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('link', { name: /^Kosten im Jahr:/ })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Dashboard' })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Dashboard anpassen' }).click()
     const umschalter = page.getByRole('group', { name: 'Dashboard' })
     await expect(umschalter.getByRole('button', { name: 'Desktop' })).toHaveAttribute('aria-pressed', 'true')
     await umschalter.getByRole('button', { name: 'Handy' }).click()
@@ -111,15 +112,19 @@ test.describe('Dashboard', () => {
   test('zu hoher Inhalt scrollt in der Kachel, die Überschrift bleibt stehen; per Tastatur erreichbar', async ({
     page,
   }) => {
-    // Bei 1190 px stehen „Offen“ und „Überfällig“ in der Kachel untereinander – der Inhalt ist höher als der Platz.
-    await page.setViewportSize({ width: 1190, height: 900 })
+    // Im Standard-Layout passt alles; deshalb bekommt „Offen und überfällig“ hier künstlich mehr Zeilen.
     await page.goto('/?jahr=2026')
     const kachel = page.locator('[data-kachel]', {
       has: page.getByRole('heading', { level: 2, name: 'Offen und überfällig' }),
     })
+    await expect(kachel.getByRole('link').nth(1)).toBeVisible()
+    await kachel.locator('[data-kachel-inhalt]').evaluate((inhalt) => {
+      const zeilen = Array.from(inhalt.children)
+      for (let i = 0; i < 3; i++) for (const zeile of zeilen) inhalt.append(zeile.cloneNode(true))
+    })
     const bereich = kachel.getByRole('group', { name: 'Offen und überfällig' })
     await expect(bereich).toHaveAttribute('tabindex', '0')
-    expect(await kachel.evaluate((k) => (k as HTMLElement).offsetHeight)).toBe(7 * 56 + 6 * 16)
+    expect(await kachel.evaluate((k) => (k as HTMLElement).offsetHeight)).toBe(5 * 56 + 4 * 16)
 
     // Lage der Überschrift in der Kachel (die Seite selbst darf beim Fokussieren scrollen).
     const ueberschrift = () =>
@@ -137,7 +142,9 @@ test.describe('Dashboard', () => {
     await page.goto('/?jahr=2026')
     await expect(page.getByRole('heading', { level: 2, name: 'Preisänderungen' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('[data-kachel-inhalt]')).toHaveCount(15)
+    // Die sechs Kennzahlen sind Links ohne Inhaltsbereich; die übrigen neun Kacheln haben einen.
+    await expect(page.locator('[data-kachel]')).toHaveCount(15)
+    await expect(page.locator('[data-kachel-inhalt]')).toHaveCount(9)
     await expect(page.locator('[data-kachel-inhalt][data-scrollt]')).toHaveCount(0)
   })
 

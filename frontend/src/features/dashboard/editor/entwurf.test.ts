@@ -6,11 +6,16 @@ import { kachelRegeln } from '../regeln'
 import { bewegen } from '../raster/layoutBearbeiten'
 import {
   alsSpeichern,
+  bearbeitungAus,
+  bearbeitungReducer,
   dashboardName,
   entwurfAus,
   entwurfFehler,
   entwurfReducer,
   istGeaendert,
+  kachelKopie,
+  maxSchritte,
+  type Bearbeitung,
   type Entwurf,
 } from './entwurf'
 
@@ -146,5 +151,78 @@ describe('Entwurf', () => {
         'Kosten: Die Anzeigeart „Linie“ passt nicht zur Gruppierung „Keine“.',
       ])
     })
+  })
+})
+
+describe('Verlauf', () => {
+  const titelAendern = (b: Bearbeitung, titel: string): Bearbeitung => {
+    const k = kachel(b.entwurf, kachelIds.kosten)
+    return bearbeitungReducer(b, { art: 'kachelAendern', id: k.id, kachel: { ...k, titel } })
+  }
+
+  it('rückgängig und wiederholen; eine neue Änderung leert „wiederholen“', () => {
+    const start = bearbeitungAus(ueberblick())
+    const bewegt = bearbeitungReducer(start, {
+      art: 'kacheln',
+      kacheln: bewegen(start.entwurf.kacheln, kachelIds.kosten, 1, 0),
+    })
+    expect(bewegt.zurueck).toHaveLength(1)
+    const zurueck = bearbeitungReducer(bewegt, { art: 'rueckgaengig' })
+    expect(zurueck.entwurf.kacheln).toEqual(start.entwurf.kacheln)
+    expect(istGeaendert(zurueck.entwurf)).toBe(false)
+    const wieder = bearbeitungReducer(zurueck, { art: 'wiederholen' })
+    expect(wieder.entwurf.kacheln).toEqual(bewegt.entwurf.kacheln)
+
+    const neu = titelAendern(zurueck, 'Ausgaben')
+    expect(neu.vor).toEqual([])
+    expect(bearbeitungReducer(neu, { art: 'wiederholen' })).toBe(neu)
+  })
+
+  it('Tippen im Titel ist ein Schritt; eine andere Änderung beginnt einen neuen', () => {
+    let b = bearbeitungAus(ueberblick())
+    for (const titel of ['K', 'Ko', 'Kos']) b = titelAendern(b, titel)
+    expect(b.zurueck).toHaveLength(1)
+    const k = kachel(b.entwurf, kachelIds.kosten)
+    b = bearbeitungReducer(b, {
+      art: 'kachelAendern',
+      id: k.id,
+      kachel: { ...k, auswertung: { ...k.auswertung!, vergleichVorjahr: !k.auswertung!.vergleichVorjahr } },
+    })
+    b = titelAendern(b, 'Kost')
+    expect(b.zurueck).toHaveLength(3)
+    expect(kachel(bearbeitungReducer(b, { art: 'rueckgaengig' }).entwurf, kachelIds.kosten).titel).toBe('Kos')
+  })
+
+  it('was nichts ändert, ist kein Schritt; zurücksetzen leert den Verlauf', () => {
+    const start = bearbeitungAus(ueberblick())
+    expect(bearbeitungReducer(start, { art: 'kacheln', kacheln: structuredClone(start.entwurf.kacheln) })).toBe(start)
+    expect(bearbeitungReducer(start, { art: 'rueckgaengig' })).toBe(start)
+    const geaendert = titelAendern(start, 'Neu')
+    const zurueckgesetzt = bearbeitungReducer(geaendert, { art: 'zuruecksetzen', basis: ueberblick() })
+    expect(zurueckgesetzt).toMatchObject({ zurueck: [], vor: [] })
+  })
+
+  it('höchstens maxSchritte Schritte', () => {
+    let b = bearbeitungAus(ueberblick())
+    const k = kachel(b.entwurf, kachelIds.kosten)
+    for (let i = 0; i <= maxSchritte + 5; i++)
+      b = bearbeitungReducer(b, {
+        art: 'kachelAendern',
+        id: k.id,
+        kachel: { ...k, layout: { ...k.layout, h: 2 + (i % 2) } },
+      })
+    expect(b.zurueck).toHaveLength(maxSchritte)
+  })
+
+  it('kachelKopie: neue ID, Titel mit „(Kopie)“, ans Ende', () => {
+    const entwurf = entwurfAus(ueberblick())
+    const original = kachel(entwurf, kachelIds.kosten)
+    const kopie = kachelKopie(original, entwurf.kacheln)
+    expect(kopie.id).not.toBe(original.id)
+    expect(kopie.titel).toBe('Kosten (Kopie)')
+    expect(kopie.layout).toMatchObject({ x: original.layout.x, b: original.layout.b, h: original.layout.h })
+    expect(kopie.layout.y).toBeGreaterThan(Math.max(...entwurf.kacheln.map((k) => k.layout.y)))
+    expect(kopie.auswertung).toEqual(original.auswertung)
+    expect(kopie.auswertung).not.toBe(original.auswertung)
   })
 })
