@@ -534,6 +534,29 @@ describe('Dashboard', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Kachel Inbox bearbeiten' })).toHaveFocus())
   })
 
+  it('Raster im Bearbeitungsmodus: Leiste an der gewählten Kachel, Fläche „Kachel hinzufügen“ am Ende', async () => {
+    renderDashboard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Kachel Kosten bearbeiten' }))
+    const leiste = screen.getByRole('group', { name: 'Kachel Kosten' })
+    expect(within(leiste).getByRole('button', { name: 'Duplizieren' })).toBeInTheDocument()
+    // Größe der gewählten Kachel als Etikett (nur sichtbar; angesagt wird die Lage).
+    const kachel = document.querySelector('[data-kachel][data-gewaehlt]')!
+    expect(kachel).toHaveTextContent('2 × 2')
+
+    await userEvent.click(within(leiste).getByRole('button', { name: 'Löschen' }))
+    expect(screen.queryByRole('button', { name: 'Kachel Kosten bearbeiten' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 ungespeicherte Änderung')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(await screen.findByRole('button', { name: 'Kachel Kosten bearbeiten' })).toBeInTheDocument()
+
+    // Zwei Wege zum Katalog: die Leiste oben und die Fläche am Ende des Rasters.
+    const hinzufuegen = screen.getAllByRole('button', { name: 'Kachel hinzufügen' })
+    expect(hinzufuegen).toHaveLength(2)
+    await userEvent.click(hinzufuegen[1])
+    expect(await screen.findByRole('dialog', { name: 'Kachel hinzufügen' })).toBeInTheDocument()
+  })
+
   it('zeigt bei leerem Bestand keine Hochladen-Kachel', async () => {
     szenario.leer()
     renderDashboard()

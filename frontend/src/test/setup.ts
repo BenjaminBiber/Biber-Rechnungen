@@ -20,6 +20,11 @@ configure({ asyncUtilTimeout: 3000 })
 // jsdom kennt kein Scrollen; der Router stellt die Scroll-Position wieder her.
 window.scrollTo = () => {}
 
+// jsdom kennt weder Pointer-Capture noch scrollIntoView; Radix-Select (Auswahlfelder) braucht beides.
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
+
 // jsdom kennt keine Blob-URLs; Downloads (Export) legen eine an.
 URL.createObjectURL ??= () => 'blob:test'
 URL.revokeObjectURL ??= () => {}

@@ -32,16 +32,21 @@ vi.mock('../raster/RasterBearbeiten', async () => {
       kacheln,
       onKacheln,
       onWahl,
+      onDuplizieren,
     }: {
       kacheln: import('@/api/typen').Kachel[]
       onKacheln: (k: import('@/api/typen').Kachel[], id?: string) => void
       onWahl: (id: string) => void
+      onDuplizieren?: (id: string) => void
     }) => (
       <div>
         <p data-testid="lage">x={kacheln.find((k) => k.id === ids.kosten)?.layout.x}</p>
         <p data-testid="titel">{kacheln.map((k) => k.titel).join('|')}</p>
         <button type="button" onClick={() => onKacheln(bewegen(kacheln, ids.kosten, 1, 0), ids.kosten)}>
           Kosten verschieben
+        </button>
+        <button type="button" onClick={() => onDuplizieren?.(ids.kosten)}>
+          Kosten duplizieren
         </button>
         {kacheln.map((k) => (
           <div key={k.id} data-kachel={k.id}>
@@ -181,6 +186,58 @@ describe('Editor', () => {
     expect(screen.queryByRole('group', { name: 'Platz in der Dashboard-Auswahl' })).not.toBeInTheDocument()
   })
 
+  it('Rückgängig und Wiederholen: Knöpfe, Strg+Z / Strg+Y, Zähler der Änderungen', async () => {
+    renderEditor()
+    const zurueck = await screen.findByRole('button', { name: 'Rückgängig' })
+    const vor = screen.getByRole('button', { name: 'Wiederholen' })
+    expect(screen.getByRole('group', { name: 'Verlauf' })).toContainElement(zurueck)
+    expect(zurueck).toBeDisabled()
+    expect(vor).toBeDisabled()
+    expect(zurueck).toHaveAttribute('aria-keyshortcuts', 'Control+Z')
+    expect(screen.queryByText(/ungespeicherte Änderung/)).not.toBeInTheDocument()
+
+    await verschieben()
+    await verschieben()
+    expect(lage()).toBe('x=4')
+    expect(screen.getByText('2 ungespeicherte Änderungen')).toBeInTheDocument()
+
+    await userEvent.click(zurueck)
+    expect(lage()).toBe('x=2')
+    expect(screen.getByText('1 ungespeicherte Änderung')).toBeInTheDocument()
+    expect(screen.getByText('Rückgängig gemacht')).toHaveAttribute('aria-live', 'polite')
+
+    // Strg+Z ganz zurück: nichts mehr zu speichern.
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect(lage()).toBe('x=0')
+    expect(speichern()).toBeDisabled()
+    expect(screen.queryByText(/ungespeicherte Änderung/)).not.toBeInTheDocument()
+
+    await userEvent.keyboard('{Control>}y{/Control}')
+    expect(lage()).toBe('x=2')
+    await userEvent.click(vor)
+    expect(lage()).toBe('x=4')
+    expect(vor).toBeDisabled()
+  })
+
+  it('Strg+Z im Titel-Feld gilt dem Text, nicht dem Dashboard', async () => {
+    renderEditor()
+    await verschieben()
+    await userEvent.click(screen.getByRole('button', { name: 'Kosten wählen' }))
+    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    await userEvent.click(within(panel).getByLabelText('Titel'))
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect(lage()).toBe('x=2')
+  })
+
+  it('Duplizieren stellt eine Kopie ans Ende und öffnet sie im Panel', async () => {
+    renderEditor()
+    await userEvent.click(await screen.findByRole('button', { name: 'Kosten duplizieren' }))
+    const panel = await screen.findByRole('dialog', { name: 'Kachel bearbeiten' })
+    expect(within(panel).getByLabelText('Titel')).toHaveValue('Kosten (Kopie)')
+    expect(screen.getByTestId('titel')).toHaveTextContent(/\|Kosten \(Kopie\)$/)
+    expect(speichern()).toBeEnabled()
+  })
+
   it('Fehler des Entwurfs stehen als Liste in der Leiste; Speichern bleibt gesperrt', async () => {
     const dashboard = structuredClone(dashboards[0])
     dashboard.kacheln = dashboard.kacheln.map((k) =>
@@ -239,7 +296,7 @@ describe('Editor', () => {
     const titel = within(panel).getByLabelText('Titel')
     await waitFor(() => expect(titel).toHaveFocus())
     expect(titel).toHaveValue('Rangliste')
-    expect(within(panel).getByLabelText('Gruppierung')).toHaveValue('Korrespondent')
+    expect(within(panel).getByLabelText('Gruppierung')).toHaveTextContent('Korrespondent')
     expect(screen.queryByRole('dialog', { name: 'Kachel hinzufügen' })).not.toBeInTheDocument()
 
     await userEvent.clear(titel)

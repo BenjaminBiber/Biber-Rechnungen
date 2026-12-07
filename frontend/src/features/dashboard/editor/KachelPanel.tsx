@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useKorrespondenten } from '@/api/korrespondenten'
 import { useKategorien, useTags } from '@/api/tags'
 import type {
@@ -18,9 +18,10 @@ import { KorrespondentAuswahl } from '@/components/auswahl/KorrespondentAuswahl'
 import { TagAuswahl } from '@/components/auswahl/TagAuswahl'
 import { Chip } from '@/components/Chip'
 import { Icon } from '@/components/Icon'
-import { Seitenpanel } from '@/components/shell/Seitenpanel'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { bewegen, groesseAendern, platzieren } from '../raster/layoutBearbeiten'
 import { kachelRegeln, limitErlaubt, vorjahrErlaubt } from '../regeln'
@@ -84,6 +85,9 @@ function Feld({ label, children, hinweis }: { label: string; children: (id: stri
   )
 }
 
+/** Wert der Option „keine Angabe“ – Radix erlaubt keinen leeren Wert an einer Option. */
+const KEINE = '__keine__'
+
 /** Auswahlfeld aus einer Wert-Text-Tabelle; `leer` setzt eine erste Option für „keine Angabe“ davor. */
 function Auswahl<T extends string>({
   id,
@@ -103,34 +107,138 @@ function Auswahl<T extends string>({
   onAendern: (wert: T | null) => void
 }) {
   return (
-    <select
-      id={id}
-      className="eingabe"
-      value={wert ?? ''}
+    <Select
+      value={wert ?? (leer ? KEINE : '')}
       disabled={gesperrt}
-      onChange={(e) => onAendern((e.target.value || null) as T | null)}
+      onValueChange={(w) => onAendern(w === KEINE ? null : (w as T))}
     >
-      {leer && <option value="">{leer}</option>}
-      {(Object.entries(texte) as [T, string][]).map(([w, text]) => (
-        <option key={w} value={w} disabled={optionGesperrt?.(w)}>
-          {text}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger id={id}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {leer && <SelectItem value={KEINE}>{leer}</SelectItem>}
+        {(Object.entries(texte) as [T, string][]).map(([w, text]) => (
+          <SelectItem key={w} value={w} disabled={optionGesperrt?.(w)}>
+            {text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
-/** Abschnitt des Panels; ab dem zweiten mit Trennlinie darüber. */
+const abschnittTitel = 'm-0 text-[11px] font-semibold tracking-wider text-gedaempft-stark uppercase'
+
+/** Abschnitt des Panels mit Überschrift in Kapitälchen. */
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 border-t border-rand pt-5 first:border-t-0 first:pt-0">
-      <h3 id={id} className="m-0 text-xs font-semibold tracking-wider text-gedaempft-stark uppercase">
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h3 id={id} className={abschnittTitel}>
         {titel}
       </h3>
       {children}
     </section>
   )
+}
+
+/**
+ * Aufklappbarer Abschnitt: Kopfzeile mit Titel, zugeklappt mit Zusammenfassung (z. B. „Eingang · alle Belegarten“,
+ * „8 × 6“), und Pfeil; ein Klick klappt die Felder auf. Der Name der Region ist nur der Titel.
+ */
+function Klappabschnitt({
+  titel,
+  zusammenfassung,
+  anfangsOffen = false,
+  children,
+}: {
+  titel: string
+  zusammenfassung: string
+  anfangsOffen?: boolean
+  children: ReactNode
+}) {
+  const [offen, setOffen] = useState(anfangsOffen)
+  const titelId = useId()
+  const inhaltId = useId()
+  return (
+    <section aria-labelledby={titelId} className="-mx-4 border-t border-rand px-4">
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-expanded={offen}
+          aria-controls={inhaltId}
+          onClick={() => setOffen(!offen)}
+          className="-mx-1 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-1 py-3 text-left focus-visible:outline-2 focus-visible:outline-akzent"
+        >
+          <span id={titelId} className={cn(abschnittTitel, 'flex-1')}>
+            {titel}
+          </span>{' '}
+          {!offen && <span className="min-w-0 truncate text-[13px] font-normal text-gedaempft">{zusammenfassung}</span>}
+          <Icon
+            name="chevron_right"
+            ausloeser="aus"
+            className={cn('text-[20px] text-gedaempft-stark transition-transform', offen && 'rotate-90')}
+          />
+        </button>
+      </h3>
+      <div id={inhaltId} hidden={!offen} className="flex flex-col gap-3 pb-4">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/** Schalter mit Beschriftung links; gesperrt mit Grund darunter. */
+function Schalter({
+  label,
+  wert,
+  gesperrt,
+  onAendern,
+}: {
+  label: string
+  wert: boolean
+  gesperrt?: string
+  onAendern: (wert: boolean) => void
+}) {
+  const id = useId()
+  const grundId = useId()
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <label htmlFor={id} className={cn('text-sm', gesperrt && 'text-gedaempft')}>
+          {label}
+        </label>
+        <Switch
+          id={id}
+          checked={wert && !gesperrt}
+          disabled={!!gesperrt}
+          aria-describedby={gesperrt ? grundId : undefined}
+          onCheckedChange={onAendern}
+        />
+      </div>
+      {gesperrt && (
+        <span id={grundId} className="hinweis m-0">
+          {gesperrt}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Kurzfassung der Filter für die Kopfzeile des zugeklappten Abschnitts. */
+function filterZusammenfassung(filter: AuswertungFilter): string {
+  const teile = [
+    filter.richtung ?? 'Ein- und Ausgang',
+    filter.belegarten.length === 0 ? 'alle Belegarten' : filter.belegarten.join(', '),
+  ]
+  const weitere =
+    (filter.ansicht && filter.ansicht !== 'Alle' ? 1 : 0) +
+    (filter.zahlstatus ? 1 : 0) +
+    filter.kategorieIds.length +
+    filter.korrespondentIds.length +
+    filter.tagIds.length
+  if (weitere > 0) teile.push(`${weitere} weitere`)
+  return teile.join(' · ')
 }
 
 /** Zwei Felder nebeneinander. */
@@ -210,6 +318,10 @@ function AuswertungFelder({
 
   return (
     <>
+      <Abschnitt titel="Darstellung">
+        <Anzeigearten definition={definition} onWahl={(anzeige) => aendern({ anzeige })} />
+      </Abschnitt>
+
       <Abschnitt titel="Daten">
         <Paar>
           <Feld label="Kennzahl">
@@ -245,7 +357,7 @@ function AuswertungFelder({
             />
           )}
         </Feld>
-        <Haken
+        <Schalter
           label="Vergleich mit dem Vorjahr"
           wert={definition.vergleichVorjahr}
           gesperrt={!vorjahrErlaubt(definition.zeitraum) ? 'Nicht beim Zeitraum „Gesamt“' : undefined}
@@ -297,21 +409,15 @@ function AuswertungFelder({
               />
             )}
           </Feld>
-          <div className="pt-[26px]">
-            <Haken
-              label="Leere Gruppe ausblenden"
-              wert={definition.leereGruppeAusblenden}
-              onAendern={(leereGruppeAusblenden) => aendern({ leereGruppeAusblenden })}
-            />
-          </div>
         </Paar>
+        <Schalter
+          label="Leere Gruppe ausblenden"
+          wert={definition.leereGruppeAusblenden}
+          onAendern={(leereGruppeAusblenden) => aendern({ leereGruppeAusblenden })}
+        />
       </Abschnitt>
 
-      <Abschnitt titel="Darstellung">
-        <Anzeigearten definition={definition} onWahl={(anzeige) => aendern({ anzeige })} />
-      </Abschnitt>
-
-      <Abschnitt titel="Filter">
+      <Klappabschnitt titel="Filter" zusammenfassung={filterZusammenfassung(filter)}>
         <div className="flex flex-col gap-1">
           <span className="label m-0" aria-hidden>
             Richtung
@@ -422,7 +528,7 @@ function AuswertungFelder({
             )}
           />
         </div>
-      </Abschnitt>
+      </Klappabschnitt>
     </>
   )
 }
@@ -479,9 +585,9 @@ function Anzeigearten({
               key={wert}
               title={grund}
               className={cn(
-                'flex flex-col items-center gap-1 rounded-eingabe border px-2 py-2.5 text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-akzent',
+                'flex h-16 flex-col items-center justify-center gap-1 rounded-eingabe border text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-akzent',
                 gewaehlt
-                  ? 'border-akzent bg-akzent-zart font-medium text-akzent-text'
+                  ? 'border-akzent bg-akzent-zart font-medium text-akzent-text shadow-[inset_0_0_0_0.5px_var(--color-akzent)]'
                   : 'border-rand text-gedaempft-stark',
                 grund
                   ? 'cursor-not-allowed opacity-45'
@@ -569,7 +675,7 @@ function LageFelder({
   ] as const
 
   return (
-    <Abschnitt titel="Position und Größe">
+    <Klappabschnitt titel="Position und Größe" zusammenfassung={`${layout.b} × ${layout.h}`}>
       <div className="grid grid-cols-4 gap-2">
         {felder.map(([label, wert, neu]) => (
           <Feld key={label} label={label}>
@@ -612,7 +718,7 @@ function LageFelder({
           </div>
         ))}
       </div>
-    </Abschnitt>
+    </Klappabschnitt>
   )
 }
 
@@ -632,7 +738,11 @@ function ReihenfolgeFelder({
     ['Nach unten', 'arrow_downward', 1],
   ] as const
   return (
-    <Abschnitt titel="Reihenfolge auf dem Handy">
+    <Klappabschnitt
+      titel="Reihenfolge auf dem Handy"
+      zusammenfassung={`Platz ${platz + 1} von ${kacheln.length}`}
+      anfangsOffen
+    >
       <div className="flex items-center gap-3">
         <div role="group" aria-label="Verschieben" className="flex gap-1">
           {knoepfe.map(([text, icon, schritt]) => {
@@ -656,14 +766,31 @@ function ReihenfolgeFelder({
           Platz {platz + 1} von {kacheln.length}
         </span>
       </div>
-    </Abschnitt>
+    </Klappabschnitt>
   )
 }
 
+/** Untertitel im Kopf des Panels: Art der Kachel und bei Auswertungen die Anzeigeart. */
+function artText(kachel: Kachel): string {
+  return kachel.art === 'Auswertung' && kachel.auswertung
+    ? `Auswertung · ${anzeigeText[kachel.auswertung.anzeige]}`
+    : 'Fertigkachel'
+}
+
+/** Abstand des schwebenden Panels zum oberen und unteren Fensterrand. */
+const RAND_OBEN = 16
+const RAND_UNTEN = 24
+
 /**
- * Seitenpanel (nicht modal) zur gewählten Kachel: Titel, bei Auswertungen Daten, Gruppierung, Darstellung und Filter,
- * dann Position und Größe (beim Handy-Dashboard, `handy`: die Reihenfolge); unten fest „Kachel löschen“. Jede Auswahl
- * geht über `kachelAnpassen`, jede Lageänderung über die Layout-Helfer. Raster bzw. Handy zeigen jede Änderung sofort.
+ * Panel zur gewählten Kachel, schwebend über der rechten Seite von Raster bzw. Handy (es staucht sie nicht).
+ * Erwartet einen Eltern-Block mit `position: relative`; darin klebt es beim Scrollen oben und reicht bis knapp über den
+ * Fensterrand. Nicht modal (`role="dialog"`, `aria-modal="false"`): Raster und Leiste bleiben bedienbar.
+ * Escape schließt es, außer eine andere Ebene (Auswahlliste, Menü) hat die Taste schon verbraucht.
+ *
+ * Inhalt: Titel; bei Auswertungen Darstellung, Daten und Gruppen, die Filter zugeklappt; dann Position und Größe
+ * (beim Handy-Dashboard, `handy`: die Reihenfolge), ebenfalls zugeklappt. Unten „Kachel löschen“ und „Fertig“.
+ * Jede Auswahl geht über `kachelAnpassen`, jede Lageänderung über die Layout-Helfer. Raster bzw. Handy zeigen jede
+ * Änderung sofort.
  */
 export function KachelPanel({
   kachel,
@@ -683,12 +810,50 @@ export function KachelPanel({
   /** Handy-Dashboard: Reihenfolge in der Liste statt Lage im Raster. */
   handy?: boolean
 }) {
-  // Beim Ausfahren zeigt das Panel weiter die zuletzt gewählte Kachel.
-  const [angezeigt, setAngezeigt] = useState(kachel)
-  if (kachel && kachel !== angezeigt) setAngezeigt(kachel)
+  const aussenRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const titelRef = useRef<HTMLInputElement>(null)
+  const kopfId = useId()
+  const artId = useId()
   const titelId = useId()
   const fehlerId = useId()
+  const schliessen = useEffectEvent(onSchliessen)
+  const offen = !!kachel
+
+  // Höhe: vom sichtbaren Anfang der Fläche (oder dem oberen Rand) bis knapp über den Fensterrand – ohne Neu-Rendern
+  // beim Scrollen.
+  useLayoutEffect(() => {
+    const aussen = aussenRef.current
+    const panel = panelRef.current
+    if (!offen || !aussen || !panel) return
+    // Am Ende der Fläche endet auch das Panel: Weiter als bis zu ihrem Rand kann es nicht kleben.
+    const anpassen = () => {
+      const flaeche = aussen.getBoundingClientRect()
+      const oben = Math.max(RAND_OBEN, flaeche.top)
+      const unten = Math.min(window.innerHeight - RAND_UNTEN, flaeche.bottom)
+      panel.style.height = `${Math.max(320, unten - oben)}px`
+    }
+    anpassen()
+    window.addEventListener('scroll', anpassen, { passive: true })
+    window.addEventListener('resize', anpassen)
+    // Die Fläche wächst oder schrumpft auch ohne Scrollen (Kachel hinzugefügt, gelöscht, größer gezogen).
+    const groesse = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(anpassen)
+    groesse?.observe(aussen)
+    return () => {
+      window.removeEventListener('scroll', anpassen)
+      window.removeEventListener('resize', anpassen)
+      groesse?.disconnect()
+    }
+  }, [offen])
+
+  useEffect(() => {
+    if (!offen) return
+    const beiTaste = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) schliessen()
+    }
+    window.addEventListener('keydown', beiTaste)
+    return () => window.removeEventListener('keydown', beiTaste)
+  }, [offen])
 
   // Wird eine (andere) Kachel gewählt, geht der Fokus ins Titel-Feld.
   const gewaehltId = kachel?.id
@@ -696,59 +861,89 @@ export function KachelPanel({
     if (gewaehltId) titelRef.current?.focus({ preventScroll: true })
   }, [gewaehltId])
 
-  const k = kachel ?? angezeigt
-  const titelFehler = k && !k.titel.trim() ? 'Der Titel fehlt.' : undefined
+  if (!kachel) return null
+  const titelFehler = !kachel.titel.trim() ? 'Der Titel fehlt.' : undefined
 
   return (
-    <Seitenpanel offen={!!kachel} titel="Kachel bearbeiten" beschreibung={k?.titel} onSchliessen={onSchliessen} schmal>
-      {k && (
-        <>
-          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-4">
-            <Abschnitt titel="Allgemein">
-              <div className="flex flex-col gap-1">
-                <label className="label m-0" htmlFor={titelId}>
-                  Titel
-                </label>
-                <Input
-                  ref={titelRef}
-                  id={titelId}
-                  value={k.titel}
-                  maxLength={maxTitelLaenge}
-                  required
-                  aria-invalid={titelFehler ? true : undefined}
-                  aria-describedby={titelFehler ? fehlerId : undefined}
-                  onChange={(e) => kachel && onAendern({ ...kachel, titel: e.target.value })}
-                />
-                {titelFehler && (
-                  <span id={fehlerId} className="text-xs text-[var(--color-rot-text)]">
-                    {titelFehler}
-                  </span>
-                )}
-              </div>
-            </Abschnitt>
-            {k.art === 'Auswertung' && k.auswertung && (
-              <AuswertungFelder
-                definition={k.auswertung}
-                aendern={(teil) =>
-                  kachel?.auswertung && onAendern({ ...kachel, auswertung: kachelAnpassen(kachel.auswertung, teil) })
-                }
-              />
+    <div ref={aussenRef} className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[352px]">
+      <section
+        ref={panelRef}
+        role="dialog"
+        aria-modal={false}
+        aria-labelledby={kopfId}
+        aria-describedby={artId}
+        className="pointer-events-auto sticky flex flex-col overflow-hidden rounded-karte border border-rand bg-karte text-text shadow-popover"
+        style={{ top: RAND_OBEN }}
+      >
+        <header className="flex items-start gap-2 px-4 pt-4 pb-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 id={kopfId} className="m-0 text-[17px] font-semibold text-text">
+              Kachel bearbeiten
+            </h2>
+            <p id={artId} className="m-0 truncate text-[13px] text-gedaempft">
+              {artText(kachel)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onSchliessen}
+            className="btn btn-klein -mt-1 -mr-1 w-[30px] flex-none border-transparent px-0"
+          >
+            <Icon name="close" label="Schließen" />
+          </button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-1">
+          <div className="flex flex-col gap-1">
+            <label className="label m-0" htmlFor={titelId}>
+              Titel
+            </label>
+            <Input
+              ref={titelRef}
+              id={titelId}
+              value={kachel.titel}
+              maxLength={maxTitelLaenge}
+              required
+              aria-invalid={titelFehler ? true : undefined}
+              aria-describedby={titelFehler ? fehlerId : undefined}
+              onChange={(e) => onAendern({ ...kachel, titel: e.target.value })}
+            />
+            {titelFehler && (
+              <span id={fehlerId} className="text-xs text-[var(--color-rot-text)]">
+                {titelFehler}
+              </span>
             )}
-            {kachel &&
-              (handy ? (
-                <ReihenfolgeFelder kachel={kachel} kacheln={kacheln} onKacheln={onKacheln} />
-              ) : (
-                <LageFelder kachel={kachel} kacheln={kacheln} onKacheln={onKacheln} />
-              ))}
           </div>
-          <div className="-mx-4 -mb-4 border-t border-rand px-4 py-3">
-            <button type="button" className="btn btn-gefaehrlich h-10 w-full" onClick={onLoeschen}>
-              <Icon name="delete" />
-              Kachel löschen
-            </button>
+          {kachel.art === 'Auswertung' && kachel.auswertung && (
+            <AuswertungFelder
+              definition={kachel.auswertung}
+              aendern={(teil) =>
+                kachel.auswertung && onAendern({ ...kachel, auswertung: kachelAnpassen(kachel.auswertung, teil) })
+              }
+            />
+          )}
+          {/* Die zugeklappten Abschnitte stehen ohne Abstand untereinander (Filter, dann Position und Größe). */}
+          <div className={kachel.art === 'Auswertung' ? '-mt-5' : '-mt-2'}>
+            {handy ? (
+              <ReihenfolgeFelder kachel={kachel} kacheln={kacheln} onKacheln={onKacheln} />
+            ) : (
+              <LageFelder kachel={kachel} kacheln={kacheln} onKacheln={onKacheln} />
+            )}
           </div>
-        </>
-      )}
-    </Seitenpanel>
+        </div>
+        <footer className="flex items-center justify-between gap-3 border-t border-rand px-4 py-3">
+          <button
+            type="button"
+            className="btn -ml-2 border-transparent bg-transparent text-[var(--color-rot-text)] hover:bg-[var(--color-rot-flaeche)] hover:text-[var(--color-rot-text)]"
+            onClick={onLoeschen}
+          >
+            <Icon name="delete" />
+            Kachel löschen
+          </button>
+          <button type="button" className="btn btn-primaer" onClick={onSchliessen}>
+            Fertig
+          </button>
+        </footer>
+      </section>
+    </div>
   )
 }

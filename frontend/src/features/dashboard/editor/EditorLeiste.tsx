@@ -25,11 +25,16 @@ function GrundKnopf({ grund, children, ...props }: { grund?: string } & Omit<Com
   )
 }
 
+/** Text für den Zähler der ungespeicherten Änderungen. */
+export function aenderungenText(anzahl: number): string {
+  return anzahl === 1 ? '1 ungespeicherte Änderung' : `${anzahl} ungespeicherte Änderungen`
+}
+
 /**
  * Kopfzeile des Bearbeitungsmodus über Raster bzw. Handy, alles in einer Zeile: Seitentitel, Umschalter Desktop |
- * Handy, Kachel hinzufügen, Verwerfen und Speichern. Speichern ist ohne
- * Änderung oder mit Fehlern im Entwurf gesperrt; die Fehler stehen als Liste darunter, eine Ablehnung des Servers
- * (400) als Alert.
+ * Handy, Kachel hinzufügen, Rückgängig und Wiederholen (auch Strg+Z / Strg+Y, siehe Editor), rechts die Zahl der
+ * ungespeicherten Änderungen, Verwerfen und Speichern. Speichern ist ohne Änderung oder mit Fehlern im Entwurf
+ * gesperrt; die Fehler stehen als Liste darunter, eine Ablehnung des Servers (400) als Alert.
  */
 export function EditorLeiste({
   titel,
@@ -38,7 +43,11 @@ export function EditorLeiste({
   hinzufuegenRef,
   onHinzufuegen,
   uebersprungeneKacheln,
-  geaendert,
+  aenderungen,
+  kannRueckgaengig,
+  kannWiederholen,
+  onRueckgaengig,
+  onWiederholen,
   fehler,
   serverFehler,
   speichertGerade,
@@ -53,7 +62,12 @@ export function EditorLeiste({
   hinzufuegenRef?: Ref<HTMLButtonElement>
   onHinzufuegen: () => void
   uebersprungeneKacheln: number
-  geaendert: boolean
+  /** Schritte seit dem geladenen Stand; 0 = nichts zu speichern. */
+  aenderungen: number
+  kannRueckgaengig: boolean
+  kannWiederholen: boolean
+  onRueckgaengig: () => void
+  onWiederholen: () => void
   fehler: readonly string[]
   serverFehler?: string
   speichertGerade: boolean
@@ -63,6 +77,10 @@ export function EditorLeiste({
   const fehlerId = useId()
   const { maxKacheln } = kachelRegeln.dashboard
   const voll = anzahlKacheln >= maxKacheln
+  const verlauf = [
+    ['Rückgängig', 'undo', 'Strg+Z', 'Control+Z', kannRueckgaengig, onRueckgaengig],
+    ['Wiederholen', 'redo', 'Strg+Y', 'Control+Y', kannWiederholen, onWiederholen],
+  ] as const
 
   return (
     <div className="flex flex-col gap-3">
@@ -79,7 +97,33 @@ export function EditorLeiste({
           Kachel hinzufügen
         </GrundKnopf>
         {voll && <span className="hinweis m-0">Höchstens {maxKacheln} Kacheln je Dashboard.</span>}
+        <div role="group" aria-label="Verlauf" className="flex">
+          {verlauf.map(([text, icon, taste, kuerzel, moeglich, ausfuehren], i) => (
+            <button
+              key={text}
+              type="button"
+              className={
+                i === 0
+                  ? 'btn w-9 justify-center rounded-r-none px-0'
+                  : 'btn -ml-px w-9 justify-center rounded-l-none px-0'
+              }
+              aria-label={text}
+              aria-keyshortcuts={kuerzel}
+              title={`${text} (${taste})`}
+              disabled={!moeglich}
+              onClick={ausfuehren}
+            >
+              <Icon name={icon} />
+            </button>
+          ))}
+        </div>
         <div className="ml-auto flex items-center gap-3">
+          {aenderungen > 0 && (
+            <span className="flex items-center gap-2 text-sm text-gedaempft-stark">
+              <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-orange-text)]" />
+              {aenderungenText(aenderungen)}
+            </span>
+          )}
           <button type="button" className="btn" onClick={onVerwerfen}>
             Verwerfen
           </button>
@@ -87,7 +131,7 @@ export function EditorLeiste({
             type="button"
             className="btn btn-primaer"
             onClick={onSpeichern}
-            disabled={!geaendert || fehler.length > 0 || speichertGerade}
+            disabled={aenderungen === 0 || fehler.length > 0 || speichertGerade}
             aria-busy={speichertGerade || undefined}
             aria-describedby={fehler.length > 0 ? fehlerId : undefined}
           >

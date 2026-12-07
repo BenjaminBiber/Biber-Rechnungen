@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { istApiFehler } from '@/api/client'
 import { useDashboards, useDashboardSpeichern } from '@/api/dashboards'
 import type { DashboardDefinition, Kachel } from '@/api/typen'
@@ -17,7 +17,8 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import type { KachelUmgebung } from '../raster/Raster'
 import { RasterBearbeiten } from '../raster/RasterBearbeiten'
-import { alsSpeichern, dashboardName } from './entwurf'
+import { kachelRegeln } from '../regeln'
+import { alsSpeichern, dashboardName, kachelKopie } from './entwurf'
 import { EditorLeiste } from './EditorLeiste'
 import { HandyEditor } from './HandyEditor'
 import { platzText } from './handyReihenfolge'
@@ -32,6 +33,13 @@ function problemText(fehler: Record<string, string[]> | undefined, titel: string
     Object.values(fehler ?? {})
       .flat()
       .join(' ') || titel
+  )
+}
+
+/** Ob eine Taste in einem Eingabefeld landet – dort gilt Strg+Z für den Text, nicht für das Dashboard. */
+function imEingabefeld(ziel: EventTarget | null): boolean {
+  return (
+    ziel instanceof HTMLElement && (ziel.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(ziel.tagName))
   )
 }
 
@@ -59,7 +67,18 @@ export default function Editor({
   /** Meldet, ob der Entwurf ungespeicherte Änderungen hat (z. B. um den Wechsel Desktop/Handy zu sperren). */
   onGeaendert?: (geaendert: boolean) => void
 }) {
-  const { entwurf, aendern, geaendert, fehler, zuruecksetzen } = useDashboardEntwurf(dashboard)
+  const {
+    entwurf,
+    aendern,
+    geaendert,
+    aenderungen,
+    fehler,
+    kannRueckgaengig,
+    kannWiederholen,
+    rueckgaengig,
+    wiederholen,
+    zuruecksetzen,
+  } = useDashboardEntwurf(dashboard)
   const [gewaehlt, setGewaehlt] = useState<string>()
   const [serverFehler, setServerFehler] = useState<string>()
   const [frage, setFrage] = useState<'verwerfen'>()
@@ -82,6 +101,29 @@ export default function Editor({
   })
 
   const gewaehlteKachel = entwurf.kacheln.find((k) => k.id === gewaehlt)
+  const voll = entwurf.kacheln.length >= kachelRegeln.dashboard.maxKacheln
+
+  function verlauf(richtung: 'zurueck' | 'vor') {
+    if (richtung === 'zurueck' ? !kannRueckgaengig : !kannWiederholen) return
+    if (richtung === 'zurueck') rueckgaengig()
+    else wiederholen()
+    setAnsage(richtung === 'zurueck' ? 'Rückgängig gemacht' : 'Wiederholt')
+  }
+
+  // Strg+Z / Strg+Y (auch Strg+Umschalt+Z, auf dem Mac ⌘) – außer in Eingabefeldern und offenen Dialogen.
+  const verlaufTaste = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.altKey || !(e.ctrlKey || e.metaKey) || imEingabefeld(e.target)) return
+    if (document.querySelector('[role="alertdialog"], [role="dialog"][aria-modal="true"]')) return
+    const taste = e.key.toLowerCase()
+    const richtung = taste === 'z' ? (e.shiftKey ? 'vor' : 'zurueck') : taste === 'y' ? 'vor' : undefined
+    if (!richtung) return
+    e.preventDefault()
+    verlauf(richtung)
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', verlaufTaste)
+    return () => window.removeEventListener('keydown', verlaufTaste)
+  }, [])
 
   /**
    * Lage oder Größe geändert (Raster, Handy, Tastatur, Panel); mit `id` wird das Ergebnis angesagt – im Handy der
@@ -102,11 +144,20 @@ export default function Editor({
       )
   }
 
-  function kachelLoeschen() {
-    if (!gewaehlt) return
-    aendern({ art: 'kachelLoeschen', id: gewaehlt })
+  function kachelLoeschen(id = gewaehlt) {
+    if (!id) return
+    aendern({ art: 'kachelLoeschen', id })
     setGewaehlt(undefined)
     requestAnimationFrame(() => hinzufuegenRef.current?.focus())
+  }
+
+  /** Kopie ans Ende stellen und wählen; das Panel öffnet mit ihr. */
+  function kachelDuplizieren(id: string) {
+    const original = entwurf.kacheln.find((k) => k.id === id)
+    if (!original || voll) return
+    const kopie = kachelKopie(original, entwurf.kacheln)
+    aendern({ art: 'kachelHinzu', kachel: kopie })
+    setGewaehlt(kopie.id)
   }
 
   /** Nach einem 409: den Stand des Servers laden und den Entwurf darauf zurücksetzen; der Modus bleibt. */
@@ -149,7 +200,11 @@ export default function Editor({
         hinzufuegenRef={hinzufuegenRef}
         onHinzufuegen={() => setKatalogOffen(true)}
         uebersprungeneKacheln={entwurf.basis.uebersprungeneKacheln}
-        geaendert={geaendert}
+        aenderungen={aenderungen}
+        kannRueckgaengig={kannRueckgaengig}
+        kannWiederholen={kannWiederholen}
+        onRueckgaengig={() => verlauf('zurueck')}
+        onWiederholen={() => verlauf('vor')}
         fehler={fehler}
         serverFehler={serverFehler}
         speichertGerade={speichern.isPending}
@@ -165,33 +220,39 @@ export default function Editor({
           Dieses Dashboard hat noch keine Kacheln. Füge über „Kachel hinzufügen“ die erste hinzu.
         </p>
       )}
-      {/* Das Handy-Dashboard bearbeitet man im Handy (einspaltig), das Desktop-Dashboard im 12er-Raster. */}
-      {handy ? (
-        <HandyEditor
+      {/* Das Handy-Dashboard bearbeitet man im Handy (einspaltig), das Desktop-Dashboard im 12er-Raster. Das Panel
+          schwebt rechts über der Fläche, statt sie zu stauchen. */}
+      <div className="relative">
+        {handy ? (
+          <HandyEditor
+            kacheln={entwurf.kacheln}
+            gewaehlt={gewaehlt}
+            onWahl={setGewaehlt}
+            onKacheln={lageAendern}
+            umgebung={umgebung}
+          />
+        ) : (
+          <RasterBearbeiten
+            kacheln={entwurf.kacheln}
+            gewaehlt={gewaehlt}
+            onWahl={setGewaehlt}
+            onKacheln={lageAendern}
+            onDuplizieren={voll ? undefined : kachelDuplizieren}
+            onLoeschen={kachelLoeschen}
+            onHinzufuegen={voll ? undefined : () => setKatalogOffen(true)}
+            umgebung={umgebung}
+          />
+        )}
+        <KachelPanel
+          kachel={gewaehlteKachel}
           kacheln={entwurf.kacheln}
-          gewaehlt={gewaehlt}
-          onWahl={setGewaehlt}
-          onKacheln={lageAendern}
-          umgebung={umgebung}
+          onAendern={(kachel) => aendern({ art: 'kachelAendern', id: kachel.id, kachel })}
+          onKacheln={(kacheln) => lageAendern(kacheln, gewaehlt)}
+          handy={handy}
+          onLoeschen={() => kachelLoeschen()}
+          onSchliessen={panelSchliessen}
         />
-      ) : (
-        <RasterBearbeiten
-          kacheln={entwurf.kacheln}
-          gewaehlt={gewaehlt}
-          onWahl={setGewaehlt}
-          onKacheln={lageAendern}
-          umgebung={umgebung}
-        />
-      )}
-      <KachelPanel
-        kachel={gewaehlteKachel}
-        kacheln={entwurf.kacheln}
-        onAendern={(kachel) => aendern({ art: 'kachelAendern', id: kachel.id, kachel })}
-        onKacheln={(kacheln) => lageAendern(kacheln, gewaehlt)}
-        handy={handy}
-        onLoeschen={kachelLoeschen}
-        onSchliessen={panelSchliessen}
-      />
+      </div>
       <KatalogDialog
         offen={katalogOffen}
         onOffen={setKatalogOffen}

@@ -6,18 +6,60 @@
   opacity: 0.15;
 }
 
-/* Griff zum Ändern der Größe: immer sichtbar (nicht erst beim Überfahren) und im Dunkelmodus lesbar. */
+/*
+ * Griffe zum Ändern der Größe: kleine Quadrate auf dem Rahmen der Kachel (der Umriss liegt 3 px außerhalb, 2 px
+ * breit – daher 9 px nach außen). Sichtbar beim Überfahren, an der gewählten Kachel und während des Ziehens.
+ */
 .raster-bearbeiten .react-grid-item > .react-resizable-handle {
-  z-index: 2;
-  opacity: 1;
+  z-index: 3;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  border: 1.5px solid var(--color-akzent);
+  border-radius: 2px;
+  background: var(--color-karte);
+  opacity: 0;
+  transform: none;
+  transition: opacity 120ms;
 }
 
 .raster-bearbeiten .react-grid-item > .react-resizable-handle::after {
-  right: 5px;
-  bottom: 5px;
-  width: 7px;
-  height: 7px;
-  border-color: var(--color-gedaempft);
+  display: none;
+}
+
+.raster-bearbeiten .react-grid-item:hover > .react-resizable-handle,
+.raster-bearbeiten .react-grid-item[data-gewaehlt] > .react-resizable-handle,
+.raster-bearbeiten .react-grid-item.resizing > .react-resizable-handle {
+  opacity: 1;
+}
+
+.raster-bearbeiten .react-grid-item > .react-resizable-handle.react-resizable-handle-n,
+.raster-bearbeiten .react-grid-item > .react-resizable-handle.react-resizable-handle-s {
+  left: calc(50% - 5px);
+}
+.raster-bearbeiten .react-grid-item > .react-resizable-handle.react-resizable-handle-e,
+.raster-bearbeiten .react-grid-item > .react-resizable-handle.react-resizable-handle-w {
+  top: calc(50% - 5px);
+}
+.raster-bearbeiten
+  .react-grid-item
+  > .react-resizable-handle:is(.react-resizable-handle-n, .react-resizable-handle-ne, .react-resizable-handle-nw) {
+  top: -9px;
+}
+.raster-bearbeiten
+  .react-grid-item
+  > .react-resizable-handle:is(.react-resizable-handle-s, .react-resizable-handle-se, .react-resizable-handle-sw) {
+  bottom: -9px;
+}
+.raster-bearbeiten
+  .react-grid-item
+  > .react-resizable-handle:is(.react-resizable-handle-e, .react-resizable-handle-ne, .react-resizable-handle-se) {
+  right: -9px;
+}
+.raster-bearbeiten
+  .react-grid-item
+  > .react-resizable-handle:is(.react-resizable-handle-w, .react-resizable-handle-nw, .react-resizable-handle-sw) {
+  left: -9px;
 }
 
 /* Abgeschnittener Inhalt der Vorschau: dezenter Verlauf an der Unterkante (VorschauRahmen setzt das Attribut). */
@@ -33,7 +75,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .raster-bearbeiten .react-grid-layout,
-  .raster-bearbeiten .react-grid-item {
+  .raster-bearbeiten .react-grid-item,
+  .raster-bearbeiten .react-grid-item > .react-resizable-handle {
     transition: none;
   }
 }

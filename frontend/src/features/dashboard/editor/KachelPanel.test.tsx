@@ -4,20 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Kachel } from '@/api/typen'
-import { SeitenpanelZiel } from '@/components/shell/Seitenpanel'
 import { dashboards } from '@/mocks/fixtures/dashboards'
 import { kachelIds } from '@/mocks/fixtures/ids'
 import { KachelPanel } from './KachelPanel'
 import { useDashboardEntwurf } from './useDashboardEntwurf'
 
 function Harness({ start, onLoeschen }: { start: string; onLoeschen: () => void }) {
-  // Wie im App-Rahmen steht das Ziel schon beim ersten Rendern bereit.
-  const [ziel] = useState(() => document.body.appendChild(document.createElement('div')))
   const { entwurf, aendern } = useDashboardEntwurf(structuredClone(dashboards[0]))
   const [gewaehlt, setGewaehlt] = useState<string | undefined>(start)
   const kachel = entwurf.kacheln.find((k) => k.id === gewaehlt)
   return (
-    <SeitenpanelZiel.Provider value={ziel}>
+    <div className="relative">
       <button type="button" onClick={() => setGewaehlt(start)}>
         Wählen
       </button>
@@ -30,7 +27,7 @@ function Harness({ start, onLoeschen }: { start: string; onLoeschen: () => void 
         onSchliessen={() => setGewaehlt(undefined)}
       />
       <output data-testid="stand">{JSON.stringify(entwurf.kacheln.find((k) => k.id === start))}</output>
-    </SeitenpanelZiel.Provider>
+    </div>
   )
 }
 
@@ -69,8 +66,10 @@ describe('KachelPanel', () => {
     expect(within(panel()).getByText('Nur mit Gruppierung')).toBeVisible()
 
     const gruppierung = within(panel()).getByLabelText('Gruppierung')
-    gruppierung.focus()
-    await user.selectOptions(gruppierung, 'Kategorie')
+    expect(gruppierung).toHaveTextContent('Keine')
+    await user.click(gruppierung)
+    await user.click(await screen.findByRole('option', { name: 'Kategorie' }))
+    expect(gruppierung).toHaveTextContent('Kategorie')
     expect(stand().auswertung).toMatchObject({ gruppierung: 'Kategorie', anzeige: 'Balken' })
     expect(within(anzeige).getByRole('radio', { name: /^Balken/ })).toBeChecked()
     expect(within(anzeige).getByRole('radio', { name: /^Zahl/ })).toHaveAttribute('aria-disabled', 'true')
@@ -86,6 +85,12 @@ describe('KachelPanel', () => {
 
   it('verschieben und Größe ändern über die Knöpfe; an der Grenze gesperrt', async () => {
     const { user } = renderPanel()
+    // Zugeklappt nennt der Abschnitt nur die Größe.
+    const kopf = within(panel()).getByRole('button', { name: 'Position und Größe 2 × 2' })
+    expect(kopf).toHaveAttribute('aria-expanded', 'false')
+    expect(within(panel()).queryByRole('button', { name: 'Nach links' })).not.toBeInTheDocument()
+    await user.click(kopf)
+    expect(kopf).toHaveAttribute('aria-expanded', 'true')
     const knopf = (name: string) => within(panel()).getByRole('button', { name })
     expect(knopf('Nach links')).toBeDisabled()
     expect(knopf('Nach oben')).toBeDisabled()
@@ -128,8 +133,9 @@ describe('KachelPanel', () => {
     expect(onLoeschen).toHaveBeenCalled()
   })
 
-  it('Filter: Belegarten und Richtung', async () => {
+  it('Filter: zugeklappt mit Zusammenfassung; Belegarten und Richtung', async () => {
     const { user } = renderPanel()
+    await user.click(within(panel()).getByRole('button', { name: 'Filter Eingang · alle Belegarten' }))
     await user.click(within(panel()).getByRole('checkbox', { name: 'Gutschrift' }))
     expect(stand().auswertung?.filter.belegarten).toEqual(['Gutschrift'])
     const richtung = within(panel()).getByRole('group', { name: 'Richtung' })
@@ -139,9 +145,25 @@ describe('KachelPanel', () => {
     expect(within(richtung).getByRole('button', { name: 'Beide' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('Vergleich mit dem Vorjahr ist ein Schalter', async () => {
+    const { user } = renderPanel()
+    const schalter = within(panel()).getByRole('switch', { name: 'Vergleich mit dem Vorjahr' })
+    const vorher = stand().auswertung!.vergleichVorjahr
+    expect(schalter).toHaveAttribute('aria-checked', String(vorher))
+    await user.click(schalter)
+    expect(stand().auswertung?.vergleichVorjahr).toBe(!vorher)
+  })
+
+  it('Kopf nennt Art und Anzeigeart; „Fertig“ schließt das Panel', async () => {
+    const { user } = renderPanel()
+    expect(panel()).toHaveAccessibleDescription('Auswertung · Zahl')
+    await user.click(within(panel()).getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kachel bearbeiten' })).not.toBeInTheDocument())
+  })
+
   it('gliedert die Felder in Abschnitte; „Kachel löschen“ steht außerhalb des Scrollbereichs', () => {
     renderPanel()
-    for (const name of ['Allgemein', 'Daten', 'Gruppen', 'Darstellung', 'Filter', 'Position und Größe'])
+    for (const name of ['Darstellung', 'Daten', 'Gruppen', 'Filter', 'Position und Größe'])
       expect(within(panel()).getByRole('region', { name })).toBeInTheDocument()
     expect(within(panel()).getByRole('region', { name: 'Daten' })).toContainElement(
       within(panel()).getByLabelText('Kennzahl'),
