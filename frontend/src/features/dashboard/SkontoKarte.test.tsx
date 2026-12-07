@@ -24,18 +24,19 @@ describe('SkontoKarte', () => {
     )
     // jsdom löst CSS-Variablen nicht auf, deshalb der Blick ins style-Attribut.
     const farbe = (text: string) => screen.getByText(text).getAttribute('style')
-    await screen.findByText('2 % nur noch heute')
-    expect(farbe('2 % nur noch heute')).toContain('--color-orange-text')
-    expect(farbe('2 % bis morgen')).toContain('--color-orange-text')
-    expect(farbe('2 % bis 01.12.2026')).toContain('--color-gedaempft-stark')
-    expect(screen.getByText('3 Rechnungen')).toBeInTheDocument()
+    await screen.findByText('2 % · nur noch heute')
+    expect(farbe('2 % · nur noch heute')).toContain('--color-orange-text')
+    expect(farbe('2 % · bis morgen')).toContain('--color-orange-text')
+    expect(farbe('2 % · bis 01.12.')).toContain('--color-gedaempft-stark')
+    expect(screen.getByText(/^4,00\s€ möglich$/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Firma c/ })).toHaveTextContent('–')
   })
 
   it('ohne laufende Frist: Hinweis statt Liste', async () => {
     renderMitApp(<SkontoKarte heute={heute} skonto={{ anzahl: 0, ersparnis: 0, eintraege: [] }} />)
     expect(await screen.findByText('Keine offenen Rechnungen mit laufender Skontofrist.')).toBeInTheDocument()
-    expect(screen.getByText('0 Rechnungen')).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText(/möglich/)).not.toBeInTheDocument()
+    // Nur der Titel ist ein Link, keine Zeilen.
+    expect(screen.getAllByRole('link')).toHaveLength(1)
   })
 })

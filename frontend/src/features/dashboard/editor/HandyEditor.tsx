@@ -8,6 +8,7 @@ import { KeineKacheln } from '../DashboardSeite'
 import { KachelFehlergrenze } from '../kachel/KachelFehlergrenze'
 import { lesereihenfolge } from '../raster/layout'
 import { platzVon, umsortieren } from './handyReihenfolge'
+import type { KachelUmgebung } from '../raster/Raster'
 import { KachelVorschau } from './KachelVorschau'
 
 /** Breite des Bildschirms in CSS-Pixeln (übliches Smartphone, wie im Design `Mobil*.dc.html`). */
@@ -56,15 +57,13 @@ export function HandyEditor({
   gewaehlt,
   onWahl,
   onKacheln,
-  jahr,
-  heute,
+  umgebung,
 }: {
   kacheln: Kachel[]
   gewaehlt?: string
   onWahl: (id: string) => void
   onKacheln: (kacheln: Kachel[], id?: string) => void
-  jahr: number
-  heute: Date
+  umgebung: KachelUmgebung
 }) {
   const { ref, massstab } = useMassstab()
   const hinweisId = useId()
@@ -170,7 +169,7 @@ export function HandyEditor({
                     >
                       <div inert className="grid min-w-0">
                         <KachelFehlergrenze titel={k.titel}>
-                          <KachelVorschau kachel={k} zeitraum="Jahr" jahr={jahr} heute={heute} />
+                          <KachelVorschau kachel={k} umgebung={{ ...umgebung, mobil: true }} />
                         </KachelFehlergrenze>
                       </div>
                       <button

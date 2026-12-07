@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
-  it('zeigt nur das als mobil markierte Dashboard, einspaltig und ohne Reiter', async () => {
+  it('zeigt nur das als mobil markierte Dashboard, ohne Reiter, mit Zeitraumwahl', async () => {
     renderApp('/?jahr=2026')
     const inbox = await screen.findByRole('link', { name: /^Inbox:\s?12/ }, warte)
     expect(inbox).toHaveAttribute('href', '/belege?ansicht=Inbox')
@@ -58,17 +58,19 @@ describe('Mobiles Dashboard', { timeout: 20_000 }, () => {
       'href',
       '/belege?ansicht=ZuPruefen',
     )
-    expect(await screen.findByRole('link', { name: /^Offen:/ }, warte)).toHaveTextContent(
-      /^Offen:\s?2\.418,40\s€9 Belege$/,
+    // Mobil steht die Belegzahl rechts neben dem Titel; vorgelesen wird ein Satz.
+    expect(await screen.findByRole('link', { name: /^Offen:/ }, warte)).toHaveAccessibleName(
+      /^Offen: 2\.418,40\s€, 9 Belege\./,
     )
     const ueberfaellig = await screen.findByRole('link', { name: /^Überfällig:/ }, warte)
-    expect(ueberfaellig).toHaveTextContent(/^Überfällig:\s?412,30\s€2 Belege$/)
+    expect(ueberfaellig).toHaveAccessibleName(/^Überfällig: 412,30\s€, 2 Belege\./)
     expect(ueberfaellig).toHaveAttribute(
       'href',
       '/belege?ansicht=Ueberfaellig&richtung=Eingang&belegarten=%5B%22Rechnung%22%5D',
     )
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Zeitraum wählen: / })).toBeInTheDocument()
     // Kacheln stehen in Lesereihenfolge untereinander, ohne Rasterposition.
     const plaetze = [...document.querySelectorAll<HTMLElement>('[data-kachel]')]
     expect(plaetze).toHaveLength(6)

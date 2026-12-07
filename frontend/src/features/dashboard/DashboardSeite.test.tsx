@@ -10,6 +10,7 @@ import { dashboardIds, kachelIds } from '@/mocks/fixtures/ids'
 import { zeitraumAufloesen } from '@/mocks/handlers/auswertung'
 import { server } from '@/mocks/server'
 import { szenario } from '@/mocks/szenarien'
+import { aktuelleWahl, isoDatum, zeitraumText } from './zeitraum'
 import { routeTree } from '@/routeTree.gen'
 
 /** Rendert die echte App ab `pfad` und merkt sich die Anfragen der Kacheldaten und des festen Dashboards. */
@@ -63,7 +64,7 @@ const artKnopf = async (name: 'Desktop' | 'Handy') =>
   within(await screen.findByRole('group', { name: 'Dashboard' })).getByRole('button', { name })
 /** Öffnet den Bearbeitungsmodus und schaltet auf das Handy-Dashboard. */
 async function mobilBearbeiten() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
   await userEvent.click(await artKnopf('Handy'))
   await screen.findByRole('figure', { name: 'Handy' })
 }
@@ -79,7 +80,7 @@ describe('Dashboard', () => {
 
   it('Bearbeiten: Umschalter Desktop | Handy wechselt zwischen Raster und Handy', async () => {
     renderDashboard()
-    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
     expect(await artKnopf('Desktop')).toHaveAttribute('aria-pressed', 'true')
     await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
     expect(screen.queryByRole('figure', { name: 'Handy' })).not.toBeInTheDocument()
@@ -113,26 +114,46 @@ describe('Dashboard', () => {
     expect(await zahl(/^Zu prüfen:/)).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
   })
 
-  it('Zeitraum und Jahr gehen in die Kachel-Anfragen', async () => {
-    const { router, kachelAnfragen, ende } = renderDashboard()
+  it('Zeitraum, Jahr und Stichtag gehen in die Kachel-Anfragen; künftige Zeiträume sind gesperrt', async () => {
+    const heute = new Date()
+    const jahr = heute.getFullYear()
+    const { router, kachelAnfragen, ende } = renderDashboard('/')
     await zahl(/^Kosten im Jahr:/)
-    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Jahr'))
-    expect(kachelAnfragen.at(-1)?.searchParams.get('jahr')).toBe('2026')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Monat' }))
+    // Ohne Angabe: der laufende Monat bis heute.
     await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Monat'))
-    expect(router.state.location.search).toMatchObject({ zeitraum: 'Monat', jahr: 2026 })
+    expect(kachelAnfragen.at(-1)?.searchParams.get('stichtag')).toBe(isoDatum(heute))
     expect(screen.getByRole('button', { name: 'Monat' })).toHaveAttribute('aria-pressed', 'true')
-    // Die Kachel „Kosten“ (Zeitraum Dashboard) zeigt und verlinkt jetzt einen Monat.
-    await waitFor(async () =>
-      expect((await zahl(/^Kosten:/)).getAttribute('href')).toMatch(/^\/belege\?von=2026-\d\d-01&bis=2026-\d\d-\d\d&/),
-    )
+    expect(screen.getByRole('button', { name: 'Nächster Monat' })).toBeDisabled()
+    // Die Kachel „Kosten“ (Zeitraum Dashboard) zeigt und verlinkt einen Monat.
+    expect((await zahl(/^Kosten:/)).getAttribute('href')).toMatch(/^\/belege\?von=\d{4}-\d\d-01&bis=\d{4}-\d\d-\d\d&/)
 
-    const vorjahr = String(new Date().getFullYear() - 1)
-    await userEvent.selectOptions(screen.getByLabelText('Jahr'), vorjahr)
-    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('jahr')).toBe(vorjahr))
-    expect(router.state.location.search).toMatchObject({ jahr: Number(vorjahr) })
+    await userEvent.click(screen.getByRole('button', { name: 'Jahr' }))
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Jahr'))
+    expect(router.state.location.search).toMatchObject({ zeitraum: 'Jahr', jahr })
+    expect(screen.getByRole('button', { name: `Zeitraum wählen: ${jahr}` })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Vorheriges Jahr' }))
+    await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('stichtag')).toBe(`${jahr - 1}-12-31`))
+    expect(kachelAnfragen.at(-1)?.searchParams.get('jahr')).toBe(String(jahr - 1))
+    expect(router.state.location.search).toMatchObject({ zeitraum: 'Jahr', jahr: jahr - 1 })
+    expect(screen.getByRole('button', { name: 'Nächstes Jahr' })).toBeEnabled()
     ende()
+  })
+
+  it('Zeitraumwahl im Popover: Monate des Jahres, künftige gesperrt; künftige Zeiträume in der URL werden begrenzt', async () => {
+    const heute = new Date()
+    const jahr = heute.getFullYear()
+    const { router } = renderDashboard(`/?zeitraum=Monat&jahr=${jahr + 1}&monat=3`)
+    // Ein künftiger Monat aus der URL wird auf den laufenden begrenzt.
+    const ausloeser = await screen.findByRole('button', { name: /^Zeitraum wählen: / })
+    expect(ausloeser).toHaveAccessibleName(`Zeitraum wählen: ${zeitraumText(aktuelleWahl('Monat', heute))}`)
+
+    await userEvent.click(ausloeser)
+    const januar = await screen.findByRole('button', { name: `Januar ${jahr}` })
+    if (heute.getMonth() < 11) expect(screen.getByRole('button', { name: `Dezember ${jahr}` })).toBeDisabled()
+    await userEvent.click(januar)
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ zeitraum: 'Monat', jahr, monat: 1 }))
+    expect(screen.getByRole('button', { name: `Zeitraum wählen: Januar ${jahr}` })).toBeInTheDocument()
   })
 
   it('Fertigkacheln teilen sich eine Anfrage, die der Zeitraum-Umschalter nicht wiederholt', async () => {
@@ -143,7 +164,7 @@ describe('Dashboard', () => {
     }
     server.events.on('request:start', mitschnitt)
     const { kachelAnfragen, ende } = renderDashboard()
-    expect(await screen.findByText('16,71 €')).toBeInTheDocument()
+    expect(await screen.findByText('16,71 € möglich')).toBeInTheDocument()
     expect(anfragen).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Quartal' }))
     await waitFor(() => expect(kachelAnfragen.at(-1)?.searchParams.get('zeitraum')).toBe('Quartal'))
@@ -160,7 +181,7 @@ describe('Dashboard', () => {
     renderDashboard()
     expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Jahr')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Zeitraum wählen: / })).toBeInTheDocument()
   })
 
   it('Auswertungs-Kachel: eigener Ladezustand', async () => {
@@ -279,15 +300,24 @@ describe('Dashboard', () => {
     renderDashboard()
     const zuPruefen = await screen.findByRole('link', { name: /Druckerei Weller.*Leistungsdatum fehlt/ })
     expect(zuPruefen).toHaveAttribute('href', expect.stringMatching(/^\/belege\/.+/))
-    expect(screen.getByRole('link', { name: 'Liste öffnen' })).toHaveAttribute('href', '/belege?ansicht=ZuPruefen')
-    expect(screen.getByRole('heading', { name: 'Offen und überfällig' })).toBeInTheDocument()
-    expect(screen.getByText('überfällig seit 28.10.2026')).toBeInTheDocument()
-    expect(await screen.findByText('Integritätsprüfung ohne Befund')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Preisänderungen' })).toBeInTheDocument()
-    expect(screen.getByText('-12,5 %')).toBeInTheDocument()
+    // Der Titel ist selbst der Link in die Liste; rechts der Status.
+    const pruefen = screen.getAllByRole('heading', { level: 2, name: 'Zu prüfen' })[0].closest('section')!
+    expect(within(pruefen).getByRole('link', { name: 'Zu prüfen' })).toHaveAttribute(
+      'href',
+      '/belege?ansicht=ZuPruefen',
+    )
+    expect(within(pruefen).getByText('5 Belege')).toBeInTheDocument()
+    const offen = screen.getByRole('heading', { name: 'Offen und überfällig' }).closest('section')!
+    expect(within(offen).getByText('2 überfällig')).toBeInTheDocument()
+    expect(within(offen).getByText('überfällig seit 28.10.')).toBeInTheDocument()
+    const ablage = (await screen.findByRole('heading', { name: 'Ablage und Sicherung' })).closest('section')!
+    expect(await within(ablage).findByText('Integritätsprüfung')).toBeInTheDocument()
+    expect(within(ablage).getByText('Alles in Ordnung')).toBeInTheDocument()
+    const preise = screen.getByRole('heading', { name: 'Preisänderungen' }).closest('section')!
+    expect(within(preise).getByRole('link', { name: /^Business Mobil L/ })).toHaveTextContent('12,5 %')
     const skonto = (await screen.findByRole('heading', { level: 2, name: 'Skonto' })).closest('section')!
-    expect(within(skonto).getByText('2 Rechnungen')).toBeInTheDocument()
-    expect(within(skonto).getByText('16,71 €')).toBeInTheDocument()
+    expect(within(skonto).getByText('16,71 € möglich')).toBeInTheDocument()
+    expect(within(skonto).getAllByRole('link', { name: /−\d+,\d\d\s€/ })).toHaveLength(2)
     const di = screen.getByRole('meter', { name: 'Verbrauch Document Intelligence' })
     expect(di).toHaveAttribute('aria-valuenow', '82')
   })
@@ -320,7 +350,7 @@ describe('Dashboard', () => {
     expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
     db.fehler = []
     await userEvent.click(knopf)
-    expect(await screen.findByText('16,71 €')).toBeInTheDocument()
+    expect(await screen.findByText('16,71 € möglich')).toBeInTheDocument()
   })
 
   it('zeigt bei Fehler der Dashboard-Liste „Erneut versuchen“ und lädt nach', async () => {
@@ -347,16 +377,16 @@ describe('Dashboard', () => {
     szenario.rolle(rolle)
     renderDashboard()
     expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dashboard anpassen' })).not.toBeInTheDocument()
   })
 
   it('Bearbeiten (Admin): ohne Zeitraum und Jahr; der Umschalter sperrt bei ungespeicherten Änderungen', async () => {
     renderDashboard()
     expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
     const [kosten] = await screen.findAllByRole('button', { name: /^Kachel .+ bearbeiten$/ })
     expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Jahr')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Zeitraum wählen: / })).not.toBeInTheDocument()
     expect(await artKnopf('Handy')).toBeEnabled()
 
     await userEvent.click(kosten)
@@ -373,7 +403,7 @@ describe('Dashboard', () => {
     expect(frage).toHaveTextContent('Die ungespeicherten Änderungen am Desktop-Dashboard gehen verloren.')
     await userEvent.click(within(frage).getByRole('button', { name: 'Verwerfen' }))
     expect(await screen.findByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Jahr')).toHaveValue('2026')
+    expect(screen.getByRole('button', { name: /^Zeitraum wählen: / })).toBeInTheDocument()
   })
 
   it('Bearbeiten (Admin): Kacheln wählen, Vorschau inert, „Verwerfen“ ohne Änderung beendet den Modus', async () => {
@@ -389,7 +419,7 @@ describe('Dashboard', () => {
       'Kachel Zu prüfen bearbeiten',
     ])
     expect(document.querySelectorAll('[data-griff]')).toHaveLength(6)
-    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dashboard anpassen' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
 
     // Wahl einer Kachel: `aria-pressed` und sichtbarer Rahmen.
@@ -402,7 +432,7 @@ describe('Dashboard', () => {
 
     // Ohne Änderungen endet „Verwerfen“ den Modus sofort.
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
-    expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Dashboard anpassen' })).toBeInTheDocument()
     expect(document.querySelectorAll('[data-griff]')).toHaveLength(0)
     // Zurück am Desktop: das Desktop-Dashboard, ohne Umschalter.
     expect(await zahl(/^Kosten im Jahr:/)).toBeInTheDocument()
@@ -482,7 +512,7 @@ describe('Dashboard', () => {
     // Raster (nur beim Desktop-Dashboard) mit den Kacheln des Handy-Dashboards: zwei halbe Kacheln je Zeile.
     db.dashboards[0] = { ...db.dashboards[0], kacheln: structuredClone(db.dashboards[1].kacheln) }
     renderDashboard()
-    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Dashboard anpassen' }))
     const inbox = await screen.findByRole('button', { name: 'Kachel Inbox bearbeiten' })
     expect(inbox).toHaveAccessibleDescription(/^Pfeiltasten verschieben, Umschalt und Pfeiltasten ändern die Größe/)
 

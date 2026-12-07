@@ -172,8 +172,7 @@ export default function Editor({
           gewaehlt={gewaehlt}
           onWahl={setGewaehlt}
           onKacheln={lageAendern}
-          jahr={umgebung.jahr}
-          heute={umgebung.heute}
+          umgebung={umgebung}
         />
       ) : (
         <RasterBearbeiten

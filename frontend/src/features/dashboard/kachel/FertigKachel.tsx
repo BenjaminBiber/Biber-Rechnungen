@@ -32,7 +32,7 @@ const karten: Record<Exclude<FertigArt, 'AblageUndSicherung'>, Inhalt> = {
     daten.vorsteuer ? (
       <VorsteuerKarte titel={titel} vorsteuer={daten.vorsteuer} jahr={jahr} />
     ) : (
-      <KachelHuelle titel={titel} status="leer" leerText="Keine Vorsteuer – es gilt die Kleinunternehmer-Regelung." />
+      <KachelHuelle titel={titel} zustand="leer" leerText="Keine Vorsteuer – es gilt die Kleinunternehmer-Regelung." />
     ),
   DiVerbrauch: ({ titel, daten }) => <DiVerbrauchKarte titel={titel} verbrauch={daten.diVerbrauch} />,
 }
@@ -52,12 +52,12 @@ export function FertigKachel({ kachel, jahr, heute }: { kachel: Kachel; jahr: nu
 function DashboardFertigKachel({ kachel, jahr, heute }: { kachel: Kachel; jahr: number; heute: Date }) {
   const dashboard = useDashboard({ zeitraum: FERTIG_ZEITRAUM, jahr })
   const karte = kachel.fertig ? karten[kachel.fertig as keyof typeof karten] : undefined
-  if (!karte) return <KachelHuelle titel={kachel.titel} status="fehler" />
+  if (!karte) return <KachelHuelle titel={kachel.titel} zustand="fehler" />
   if (!dashboard.data)
     return (
       <KachelHuelle
         titel={kachel.titel}
-        status={dashboard.isError ? 'fehler' : 'laedt'}
+        zustand={dashboard.isError ? 'fehler' : 'laedt'}
         onErneut={() => void dashboard.refetch()}
         erneutLaeuft={dashboard.isFetching}
       />

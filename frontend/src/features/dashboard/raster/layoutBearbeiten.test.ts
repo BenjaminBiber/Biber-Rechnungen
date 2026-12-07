@@ -73,7 +73,7 @@ function zufall(saat: number) {
 
 describe('layoutBearbeiten', () => {
   it('mindestgroesse: Fertigkacheln und je Anzeigeart aus den Regeln', () => {
-    expect(mindestgroesse(fertig('f', [0, 0, 4, 4]))).toEqual({ b: 3, h: 3 })
+    expect(mindestgroesse(fertig('f', [0, 0, 4, 4]))).toEqual({ b: 3, h: 2 })
     expect(mindestgroesse(auswertung('z', 'Zahl', [0, 0, 2, 2]))).toEqual({ b: 2, h: 2 })
     expect(mindestgroesse(auswertung('b', 'Balken', [0, 0, 4, 3]))).toEqual({ b: 4, h: 3 })
   })
@@ -230,16 +230,16 @@ describe('layoutBearbeiten', () => {
     it('nach unten aus einer vollen Zeile: die Zeile füllt sich, die Kachel beginnt die nächste', () => {
       const ueberblick = verdichten(dashboards[0].kacheln)
       const lageVon = (ks: Kachel[], titel: string) => ks.find((k) => k.titel === titel)!.layout
-      // „Kosten“ (0, 0) steht über dem breiten Diagramm (0, 3, Breite 8, Höhe 6), daneben die Rangliste.
+      // „Kosten“ (0, 0) steht über dem breiten Diagramm (0, 2, Breite 8, Höhe 6), daneben die Rangliste.
       const runter = bewegen(ueberblick, ueberblick[0].id, 0, 1)
-      expect(runter[0].layout).toEqual({ x: 0, y: 3, b: 2, h: 3 })
+      expect(runter[0].layout).toEqual({ x: 0, y: 2, b: 2, h: 2 })
       // Die fünf übrigen Kennzahlen teilen sich die zwölf Spalten.
       const kennzahlen = runter.filter((k) => k.layout.y === 0).sort((p, q) => p.layout.x - q.layout.x)
       expect(kennzahlen.map((k) => k.layout.b)).toEqual([3, 3, 2, 2, 2])
       expect(kennzahlen.map((k) => k.layout.x)).toEqual([0, 3, 6, 8, 10])
       // Die Rangliste überlappt nicht und rückt neben die Kachel; das Diagramm rutscht unter beide.
-      expect(lageVon(runter, 'Top-Korrespondenten')).toEqual({ x: 2, y: 3, b: 4, h: 6 })
-      expect(lageVon(runter, 'Gesamtkosten pro Monat')).toEqual({ x: 0, y: 9, b: 8, h: 6 })
+      expect(lageVon(runter, 'Top-Korrespondenten')).toEqual({ x: 2, y: 2, b: 4, h: 6 })
+      expect(lageVon(runter, 'Gesamtkosten pro Monat')).toEqual({ x: 0, y: 8, b: 8, h: 6 })
     })
 
     it('die letzte Zeile: nach unten bekommt die Kachel eine eigene Zeile, allein geht es nicht tiefer', () => {
@@ -276,7 +276,7 @@ describe('layoutBearbeiten', () => {
     })
 
     it('Grenzen: nicht über den rechten Rand, nicht unter die Mindestgröße, nicht höher als 24', () => {
-      const rechts = [fertig('r', [9, 0, 3, 3])]
+      const rechts = [fertig('r', [9, 0, 3, 2])]
       expect(groesseAendern(rechts, 'r', 1, 0)).toEqual(rechts)
       expect(groesseAendern(rechts, 'r', -1, 0)).toEqual(rechts)
       expect(groesseAendern(rechts, 'r', 0, -1)).toEqual(rechts)

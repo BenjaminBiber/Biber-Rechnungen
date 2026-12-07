@@ -34,23 +34,38 @@ const letzterTag = (j: number, m: number) => new Date(Date.UTC(j, m, 0)).getUTCD
 type Aufgeloest = AuswertungsZeitraum & { art: Exclude<AuswertungZeitraum, 'Dashboard'> }
 
 /**
- * Spiegel von `AuswertungsZeit.Aufloesen` (Backend): „Dashboard“ folgt dem Umschalter, Stichtag ist heute im
- * laufenden Jahr, sonst der 31.12. (vergangen) bzw. der 1.1. (künftig). „Heute“ ist das lokale Datum.
+ * Spiegel von `AuswertungsZeit.Aufloesen` (Backend): „Dashboard“ folgt dem Umschalter. Stichtag ist der übergebene
+ * Bezugszeitpunkt (höchstens heute), sonst heute im laufenden Jahr, der 31.12. (vergangen) bzw. der 1.1. (künftig).
+ * „Heute“ ist das lokale Datum.
  */
 export function zeitraumAufloesen(
   zeitraum: AuswertungZeitraum,
   dashboard: DashboardZeitraum,
   jahr: number,
   heute = new Date(),
+  stichtag?: string | null,
 ): Aufgeloest {
   const art = zeitraum === 'Dashboard' ? dashboard : zeitraum
+  const [j, m, t] = stichtagTeile(jahr, heute, stichtag)
+  return aufloesenAb(art, j, m, t)
+}
+
+/** Stichtag als [Jahr, Monat, Tag] wie `AuswertungsZeit.Stichtag`. */
+function stichtagTeile(jahr: number, heute: Date, stichtag?: string | null): [number, number, number] {
+  const heuteIso = iso(heute.getFullYear(), heute.getMonth() + 1, heute.getDate())
+  if (stichtag) {
+    const tag = stichtag < heuteIso ? stichtag : heuteIso
+    return [Number(tag.slice(0, 4)), Number(tag.slice(5, 7)), Number(tag.slice(8, 10))]
+  }
   const heuteJahr = heute.getFullYear()
-  const [j, m, t] =
-    jahr === heuteJahr
-      ? [jahr, heute.getMonth() + 1, heute.getDate()]
-      : jahr < heuteJahr
-        ? [jahr, 12, 31]
-        : [jahr, 1, 1]
+  return jahr === heuteJahr
+    ? [jahr, heute.getMonth() + 1, heute.getDate()]
+    : jahr < heuteJahr
+      ? [jahr, 12, 31]
+      : [jahr, 1, 1]
+}
+
+function aufloesenAb(art: Aufgeloest['art'] | DashboardZeitraum, j: number, m: number, t: number): Aufgeloest {
   switch (art) {
     case 'Monat':
       return {
@@ -153,6 +168,36 @@ function kennzahlFuer({ kachel }: AuswertungAbfrage, zeitraum: Aufgeloest): Dash
 }
 
 /**
+ * Spiegel von `AuswertungsZeit.VerlaufMonate` und `AuswertungsAbfrage.VerlaufAsync`: Jahr, Vorjahr und „Jahr bis
+ * Stichtag“ laufen aufgelaufen von Januar bis zum Stichtagsmonat, alle anderen Zeiträume über die 12 Monate bis dahin;
+ * „Gesamt“ hat keinen Verlauf. Werte nur für Kosten (Monatssummen der Fixture, 2025 aus dem Vorjahreswert); für
+ * Bestände und Belegzahlen hat die Fixture keine Monatswerte, dort fehlt die Kurve.
+ */
+function verlaufFuer(
+  { kachel }: AuswertungAbfrage,
+  zeitraum: Aufgeloest,
+  [sj, sm]: [number, number, number],
+): AuswertungErgebnis['verlauf'] {
+  const bestand = kachel.filter.ansicht && kachel.filter.ansicht !== 'Alle'
+  if (zeitraum.art === 'Gesamt' || !zeitraum.bis || bestand || kachel.kennzahl === 'Anzahl') return null
+  const bis = Math.min(Number(zeitraum.bis.slice(0, 4)) * 12 + Number(zeitraum.bis.slice(5, 7)) - 1, sj * 12 + sm - 1)
+  const aufgelaufen = zeitraum.art === 'Jahr' || zeitraum.art === 'Vorjahr' || zeitraum.art === 'JahrBisStichtag'
+  const von = aufgelaufen ? Math.floor(bis / 12) * 12 : bis - 11
+  const monate = new Map(db.dashboard.kostenProMonat.map((m) => [Number(m.monat.slice(5)), m]))
+  let summe = 0
+  const punkte: { monat: string; wert: number }[] = []
+  for (let i = von; i <= bis; i++) {
+    const [j, m] = [Math.floor(i / 12), (i % 12) + 1]
+    const fixture = monate.get(m)
+    const wert = j === 2026 ? fixture?.summe : j === 2025 ? fixture?.summeVorjahr : undefined
+    if (wert == null) return null
+    summe = aufgelaufen ? summe + wert : wert
+    punkte.push({ monat: `${j}-${zwei(m)}`, wert: summe })
+  }
+  return { aufgelaufen, punkte }
+}
+
+/**
  * Vereinfachte Engine des Mocks: Kosten pro Monat, Top-Korrespondenten und die Kennzahlen des festen Dashboards.
  * Der Zeitraum wird wie im Backend aufgelöst (Grenzen und Bezeichnungen), damit der Linkbau testbar ist; die Werte
  * stammen aus den Dashboard-Fixtures.
@@ -160,7 +205,8 @@ function kennzahlFuer({ kachel }: AuswertungAbfrage, zeitraum: Aufgeloest): Dash
 export function auswertung(abfrage: AuswertungAbfrage, heute = new Date()): AuswertungErgebnis {
   const { kachel } = abfrage
   const dashboard = db.dashboard
-  const aufgeloest = zeitraumAufloesen(kachel.zeitraum, abfrage.zeitraum, abfrage.jahr ?? heute.getFullYear(), heute)
+  const jahr = abfrage.jahr ?? heute.getFullYear()
+  const aufgeloest = zeitraumAufloesen(kachel.zeitraum, abfrage.zeitraum, jahr, heute, abfrage.stichtag)
   const { art, ...zeitraum } = aufgeloest
   const vergleich = kachel.vergleichVorjahr && art !== 'Gesamt'
   const ergebnisZeitraum: AuswertungsZeitraum = {
@@ -188,6 +234,10 @@ export function auswertung(abfrage: AuswertungAbfrage, heute = new Date()): Ausw
       anzahlBelege: kennzahl.anzahl,
       mehrfachzuordnung: false,
       hinweise: [],
+      verlauf:
+        kachel.anzeige === 'Zahl'
+          ? verlaufFuer(abfrage, aufgeloest, stichtagTeile(jahr, heute, abfrage.stichtag))
+          : null,
     }
   }
   let zeilen: AuswertungZeile[]

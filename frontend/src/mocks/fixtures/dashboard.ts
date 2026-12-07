@@ -117,6 +117,7 @@ export const dashboard: Dashboard = {
       rechnungsnummer: '2026-48817',
       brutto: 264,
       grund: 'Konfidenz 0,74 unter 0,80 · Positionssumme weicht um 2,00 € ab',
+      kurztext: 'Erkennung unsicher',
     },
     {
       belegId: belegIds.b5,
@@ -124,6 +125,7 @@ export const dashboard: Dashboard = {
       rechnungsnummer: '2026-1187',
       brutto: 118.4,
       grund: 'KoSIT: BR-DE-15 Käuferreferenz fehlt',
+      kurztext: 'Käuferreferenz fehlt',
     },
     {
       belegId: belegIds.b6,
@@ -131,6 +133,7 @@ export const dashboard: Dashboard = {
       rechnungsnummer: '26-0912',
       brutto: 231,
       grund: '§ 14 UStG: Leistungsdatum fehlt',
+      kurztext: 'Leistungsdatum fehlt',
     },
     {
       belegId: belegIds.b7,
@@ -138,6 +141,7 @@ export const dashboard: Dashboard = {
       rechnungsnummer: 'HP-2026-342',
       brutto: 452.2,
       grund: 'Dublettenverdacht zu HP-2026-311',
+      kurztext: 'Mögliche Dublette',
     },
     {
       belegId: belegIds.b8,
@@ -145,6 +149,7 @@ export const dashboard: Dashboard = {
       rechnungsnummer: 'EH-4471',
       brutto: 178.5,
       grund: 'Neuer Korrespondent',
+      kurztext: 'Neuer Korrespondent',
     },
   ],
   offeneBelege: [

@@ -5,15 +5,14 @@ import { Icon } from '@/components/Icon'
 import { Seitenkopf } from '@/components/Seitenkopf'
 import { useRolle } from '@/components/shell/useRolle'
 import { LadeBereich, SkelettKarte, SkelettKennzahlen } from '@/components/ui/skelett'
-import { type DashboardZeitraum } from './gemeinsam'
-import { Raster } from './raster/Raster'
-
-const zeitraeume: DashboardZeitraum[] = ['Monat', 'Quartal', 'Jahr']
+import { Hinweis } from './gemeinsam'
+import { Raster, type KachelUmgebung } from './raster/Raster'
+import { useAktualisiert } from './useAktualisiert'
+import { ZeitraumAuswahl } from './ZeitraumAuswahl'
+import { stichtag, zeitraumText, type ZeitraumWahl } from './zeitraum'
 
 /** Der Editor (mit `react-grid-layout`) liegt in einem eigenen Chunk und lädt erst beim Bearbeiten. */
 const Editor = lazy(() => import('./editor/Editor'))
-
-export type DashboardWahl = { zeitraum?: DashboardZeitraum; jahr?: number }
 
 /** Welches der beiden Dashboards: das am Desktop oder das auf dem Handy. */
 export type DashboardArt = 'desktop' | 'handy'
@@ -94,27 +93,26 @@ export function UebersprungeneKacheln({ anzahl }: { anzahl: number }) {
 }
 
 /**
- * Das Desktop-Dashboard mit Zeitraum- und Jahreswahl (`onWahl` schreibt sie in die URL). Admins bearbeiten hier
- * direkt (Zustand nur lokal, nicht in der URL); solange zeigt die Kopfzeile statt Zeitraum und Jahr den Umschalter
+ * Das Desktop-Dashboard. Kopf: Titel, darunter Zeitraum und „aktualisiert vor …“; rechts Monat | Quartal | Jahr, die
+ * Zeitraumwahl und für Admins „Dashboard anpassen“. Die Wahl steht in der URL (`onWahl`). Admins bearbeiten hier
+ * direkt (Zustand nur lokal, nicht in der URL); solange zeigt die Kopfzeile statt der Zeitraumwahl den Umschalter
  * Desktop | Handy – gesperrt, solange der Entwurf ungespeicherte Änderungen hat – zusammen mit den Editor-Aktionen.
  */
 export function DashboardSeite({
-  zeitraum,
-  jahr,
+  wahl,
   onWahl,
   heute = new Date(),
 }: {
-  zeitraum: DashboardZeitraum
-  jahr: number
-  onWahl: (wahl: DashboardWahl) => void
+  wahl: ZeitraumWahl
+  onWahl: (wahl: ZeitraumWahl) => void
   heute?: Date
 }) {
   const dashboards = useDashboards()
   const { istAdmin } = useRolle()
+  const aktualisiert = useAktualisiert()
   /** Welches Dashboard bearbeitet wird; `undefined` = lesend (dann immer das Desktop-Dashboard). */
   const [bearbeitet, setBearbeitet] = useState<DashboardArt>()
   const [entwurfGeaendert, setEntwurfGeaendert] = useState(false)
-  const jahre = Array.from({ length: 5 }, (_, i) => heute.getFullYear() - i)
   const alle = dashboards.data ?? []
   const bearbeiten = bearbeitet !== undefined
   const aktiv = dashboardFuer(alle, bearbeitet ?? 'desktop')
@@ -123,7 +121,12 @@ export function DashboardSeite({
     setBearbeitet(undefined)
     setEntwurfGeaendert(false)
   }
-  const umgebung = { zeitraum, jahr, heute }
+  const umgebung: KachelUmgebung = {
+    zeitraum: wahl.zeitraum,
+    jahr: wahl.jahr,
+    stichtag: stichtag(wahl, heute),
+    heute,
+  }
   const umschalter = bearbeiten && (
     <ArtUmschalter
       art={bearbeitet}
@@ -161,53 +164,40 @@ export function DashboardSeite({
     <main className="seite flex flex-col gap-5">
       <Seitenkopf
         titel="Dashboard"
-        className="mb-0"
+        className="mb-0 items-center gap-x-4 gap-y-3"
+        untertitel={
+          <span className="text-[13px]">
+            {zeitraumText(wahl)}
+            {aktualisiert && ` · ${aktualisiert}`}
+          </span>
+        }
         aktionen={
-          bearbeiten ? (
-            umschalter
-          ) : (
-            <>
-              {aktiv && istAdmin && (
-                <button type="button" className="btn" onClick={() => setBearbeitet('desktop')}>
-                  <Icon name="edit" />
-                  Bearbeiten
-                </button>
-              )}
-              {aktiv && nutztDashboardZeitraum(aktiv) && (
-                <div className="segment" role="group" aria-label="Zeitraum">
-                  {zeitraeume.map((z) => (
-                    <button key={z} type="button" aria-pressed={z === zeitraum} onClick={() => onWahl({ zeitraum: z })}>
-                      {z}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <label className="btn relative">
-                <Icon name="calendar_month" />
-                <select
-                  aria-label="Jahr"
-                  className="cursor-pointer appearance-none border-0 bg-transparent pr-5 font-[inherit] text-inherit outline-none"
-                  value={jahr}
-                  onChange={(e) => onWahl({ jahr: Number(e.target.value) })}
+          <>
+            <ZeitraumAuswahl
+              wahl={wahl}
+              heute={heute}
+              onWahl={onWahl}
+              mitArt={aktiv ? nutztDashboardZeitraum(aktiv) : false}
+            />
+            {aktiv && istAdmin && (
+              <Hinweis text="Dashboard anpassen">
+                <button
+                  type="button"
+                  className="btn w-9 px-0 text-[var(--color-gedaempft-stark)]"
+                  aria-label="Dashboard anpassen"
+                  onClick={() => setBearbeitet('desktop')}
                 >
-                  {(jahre.includes(jahr) ? jahre : [jahr, ...jahre]).map((j) => (
-                    <option key={j} value={j}>
-                      {j}
-                    </option>
-                  ))}
-                </select>
-                <span className="pointer-events-none absolute right-2.5">
-                  <Icon name="expand_more" />
-                </span>
-              </label>
-            </>
-          )
+                  <Icon name="edit" />
+                </button>
+              </Hinweis>
+            )}
+          </>
         }
       />
       {dashboards.isPending && (
-        <LadeBereich label="Dashboard wird geladen" className="flex flex-col gap-5">
-          <SkelettKennzahlen anzahl={6} hoehe={104} className="sm:grid-cols-3 md:grid-cols-3 2xl:grid-cols-6" />
-          <SkelettKarte hoehe={280} />
+        <LadeBereich label="Dashboard wird geladen" className="flex flex-col gap-4">
+          <SkelettKennzahlen anzahl={6} hoehe={128} className="sm:grid-cols-3 md:grid-cols-3 2xl:grid-cols-6" />
+          <SkelettKarte hoehe={360} />
         </LadeBereich>
       )}
 

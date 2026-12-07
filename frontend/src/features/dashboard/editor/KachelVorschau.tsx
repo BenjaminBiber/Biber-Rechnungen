@@ -6,6 +6,7 @@ import type {
   DashboardZeitraum,
   Kachel,
 } from '@/api/typen'
+import type { KachelUmgebung } from '../raster/Raster'
 import { useEntprellt } from '@/components/auswahl/gemeinsam'
 import { AuswertungInhalt } from '../kachel/AuswertungKachel'
 import { FertigKachel } from '../kachel/FertigKachel'
@@ -20,21 +21,23 @@ function AuswertungVorschau({
   definition,
   zeitraum,
   jahr,
+  stichtag,
 }: {
   titel: string
   definition: AuswertungDefinition
   zeitraum: DashboardZeitraum
   jahr: number
+  stichtag: string
 }) {
   const fehler = Object.values(pruefeKachel(definition))[0]
   const abfrage = useMemo<AuswertungAbfrage>(
-    () => ({ kachel: definition, zeitraum, jahr }),
-    [definition, zeitraum, jahr],
+    () => ({ kachel: definition, zeitraum, jahr, stichtag }),
+    [definition, zeitraum, jahr, stichtag],
   )
   const entprellt = useEntprellt(abfrage, VORSCHAU_ENTPRELLT_MS)
   const vorschau = useAuswertungVorschau(entprellt, { aktiv: !fehler })
 
-  if (fehler) return <KachelHuelle titel={titel} status="fehler" fehlerText={fehler} />
+  if (fehler) return <KachelHuelle titel={titel} zustand="fehler" fehlerText={fehler} />
   return (
     <AuswertungInhalt
       titel={titel}
@@ -54,18 +57,17 @@ function AuswertungVorschau({
  * Kachel aus dem Entwurf: Fertigkacheln wie gespeichert, Auswertungen über `POST /api/auswertung/abfrage` mit der
  * ungespeicherten Definition. Verletzt die Definition eine Regel, steht der erste Fehler in der Kachel.
  */
-export function KachelVorschau({
-  kachel,
-  zeitraum,
-  jahr,
-  heute,
-}: {
-  kachel: Kachel
-  zeitraum: DashboardZeitraum
-  jahr: number
-  heute: Date
-}) {
+export function KachelVorschau({ kachel, umgebung }: { kachel: Kachel; umgebung: KachelUmgebung }) {
+  const { zeitraum, jahr, stichtag, heute } = umgebung
   if (kachel.art === 'Fertig') return <FertigKachel kachel={kachel} jahr={jahr} heute={heute} />
-  if (!kachel.auswertung) return <KachelHuelle titel={kachel.titel} status="fehler" />
-  return <AuswertungVorschau titel={kachel.titel} definition={kachel.auswertung} zeitraum={zeitraum} jahr={jahr} />
+  if (!kachel.auswertung) return <KachelHuelle titel={kachel.titel} zustand="fehler" />
+  return (
+    <AuswertungVorschau
+      titel={kachel.titel}
+      definition={kachel.auswertung}
+      zeitraum={zeitraum}
+      jahr={jahr}
+      stichtag={stichtag}
+    />
+  )
 }

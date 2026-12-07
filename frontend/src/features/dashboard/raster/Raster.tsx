@@ -5,7 +5,17 @@ import { FertigKachel } from '../kachel/FertigKachel'
 import { KachelFehlergrenze } from '../kachel/KachelFehlergrenze'
 import { lesereihenfolge, rasterVariablen } from './layout'
 
-export type KachelUmgebung = { zeitraum: DashboardZeitraum; jahr: number; heute: Date }
+/**
+ * Was jede Kachel vom Seitenkopf braucht: Art des Zeitraums, Jahr und Bezugszeitpunkt („JJJJ-MM-TT“, letzter Tag des
+ * gewählten Abschnitts, höchstens heute), dazu „heute“ für Fristen und `mobil` für die schmale Kennzahl-Kachel.
+ */
+export type KachelUmgebung = {
+  zeitraum: DashboardZeitraum
+  jahr: number
+  stichtag: string
+  heute: Date
+  mobil?: boolean
+}
 
 /** Eine Kachel passend zu ihrer Art; ein Renderfehler bleibt in ihrer eigenen Fehlergrenze. */
 export function KachelAnzeige({
@@ -22,13 +32,7 @@ export function KachelAnzeige({
       {kachel.art === 'Fertig' ? (
         <FertigKachel kachel={kachel} jahr={umgebung.jahr} heute={umgebung.heute} />
       ) : (
-        <AuswertungKachel
-          dashboardId={dashboard.id}
-          version={dashboard.version}
-          kachel={kachel}
-          zeitraum={umgebung.zeitraum}
-          jahr={umgebung.jahr}
-        />
+        <AuswertungKachel dashboardId={dashboard.id} version={dashboard.version} kachel={kachel} umgebung={umgebung} />
       )}
     </KachelFehlergrenze>
   )

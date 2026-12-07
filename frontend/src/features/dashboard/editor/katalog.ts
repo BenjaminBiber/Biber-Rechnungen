@@ -61,7 +61,7 @@ export const auswertungsVorlagen: Vorlage[] = [
     'Kennzahl',
     'Eine Summe im Zeitraum des Dashboards',
     'pin',
-    { b: 3, h: 2 },
+    { b: 2, h: 2 },
     {
       zeitraum: 'Dashboard',
     },
@@ -71,7 +71,7 @@ export const auswertungsVorlagen: Vorlage[] = [
     'Verlauf pro Monat',
     'Balken je Monat im gewählten Jahr',
     'bar_chart',
-    { b: 6, h: 5 },
+    { b: 8, h: 6 },
     {
       gruppierung: 'Monat',
       anzeige: 'Balken',
@@ -82,7 +82,7 @@ export const auswertungsVorlagen: Vorlage[] = [
     'Verlauf als Linie',
     'Linie je Monat im gewählten Jahr',
     'show_chart',
-    { b: 6, h: 5 },
+    { b: 8, h: 6 },
     {
       gruppierung: 'Monat',
       anzeige: 'Linie',
@@ -104,7 +104,7 @@ export const auswertungsVorlagen: Vorlage[] = [
     'Rangliste',
     'Die fünf größten Korrespondenten',
     'format_list_numbered',
-    { b: 4, h: 5 },
+    { b: 4, h: 6 },
     {
       gruppierung: 'Korrespondent',
       limit: 5,
@@ -133,25 +133,25 @@ const fertig = {
     icon: 'schedule',
     h: 5,
   },
-  Skonto: { titel: 'Skonto', beschreibung: 'Skonto, das noch genutzt werden kann', icon: 'savings', h: 5 },
+  Skonto: { titel: 'Skonto', beschreibung: 'Skonto, das noch genutzt werden kann', icon: 'savings', h: 3 },
   AblageUndSicherung: {
     titel: 'Ablage und Sicherung',
     beschreibung: 'Stand von Ablage und Sicherung',
     icon: 'inventory_2',
-    h: 5,
+    h: 4,
   },
   Preisaenderungen: {
     titel: 'Preisänderungen',
     beschreibung: 'Auffällige Preise bei Artikeln',
     icon: 'trending_up',
-    h: 5,
+    h: 4,
   },
   Vorsteuer: { titel: 'Vorsteuer', beschreibung: 'Vorsteuer je Voranmeldungszeitraum', icon: 'receipt_long', h: 5 },
   DiVerbrauch: {
     titel: 'Document Intelligence',
     beschreibung: 'Verbrauch der Texterkennung',
     icon: 'memory',
-    h: 3,
+    h: 4,
   },
 } satisfies Record<FertigKachel, { titel: string; beschreibung: string; icon: string; h: number }>
 
