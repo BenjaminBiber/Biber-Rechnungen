@@ -199,7 +199,8 @@ Entwurf per POST. Beide Wege rufen dieselbe Abfrage auf.
 
 ### Anzeigen
 
-Vorlage ist das Mockup „Dashboard – neue Version“ (`docs/design/dashboard-neu/`, Regeln in `docs/design/README.md`).
+Vorlage ist das Mockup „Dashboard – neue Version“ (`docs/design/Main.dc.html`, `DashboardBearbeiten.dc.html`,
+`MobilDashboard.dc.html`; Regeln in `docs/design/README.md`).
 
 - **Seitenkopf:** Am Desktop immer das Desktop-Dashboard, ohne Auswahl. Unter dem Titel der gewählte Zeitraum und
   „aktualisiert vor n Minuten“. Rechts die Zeitraumwahl: Segment Monat | Quartal | Jahr (nur sichtbar, wenn eine

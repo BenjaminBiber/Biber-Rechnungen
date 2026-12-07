@@ -62,6 +62,16 @@
       "x": 6000,
       "y": 0
     },
+    "DashboardBearbeiten.dc.html": {
+      "expand": "fill",
+      "h": 980,
+      "is_interactive": true,
+      "page": "app",
+      "title": "Dashboard · Bearbeiten",
+      "w": 1440,
+      "x": 6000,
+      "y": 1680
+    },
     "Dialoge.dc.html": {
       "h": 2200,
       "page": "overlays",
@@ -122,11 +132,11 @@
     },
     "Main.dc.html": {
       "expand": "fill",
-      "h": 1200,
+      "h": 1440,
       "is_interactive": true,
       "page": "app",
       "title": "Dashboard",
-      "w": 1920,
+      "w": 1440,
       "x": 2000,
       "y": 0
     },
@@ -312,6 +322,7 @@
   },
   "order": [
     "Main.dc.html",
+    "DashboardBearbeiten.dc.html",
     "Login.dc.html",
     "Belege.dc.html",
     "BelegeKleineKarten.dc.html",
