@@ -23,7 +23,8 @@ public sealed class AuswertungEndpunkte : IEndpunktModul
         IAuswertungsDienst dienst,
         CancellationToken ct,
         string? zeitraum = null,
-        int? jahr = null)
+        int? jahr = null,
+        DateOnly? stichtag = null)
     {
         var gewaehlt = zeitraum is null
             ? AuswertungsDienst.ZeitraumMonat
@@ -44,7 +45,7 @@ public sealed class AuswertungEndpunkte : IEndpunktModul
             });
         }
 
-        return TypedResults.Ok(await dienst.DashboardAsync(gewaehlt, jahr ?? 0, ct));
+        return TypedResults.Ok(await dienst.DashboardAsync(gewaehlt, jahr ?? 0, stichtag, ct));
     }
 
     /// <summary>Fehlerschlüssel: <c>kachel.&lt;feld&gt;</c> aus <see cref="KachelRegeln.Pruefen"/>, <c>zeitraum</c>, <c>jahr</c>.</summary>

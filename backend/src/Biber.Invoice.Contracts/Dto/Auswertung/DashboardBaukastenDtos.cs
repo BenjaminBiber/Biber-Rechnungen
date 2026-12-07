@@ -90,13 +90,20 @@ public sealed record AuswertungAbfrageDto
     public AuswertungKachelDto Kachel { get; init; } = new();
     public DashboardZeitraum Zeitraum { get; init; } = DashboardZeitraum.Monat;
 
-    /// <summary><c>null</c> = laufendes Jahr.</summary>
+    /// <summary><c>null</c> = laufendes Jahr. <see cref="Stichtag"/> geht vor.</summary>
     public int? Jahr { get; init; }
+
+    /// <summary>
+    /// Bezugszeitpunkt der Zeitraumwahl, z. B. der letzte Tag des gewählten Monats. Liegt er nach heute, gilt heute.
+    /// <c>null</c> = aus <see cref="Jahr"/> abgeleitet (heute im laufenden Jahr, sonst der 31.12.).
+    /// </summary>
+    public DateOnly? Stichtag { get; init; }
 }
 
 /// <summary>
 /// Ergebnis einer Auswertung. <see cref="Summe"/> ist die Kennzahl über die ganze Menge (auch bei
-/// <see cref="Mehrfachzuordnung"/>, wo die Zeilen zusammen mehr ergeben).
+/// <see cref="Mehrfachzuordnung"/>, wo die Zeilen zusammen mehr ergeben). <see cref="Verlauf"/> gibt es nur bei
+/// Zahl-Kacheln mit Zeitbezug.
 /// </summary>
 public sealed record AuswertungErgebnisDto(
     AuswertungsZeitraumDto Zeitraum,
@@ -106,7 +113,17 @@ public sealed record AuswertungErgebnisDto(
     decimal? AenderungProzent,
     int AnzahlBelege,
     bool Mehrfachzuordnung,
-    string[] Hinweise);
+    string[] Hinweise,
+    AuswertungVerlaufDto? Verlauf);
+
+/// <summary>
+/// Monatsreihe der Kennzahl mit demselben Filter für die Verlaufskurve einer Zahl-Kachel. <see cref="Aufgelaufen"/>:
+/// jeder Punkt enthält alle Monate seit Jahresbeginn (Zeiträume ab dem 1. Januar); sonst ein Wert je Monat.
+/// </summary>
+public sealed record AuswertungVerlaufDto(bool Aufgelaufen, AuswertungVerlaufPunktDto[] Punkte);
+
+/// <summary>Ein Punkt der Verlaufskurve; <see cref="Monat"/> im Format <c>yyyy-MM</c>.</summary>
+public sealed record AuswertungVerlaufPunktDto(string Monat, decimal Wert);
 
 /// <summary>Vom Server aufgelöster Zeitraum; <c>null</c>-Grenzen bei „Gesamt".</summary>
 public sealed record AuswertungsZeitraumDto(DateOnly? Von, DateOnly? Bis, string Bezeichnung, string? Vergleichsbezeichnung);

@@ -58,9 +58,10 @@ public sealed class KachelLayoutRegelnTests
     [Fact]
     public void Mindestgroesse_der_Fertigkachel()
     {
-        KachelRegeln.Mindestgroesse(Fertig(0, 0)).ShouldBe(new KachelGroesse(3, 3));
+        KachelRegeln.Mindestgroesse(Fertig(0, 0)).ShouldBe(new KachelGroesse(3, 2));
         KachelRegeln.Mindestgroesse(Zahl(0, 0)).ShouldBe(new KachelGroesse(2, 2));
         KachelRegeln.PruefenKachel(Fertig(0, 0, 2, 5)).Keys.ShouldBe(["layout"]);
+        KachelRegeln.PruefenKachel(Fertig(0, 0, 3, 1)).Keys.ShouldBe(["layout"]);
     }
 
     [Fact]
@@ -129,7 +130,7 @@ public sealed class KachelLayoutRegelnTests
 
         json["layout"]!["spalten"]!.GetValue<int>().ShouldBe(12);
         json["layout"]!["mindestgroesse"]!["Balken"]!.ToJsonString().ShouldBe("""{"b":4,"h":3}""");
-        json["layout"]!["fertigMindestgroesse"]!.ToJsonString().ShouldBe("""{"b":3,"h":3}""");
+        json["layout"]!["fertigMindestgroesse"]!.ToJsonString().ShouldBe("""{"b":3,"h":2}""");
         json["dashboard"]!.ToJsonString().ShouldBe("""{"maxKacheln":40,"maxTitelLaenge":100}""");
     }
 }

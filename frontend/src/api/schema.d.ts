@@ -2032,6 +2032,8 @@ export interface components {
             zeitraum: components["schemas"]["DashboardZeitraum"];
             /** Format: int32 */
             jahr?: number | null;
+            /** Format: date */
+            stichtag?: string | null;
         };
         /** @enum {string} */
         AuswertungAnzeige: "Zahl" | "Balken" | "Linie" | "Ring" | "Rangliste" | "Tabelle";
@@ -2048,6 +2050,7 @@ export interface components {
             anzahlBelege: number;
             mehrfachzuordnung: boolean;
             hinweise: string[];
+            verlauf?: components["schemas"]["AuswertungVerlaufDto"] | null;
         };
         AuswertungFilterDto: {
             /** @default Eingang */
@@ -2084,6 +2087,15 @@ export interface components {
             /** Format: uuid */
             id?: string | null;
             farbe?: string | null;
+            /** Format: decimal */
+            wert: number;
+        };
+        AuswertungVerlaufDto: {
+            aufgelaufen: boolean;
+            punkte: components["schemas"]["AuswertungVerlaufPunktDto"][];
+        };
+        AuswertungVerlaufPunktDto: {
+            monat: string;
             /** Format: decimal */
             wert: number;
         };
@@ -3581,6 +3593,7 @@ export interface components {
             /** Format: decimal */
             brutto?: number | null;
             grund: string;
+            kurztext: string;
         };
         ZugeordneterArtikelDto: {
             /** Format: uuid */
@@ -6058,6 +6071,7 @@ export interface operations {
             query?: {
                 zeitraum?: "Monat" | "Quartal" | "Jahr";
                 jahr?: number;
+                stichtag?: string;
             };
             header?: never;
             path?: never;
@@ -6181,6 +6195,7 @@ export interface operations {
             query?: {
                 zeitraum?: "Monat" | "Quartal" | "Jahr";
                 jahr?: number;
+                stichtag?: string;
             };
             header?: never;
             path: {

@@ -4428,6 +4428,15 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "stichtag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -4663,6 +4672,15 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "stichtag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -6755,6 +6773,13 @@
               "null"
             ],
             "format": "int32"
+          },
+          "stichtag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         },
         "required": [
@@ -6815,6 +6840,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "verlauf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuswertungVerlaufDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7008,6 +7043,40 @@
         "required": [
           "schluessel",
           "bezeichnung",
+          "wert"
+        ]
+      },
+      "AuswertungVerlaufDto": {
+        "type": "object",
+        "properties": {
+          "aufgelaufen": {
+            "type": "boolean"
+          },
+          "punkte": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuswertungVerlaufPunktDto"
+            }
+          }
+        },
+        "required": [
+          "aufgelaufen",
+          "punkte"
+        ]
+      },
+      "AuswertungVerlaufPunktDto": {
+        "type": "object",
+        "properties": {
+          "monat": {
+            "type": "string"
+          },
+          "wert": {
+            "type": "number",
+            "format": "decimal"
+          }
+        },
+        "required": [
+          "monat",
           "wert"
         ]
       },
@@ -12615,11 +12684,15 @@
           },
           "grund": {
             "type": "string"
+          },
+          "kurztext": {
+            "type": "string"
           }
         },
         "required": [
           "belegId",
-          "grund"
+          "grund",
+          "kurztext"
         ]
       },
       "ZugeordneterArtikelDto": {

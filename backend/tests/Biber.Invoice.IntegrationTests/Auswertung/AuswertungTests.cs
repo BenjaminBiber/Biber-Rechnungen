@@ -168,8 +168,8 @@ public sealed partial class AuswertungTests(ApiFabrik fabrik) : IAsyncLifetime
 
         liste.ShouldBe(
         [
-            new ZuPruefenEintragDto(_offen.Id, "Alpha GmbH", _offen.Rechnungsnummer, 200m, "Summe weicht ab · Fälligkeit fehlt"),
-            new ZuPruefenEintragDto(_bezahltTrotzFaelligkeit.Id, "Beta AG", _bezahltTrotzFaelligkeit.Rechnungsnummer, 50m, ""),
+            new ZuPruefenEintragDto(_offen.Id, "Alpha GmbH", _offen.Rechnungsnummer, 200m, "Summe weicht ab · Fälligkeit fehlt", "Positionen ≠ Summe"),
+            new ZuPruefenEintragDto(_bezahltTrotzFaelligkeit.Id, "Beta AG", _bezahltTrotzFaelligkeit.Rechnungsnummer, 50m, "", ""),
         ]);
     }
 

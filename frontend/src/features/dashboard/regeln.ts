@@ -60,7 +60,7 @@ export const kachelRegeln = {
       Rangliste: { b: 3, h: 3 },
       Tabelle: { b: 3, h: 3 },
     },
-    fertigMindestgroesse: { b: 3, h: 3 },
+    fertigMindestgroesse: { b: 3, h: 2 },
   },
   dashboard: { maxKacheln: 40, maxTitelLaenge: 100 },
 } satisfies {

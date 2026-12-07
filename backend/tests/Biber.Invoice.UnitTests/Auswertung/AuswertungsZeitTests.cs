@@ -23,6 +23,40 @@ public sealed class AuswertungsZeitTests
     public void Stichtag(int jahr, string erwartet) =>
         AuswertungsZeit.Stichtag(jahr, Heute).ShouldBe(DateOnly.Parse(erwartet));
 
+    [Theory]
+    [InlineData(null, null, "2026-11-23")]
+    [InlineData(2025, null, "2025-12-31")]
+    [InlineData(2025, "2026-10-31", "2026-10-31")]
+    [InlineData(null, "2026-11-30", "2026-11-23")]
+    [InlineData(null, "2027-03-31", "2026-11-23")]
+    public void Stichtag_mit_Bezugszeitpunkt(int? jahr, string? bezug, string erwartet) =>
+        AuswertungsZeit.Stichtag(jahr, Datum(bezug), Heute).ShouldBe(DateOnly.Parse(erwartet));
+
+    [Theory]
+    [InlineData(AuswertungZeitraum.Monat, "2025-12-01", "2026-11-01", false)]
+    [InlineData(AuswertungZeitraum.Quartal, "2025-12-01", "2026-11-01", false)]
+    [InlineData(AuswertungZeitraum.Letzte12Monate, "2025-12-01", "2026-11-01", false)]
+    [InlineData(AuswertungZeitraum.JahrBisStichtag, "2026-01-01", "2026-11-01", true)]
+    [InlineData(AuswertungZeitraum.Jahr, "2026-01-01", "2026-11-01", true)]
+    [InlineData(AuswertungZeitraum.Vorjahr, "2025-01-01", "2025-12-01", true)]
+    public void Verlaufsmonate(AuswertungZeitraum zeitraum, string erster, string letzter, bool aufgelaufen) =>
+        AuswertungsZeit.VerlaufMonate(zeitraum, AuswertungsZeit.Aufloesen(zeitraum, DashboardZeitraum.Monat, Heute), Heute)
+            .ShouldBe((DateOnly.Parse(erster), DateOnly.Parse(letzter), aufgelaufen));
+
+    [Fact]
+    public void Verlauf_fehlt_ohne_Zeitbezug_und_endet_im_vergangenen_Jahr_im_Dezember()
+    {
+        var gesamt = AuswertungsZeit.Aufloesen(AuswertungZeitraum.Gesamt, DashboardZeitraum.Monat, Heute);
+        var stichtag2025 = new DateOnly(2025, 12, 31);
+
+        AuswertungsZeit.VerlaufMonate(AuswertungZeitraum.Gesamt, gesamt, Heute).ShouldBeNull();
+        AuswertungsZeit.VerlaufMonate(
+                AuswertungZeitraum.Quartal, AuswertungsZeit.Aufloesen(AuswertungZeitraum.Quartal, DashboardZeitraum.Monat, stichtag2025), stichtag2025)
+            .ShouldBe((new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 1), false));
+        AuswertungsZeit.Wirksam(AuswertungZeitraum.Dashboard, DashboardZeitraum.Jahr).ShouldBe(AuswertungZeitraum.Jahr);
+        AuswertungsZeit.Wirksam(AuswertungZeitraum.Vorjahr, DashboardZeitraum.Monat).ShouldBe(AuswertungZeitraum.Vorjahr);
+    }
+
     public static TheoryData<AuswertungZeitraum, string?, string?, string, string?, string?, string?> Faelle => new()
     {
         { AuswertungZeitraum.Monat, "2026-11-01", "2026-11-30", "November 2026", "2025-11-01", "2025-11-30", "Nov 2025" },

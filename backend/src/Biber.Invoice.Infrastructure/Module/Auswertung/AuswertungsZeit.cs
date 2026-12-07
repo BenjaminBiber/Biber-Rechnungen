@@ -36,20 +36,53 @@ public static class AuswertungsZeit
         : jahr < heute.Year ? new DateOnly(jahr, 12, 31)
         : new DateOnly(jahr, 1, 1);
 
-    public static AufgeloesterZeitraum Aufloesen(AuswertungZeitraum zeitraum, DashboardZeitraum dashboard, int jahr, DateOnly heute)
-    {
-        if (zeitraum == AuswertungZeitraum.Dashboard)
+    /// <summary>
+    /// Stichtag der Zeitraumwahl im Seitenkopf: ein ausdrücklicher Bezugszeitpunkt (z. B. der letzte Tag des gewählten
+    /// Monats) geht vor dem Jahr, wird aber auf heute begrenzt – künftige Zeiträume gibt es nicht. Ohne beides: heute.
+    /// </summary>
+    public static DateOnly Stichtag(int? jahr, DateOnly? bezug, DateOnly heute) =>
+        bezug is { } tag ? (tag > heute ? heute : tag)
+        : jahr is { } j ? Stichtag(j, heute)
+        : heute;
+
+    /// <summary>„Dashboard“ folgt dem Umschalter im Seitenkopf; alle anderen Zeiträume bleiben.</summary>
+    public static AuswertungZeitraum Wirksam(AuswertungZeitraum zeitraum, DashboardZeitraum dashboard) =>
+        zeitraum != AuswertungZeitraum.Dashboard ? zeitraum
+        : dashboard switch
         {
-            zeitraum = dashboard switch
-            {
-                DashboardZeitraum.Quartal => AuswertungZeitraum.Quartal,
-                DashboardZeitraum.Jahr => AuswertungZeitraum.Jahr,
-                _ => AuswertungZeitraum.Monat,
-            };
+            DashboardZeitraum.Quartal => AuswertungZeitraum.Quartal,
+            DashboardZeitraum.Jahr => AuswertungZeitraum.Jahr,
+            _ => AuswertungZeitraum.Monat,
+        };
+
+    /// <summary>
+    /// Monate der Verlaufskurve einer Zahl-Kachel, erster bis letzter: bei Zeiträumen ab Jahresbeginn (Jahr, Vorjahr,
+    /// Jahr bis Stichtag) vom Januar bis zum Ende des Zeitraums, höchstens bis zum Stichtag-Monat, und aufgelaufen; sonst
+    /// die zwölf Monate bis dorthin. <c>null</c> bei „Gesamt“ (kein Zeitbezug).
+    /// </summary>
+    public static (DateOnly Erster, DateOnly Letzter, bool Aufgelaufen)? VerlaufMonate(
+        AuswertungZeitraum wirksam, AufgeloesterZeitraum zeitraum, DateOnly stichtag)
+    {
+        if (zeitraum.Bis is not { } bis || zeitraum.Von is not { } von)
+        {
+            return null;
         }
 
-        var stichtag = Stichtag(jahr, heute);
-        switch (zeitraum)
+        var ende = bis < stichtag ? bis : stichtag;
+        var letzter = new DateOnly(ende.Year, ende.Month, 1);
+        var aufgelaufen = wirksam is AuswertungZeitraum.Jahr or AuswertungZeitraum.Vorjahr or AuswertungZeitraum.JahrBisStichtag;
+        return aufgelaufen
+            ? (new DateOnly(von.Year, 1, 1), letzter, true)
+            : (letzter.AddMonths(-11), letzter, false);
+    }
+
+    public static AufgeloesterZeitraum Aufloesen(AuswertungZeitraum zeitraum, DashboardZeitraum dashboard, int jahr, DateOnly heute) =>
+        Aufloesen(zeitraum, dashboard, Stichtag(jahr, heute));
+
+    /// <summary>Löst den Zeitraum einer Kachel zum <paramref name="stichtag"/> auf.</summary>
+    public static AufgeloesterZeitraum Aufloesen(AuswertungZeitraum zeitraum, DashboardZeitraum dashboard, DateOnly stichtag)
+    {
+        switch (Wirksam(zeitraum, dashboard))
         {
             case AuswertungZeitraum.Monat:
                 {
