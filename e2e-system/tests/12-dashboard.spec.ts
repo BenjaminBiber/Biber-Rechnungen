@@ -26,12 +26,12 @@ test('Das Desktop-Dashboard zeigt dieselben Zahlen wie das feste Dashboard', asy
   await page.goto(`/?jahr=${jahr}&zeitraum=Jahr`)
   await expect(
     page.getByRole('link', {
-      name: new RegExp(`^Inbox:\\s?${fest.inbox.anzahl}$`),
+      name: new RegExp(`^Inbox:\\s?${fest.inbox.anzahl},`),
     }),
   ).toBeVisible()
   await expect(
     page.getByRole('link', {
-      name: new RegExp(`^Zu prüfen:\\s?${fest.zuPruefen.anzahl}$`),
+      name: new RegExp(`^Zu prüfen:\\s?${fest.zuPruefen.anzahl},`),
     }),
   ).toBeVisible()
   await expect(

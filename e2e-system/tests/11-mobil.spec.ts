@@ -41,7 +41,7 @@ test('Übersicht, Belegliste mit Filter-Sheet und Beleg bestätigen auf 390 × 8
 
   // Über die Kachel „Zu prüfen“ zur Liste und einen Beleg bestätigen.
   await page.goto('/')
-  await page.getByRole('link', { name: new RegExp(`^Zu prüfen:\\s?${vorher.zuPruefen}$`) }).click()
+  await page.getByRole('link', { name: new RegExp(`^Zu prüfen:\\s?${vorher.zuPruefen},`) }).click()
   await expect(page).toHaveURL(/ansicht=ZuPruefen/)
   // Die Zähler lassen Dubletten weg, die Liste zeigt sie (Dublette aus Test 05).
   const zuPruefenListe = (await (
