@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/design/biber-rechnungen-logo.svg" alt="Biber-Rechnungen-Logo" width="128">
+</p>
+
 # Biber-Rechnungen
 
 Selbst gehostetes, GoBD-orientiertes Belegarchiv für Eingangsrechnungen: Import per E-Mail, Scanner-/Eingangsordner und Upload, Auslesen von E-Rechnungen (ZUGFeRD/XRechnung) und PDFs (Azure Document Intelligence), Plausibilitätsprüfungen, unveränderbare Ablage, Auswertung von Kosten, Korrespondenten und Artikeln. Mit MCP-Server und PWA. Läuft mit Docker Compose (`api`, `postgres`, `kosit`, `db-backup`) neben einem vorhandenen Samba-Container und Nginx Proxy Manager, nur im LAN.
@@ -88,3 +92,7 @@ Versionierung: Quelle sind die Git-Tags `vX.Y.Z`; ohne Tag startet die Zählung 
 Die Images laufen als Benutzer mit UID/GID `1000`. Die Host-Ordner (z. B. `/srv/rechnungen`) müssen deshalb UID/GID `1000` gehören.
 
 Stack: .NET 10 (Minimal APIs, EF Core, Hangfire) · PostgreSQL · React (Vite, TypeScript) · Docker Compose
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).

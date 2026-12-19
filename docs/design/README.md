@@ -60,8 +60,7 @@ den ersten Entwurf (Spaltenstreifen hinter den Kacheln, Lasche oben mittig, Grif
 Umgesetzt und maßgeblich ist der Stand, den die Punkte „Bearbeiten, Raster“, „Bearbeiten, Dialog“ und
 „Handy-Dashboard bearbeiten“ unten beschreiben; Leiste, Farben und Maße der Kacheln gelten weiter wie im Artboard.
 Die Anordnung ist nicht fest – Admins stellen Kacheln, Werte und Anzeigeart auf der Seite selbst ein; es gibt genau
-ein Desktop- und ein Handy-Dashboard. Regeln und Verhalten stehen in der Spec
-`docs/superpowers/specs/2026-12-01-dashboard-baukasten-design.md`, der Code unter `frontend/src/features/dashboard/`.
+ein Desktop- und ein Handy-Dashboard. Der Code liegt unter `frontend/src/features/dashboard/`.
 
 - **Kachel:** Karte wie überall (Fläche `karte`, Rand, Radius 12 px) mit eigenem Lade-, Fehler- und Leerzustand.
   Kopf: Titel als Link mit `chevron_right` (führt in die gefilterte Liste), darunter eine graue Unterzeile
