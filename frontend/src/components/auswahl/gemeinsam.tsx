@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from '@/components/Icon'
 
 /** Liefert `wert` erst, wenn er sich `ms` Millisekunden nicht mehr geändert hat. */
@@ -48,6 +48,13 @@ export function useListenNavigation(
 
   return { aktiv: aktivSicher, setAktiv, onKeyDown }
 }
+
+/**
+ * Lange Listen scrollen unter dem feststehenden Suchfeld. Die Höhe richtet sich auch nach dem Platz am Bildschirm;
+ * 7rem bleiben für Suchfeld, Fußzeile und Innenabstand.
+ */
+export const listeScrollbar =
+  'max-h-[max(8rem,min(18rem,calc(var(--radix-popover-content-available-height)-7rem)))] overflow-y-auto overscroll-contain'
 
 /** Suchzeile oben im Popover. */
 export function Suchfeld({
@@ -107,8 +114,15 @@ export function Option({
   onWaehlen: () => void
   children: ReactNode
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // Die Pfeiltasten verschieben nur die Markierung, nicht den Fokus: selbst ins Bild scrollen (jsdom kennt es nicht).
+  useEffect(() => {
+    if (aktiv) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [aktiv])
+
   return (
     <div
+      ref={ref}
       id={id}
       role="option"
       aria-selected={gewaehlt}

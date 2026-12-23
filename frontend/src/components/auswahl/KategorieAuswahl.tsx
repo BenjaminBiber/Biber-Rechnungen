@@ -6,7 +6,7 @@ import { useToast } from '@/components/toast'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SkelettListe } from '@/components/ui/skelett'
 import { kategorieBaum } from '@/lib/kategorien'
-import { Option, Suchfeld, useListenNavigation } from './gemeinsam'
+import { Option, Suchfeld, useListenNavigation, listeScrollbar } from './gemeinsam'
 
 /** Farbe einer direkt aus der Auswahl angelegten Kategorie (Grau des Designs); ändern lässt sie sich unter Tags & Kategorien. */
 const NEUE_KATEGORIE_FARBE = '#9AA4B5'
@@ -100,7 +100,13 @@ export function KategorieAuswahl({
           aktivId={navigation.aktiv >= 0 ? `${listId}-${navigation.aktiv}` : undefined}
         />
         {laedt && <SkelettListe zeilen={4} kompakt label="Kategorien werden geladen" />}
-        <div id={listId} role="listbox" aria-label="Kategorien" aria-busy={laedt || undefined}>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label="Kategorien"
+          aria-busy={laedt || undefined}
+          className={listeScrollbar}
+        >
           {treffer.map(({ kategorie, ebene }, i) => (
             <Option
               key={kategorie.id}

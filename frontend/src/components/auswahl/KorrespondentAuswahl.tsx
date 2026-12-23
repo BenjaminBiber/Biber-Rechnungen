@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon'
 import { KorrespondentLogo } from '@/components/KorrespondentLogo'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SkelettListe } from '@/components/ui/skelett'
-import { Option, Suchfeld, useEntprellt, useListenNavigation } from './gemeinsam'
+import { Option, Suchfeld, useEntprellt, useListenNavigation, listeScrollbar } from './gemeinsam'
 
 /** Name ohne Umlaute, Rechtsform-Abstände und Satzzeichen – „Bürowelt Krämer KG“ → „bueroweltkraemerkg“. */
 function vergleichsname(name: string): string {
@@ -81,7 +81,13 @@ export function KorrespondentAuswahl({
           aktivId={navigation.aktiv >= 0 ? `${listId}-${navigation.aktiv}` : undefined}
         />
         {isPending && <SkelettListe zeilen={4} kompakt label="Korrespondenten werden geladen" />}
-        <div id={listId} role="listbox" aria-label="Korrespondenten" aria-busy={isPending || undefined}>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label="Korrespondenten"
+          aria-busy={isPending || undefined}
+          className={listeScrollbar}
+        >
           {treffer.map((k, i) => (
             <Option
               key={k.id}

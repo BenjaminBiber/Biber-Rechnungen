@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon'
 import { useToast } from '@/components/toast'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SkelettListe } from '@/components/ui/skelett'
-import { Option, Suchfeld, useListenNavigation } from './gemeinsam'
+import { Option, Suchfeld, useListenNavigation, listeScrollbar } from './gemeinsam'
 
 /** Tag-Auswahl (Beleg-Detail, Massenaktion, Filter): Mehrfachauswahl mit Suche und „neu anlegen“. */
 export function TagAuswahl({
@@ -103,6 +103,7 @@ export function TagAuswahl({
           aria-label="Tags"
           aria-multiselectable="true"
           aria-busy={isPending || undefined}
+          className={listeScrollbar}
         >
           {treffer.map((tag, i) => {
             const an = gewaehlt.includes(tag.id)

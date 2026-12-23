@@ -5,7 +5,7 @@ import { useKorrespondenten } from '@/api/korrespondenten'
 import { useKategorien } from '@/api/tags'
 import type { Belegart, ImportQuelle, Richtung, Zahlstatus } from '@/api/typen'
 import { BetragAuswahl } from '@/components/auswahl/BetragAuswahl'
-import { Option, Suchfeld, useListenNavigation } from '@/components/auswahl/gemeinsam'
+import { Option, Suchfeld, useListenNavigation, listeScrollbar } from '@/components/auswahl/gemeinsam'
 import { TagAuswahl } from '@/components/auswahl/TagAuswahl'
 import { ZeitraumAuswahl } from '@/components/auswahl/ZeitraumAuswahl'
 import { FilterPills, type PillFilter } from '@/components/filter/FilterPills'
@@ -377,7 +377,7 @@ function MehrfachAuswahl({
           role="listbox"
           aria-label={art === 'korrespondent' ? 'Korrespondenten' : 'Kategorien'}
           aria-multiselectable="true"
-          className="max-h-72 overflow-y-auto"
+          className={listeScrollbar}
         >
           {treffer.map((e, i) => {
             const an = gewaehlt.includes(e.id)
