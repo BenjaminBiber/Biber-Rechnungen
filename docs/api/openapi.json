@@ -8688,7 +8688,8 @@
           "EingebettetesXml",
           "Visualisierung",
           "Vorschau",
-          "DiAnalyse"
+          "DiAnalyse",
+          "PdfFassung"
         ]
       },
       "DiAnalyseDto": {

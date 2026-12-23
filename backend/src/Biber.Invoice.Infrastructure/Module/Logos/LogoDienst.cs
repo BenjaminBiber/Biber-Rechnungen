@@ -249,7 +249,8 @@ public sealed class LogoDienst(
     private async Task<SKBitmap> SeitenbildAsync(Guid belegId, int seite, CancellationToken ct)
     {
         var pfad = await db.BelegDateien.AsNoTracking()
-            .Where(d => d.BelegId == belegId && d.Rolle == DateiRolle.Original)
+            .Where(d => d.BelegId == belegId && (d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.PdfFassung))
+            .OrderBy(d => d.Rolle == DateiRolle.PdfFassung ? 0 : 1).ThenBy(d => d.AbgelegtAm)
             .Select(d => d.Pfad)
             .FirstOrDefaultAsync(ct);
         var datei = pfad is null ? null : Path.Combine(Ablage, pfad);

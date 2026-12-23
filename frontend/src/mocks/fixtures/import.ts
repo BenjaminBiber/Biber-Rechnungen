@@ -5,11 +5,13 @@ import { belegIds, importVorgangId } from './ids'
 export const pipelineSchritte = [
   'Dubletten-Check',
   'Format',
+  'Zusammenführen',
   'E-Rechnung lesen',
   'KoSIT-Validierung',
   'Belegprüfung',
   'Document Intelligence',
   'Inhalt prüfen',
+  'Zusammenführen nach Auslesen',
   'Daten übernehmen',
   'Vorschau',
   'Korrespondent',

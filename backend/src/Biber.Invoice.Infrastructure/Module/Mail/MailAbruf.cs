@@ -235,7 +235,9 @@ public sealed class MailAbruf(
             var import = scope.ServiceProvider.GetRequiredService<IImportDienst>();
             var herkunft = new ImportHerkunft(MailMessageId: schluessel, MailAbsender: absender, MailBetreff: betreff);
             var neu = 0;
-            foreach (var (name, inhalt) in anhaenge)
+
+            // XML zuerst: Das PDF derselben Mail wartet auf die E-Rechnung und wird mit ihr zusammengeführt.
+            foreach (var (name, inhalt) in anhaenge.OrderBy(a => IstXml(a.Name) ? 0 : 1))
             {
                 if (vorhanden.Contains(name))
                 {
@@ -292,6 +294,8 @@ public sealed class MailAbruf(
 
         return liste;
     }
+
+    private static bool IstXml(string name) => Path.GetExtension(name).Equals(".xml", StringComparison.OrdinalIgnoreCase);
 
     private static string Name(MimePart teil) => Path.GetFileName(teil.FileName ?? "").Trim();
 

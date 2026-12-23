@@ -378,10 +378,10 @@ public sealed partial class BelegAbfrageDienst(BiberDbContext db, IEinstellungen
             .Select(Projektion)
             .ToListAsync(ct);
 
-        var hashes = beleg.Dateien.Where(d => d.Rolle == DateiRolle.Original).Select(d => d.Sha256).ToList();
+        var hashes = beleg.Dateien.Where(d => d.Rolle is DateiRolle.Original or DateiRolle.PdfFassung).Select(d => d.Sha256).ToList();
         // Über db.Belege, damit gelöschte (falsch zugeordnete) Belege nicht als Treffer zählen.
         var hashTreffer = hashes.Count > 0 && await db.BelegDateien.AnyAsync(
-            d => d.BelegId != beleg.Id && d.Rolle == DateiRolle.Original && hashes.Contains(d.Sha256)
+            d => d.BelegId != beleg.Id && (d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.PdfFassung) && hashes.Contains(d.Sha256)
                 && db.Belege.Any(b => b.Id == d.BelegId), ct);
 
         return new DubletteDto(

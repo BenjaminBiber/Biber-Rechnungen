@@ -74,7 +74,7 @@ public sealed class IntegritaetsPruefer(
         while (true)
         {
             var block = await db.BelegDateien
-                .Where(d => d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.EingebettetesXml)
+                .Where(d => DateiRollen.Abgelegt.Contains(d.Rolle))
                 .OrderBy(d => d.Id)
                 .Skip(lauf.AnzahlDateien)
                 .Take(Blockgroesse)

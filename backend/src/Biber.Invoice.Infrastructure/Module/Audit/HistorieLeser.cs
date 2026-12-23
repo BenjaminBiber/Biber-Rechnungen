@@ -175,6 +175,8 @@ public sealed class HistorieLeser(BiberDbContext db, IEinstellungen einstellunge
                 return Feldaenderung(a, beleg, werte, system);
             case (nameof(BelegDatei), AuditInterceptor.Angelegt) when a.Feld == nameof(DateiRolle.Original):
                 return Dto(a, $"Abgelegt unter {AblagePfad(a.NeuerWert)}");
+            case (nameof(BelegDatei), AuditInterceptor.Angelegt) when a.Feld == nameof(DateiRolle.PdfFassung):
+                return Dto(a, $"PDF derselben Rechnung zusammengeführt, abgelegt unter {AblagePfad(a.NeuerWert)}");
             case (nameof(BelegDatei), AuditInterceptor.Angelegt):
                 return Dto(a, $"Datei abgelegt ({a.Feld}): {a.NeuerWert}");
             case (nameof(BelegDatei), AuditInterceptor.Geloescht):

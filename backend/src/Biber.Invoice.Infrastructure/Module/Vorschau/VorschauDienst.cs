@@ -10,7 +10,7 @@ using SkiaSharp;
 namespace Biber.Invoice.Infrastructure.Module.Vorschau;
 
 /// <summary>
-/// Rendert Seitenbilder aus dem Original (PDF über <see cref="IPdfRenderer"/>, TIFF auch mehrseitig über LibTiff, andere Bilder über SkiaSharp) und legt sie als WebP unter
+/// Rendert Seitenbilder aus dem Original bzw. der PDF-Fassung einer E-Rechnung (PDF über <see cref="IPdfRenderer"/>, TIFF auch mehrseitig über LibTiff, andere Bilder über SkiaSharp) und legt sie als WebP unter
 /// <c>Pfade:Daten/vorschau/{yyyy}/{MM}/{BelegId}-{seite}-{breite}.webp</c> ab; ein vorhandenes Bild wird nicht neu gerendert.
 /// </summary>
 public sealed class VorschauDienst(IPdfRenderer renderer, BiberDbContext db, IConfiguration konfiguration) : IVorschauDienst
@@ -25,7 +25,7 @@ public sealed class VorschauDienst(IPdfRenderer renderer, BiberDbContext db, ICo
             return await File.ReadAllBytesAsync(ziel, ct);
         }
 
-        quellPfad ??= await OriginalPfadAsync(beleg.Id, ct);
+        quellPfad ??= await SeitenPfadAsync(beleg.Id, ct);
         if (quellPfad is null || !File.Exists(quellPfad))
         {
             return null;
@@ -58,10 +58,11 @@ public sealed class VorschauDienst(IPdfRenderer renderer, BiberDbContext db, ICo
     private string Daten => konfiguration["Pfade:Daten"]
         ?? throw new InvalidOperationException("Pfade:Daten ist nicht konfiguriert.");
 
-    private async Task<string?> OriginalPfadAsync(Guid belegId, CancellationToken ct)
+    private async Task<string?> SeitenPfadAsync(Guid belegId, CancellationToken ct)
     {
         var pfad = await db.BelegDateien.AsNoTracking()
-            .Where(d => d.BelegId == belegId && d.Rolle == DateiRolle.Original)
+            .Where(d => d.BelegId == belegId && (d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.PdfFassung))
+            .OrderBy(d => d.Rolle == DateiRolle.PdfFassung ? 0 : 1).ThenBy(d => d.AbgelegtAm)
             .Select(d => d.Pfad)
             .FirstOrDefaultAsync(ct);
         if (pfad is null)

@@ -49,8 +49,9 @@ public sealed class ExtraktionUebernehmenSchritt(TimeProvider zeit) : IPipelineS
         beleg.SkontoBis = skonto is null ? null : SkontoErkenner.Bis(skonto, e.Rechnungsdatum);
         beleg.SkontoBetrag = SkontoErkenner.Betrag(e.Brutto, skonto?.Prozent);
 
-        // Ohne Seitenzahl aus der Extraktion bleibt die der Formaterkennung (z. B. TIFF-Seiten) stehen.
-        if (e.Seiten > 0)
+        // Ohne Seitenzahl aus der Extraktion bleibt die der Formaterkennung (z. B. TIFF-Seiten) stehen,
+        // bei zusammengeführten Belegen die der PDF-Fassung (die E-Rechnung selbst zählt immer als eine Seite).
+        if (e.Seiten > 0 && !beleg.Dateien.Any(d => d.Rolle == DateiRolle.PdfFassung))
         {
             beleg.Seitenanzahl = e.Seiten;
         }

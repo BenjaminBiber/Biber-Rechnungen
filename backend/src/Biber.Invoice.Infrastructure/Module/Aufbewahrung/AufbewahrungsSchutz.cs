@@ -47,7 +47,7 @@ public sealed class AufbewahrungsSchutz(IAufbewahrungsFreigabe freigabe) : SaveC
             var belegId = eintrag.Entity switch
             {
                 Beleg b => b.Id,
-                BelegDatei { Rolle: DateiRolle.Original or DateiRolle.EingebettetesXml } d => d.BelegId,
+                BelegDatei d when DateiRollen.Abgelegt.Contains(d.Rolle) => d.BelegId,
                 _ => (Guid?)null,
             };
 

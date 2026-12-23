@@ -246,10 +246,10 @@ public sealed partial class ExportDienst(
         lauf.Bis,
         ApiRouten.Export.LaufDatei.Replace("{id}", lauf.Id.ToString(), StringComparison.Ordinal));
 
-    /// <summary>Originale (bei ZUGFeRD auch das eingebettete XML) aller ausgewählten Belege, nach Pfad sortiert.</summary>
+    /// <summary>Originale (auch eingebettetes XML und PDF-Fassung) aller ausgewählten Belege, nach Pfad sortiert.</summary>
     private static List<BelegDatei> OriginalDateien(ExportAuswahlErgebnis auswahl) =>
         auswahl.Belege.SelectMany(b => b.Dateien)
-            .Where(d => d.Rolle is DateiRolle.Original or DateiRolle.EingebettetesXml)
+            .Where(d => DateiRollen.Abgelegt.Contains(d.Rolle))
             .OrderBy(d => d.Pfad, StringComparer.Ordinal)
             .ToList();
 

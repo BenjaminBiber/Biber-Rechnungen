@@ -140,6 +140,14 @@ public sealed class VerarbeitungsJob(
                     await db.SaveChangesAsync(ct);
                     return;
 
+                case SchrittAusgang.Zurueckgestellt:
+                    vorgang.Schritte[i].Status = SchrittOffen;
+                    vorgang.Status = ImportStatus.Angenommen;
+                    vorgang.Ergebnis = ergebnis.Text;
+                    await db.SaveChangesAsync(ct);
+                    planer.Einplanen(vorgang.Id, ergebnis.Nach);
+                    return;
+
                 default:
                     throw new InvalidOperationException($"Unbekannter Ausgang {ergebnis.Ausgang} von Schritt {schritt.Name}.");
             }

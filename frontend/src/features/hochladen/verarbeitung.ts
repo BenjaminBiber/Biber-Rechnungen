@@ -57,9 +57,9 @@ export const hochladen = 'Hochladen'
 
 /** Phasen mit den Schrittnamen des Backends (`IPipelineSchritt.Name`) in Pipeline-Reihenfolge. */
 export const phasen: readonly { name: string; schritte: readonly string[] }[] = [
-  { name: 'Eingang', schritte: [hochladen, 'Dubletten-Check', 'Format'] },
+  { name: 'Eingang', schritte: [hochladen, 'Dubletten-Check', 'Format', 'Zusammenführen'] },
   { name: 'Auslesen', schritte: ['E-Rechnung lesen', 'KoSIT-Validierung', 'Belegprüfung', 'Document Intelligence'] },
-  { name: 'Daten', schritte: ['Inhalt prüfen', 'Daten übernehmen', 'Vorschau'] },
+  { name: 'Daten', schritte: ['Inhalt prüfen', 'Zusammenführen nach Auslesen', 'Daten übernehmen', 'Vorschau'] },
   {
     name: 'Zuordnen',
     schritte: [
@@ -79,11 +79,13 @@ const taetigkeit: Record<string, string> = {
   [hochladen]: 'Wird in den Staging-Bereich übertragen',
   'Dubletten-Check': 'Prüft, ob die Datei schon vorhanden ist',
   Format: 'Erkennt das Dateiformat',
+  Zusammenführen: 'Sucht die E-Rechnung derselben Mail',
   'E-Rechnung lesen': 'Liest die strukturierten E-Rechnungsdaten',
   'KoSIT-Validierung': 'Validiert gegen die KoSIT-Regeln',
   Belegprüfung: 'Prüft den Beleg auf Vollständigkeit',
   'Document Intelligence': 'Document Intelligence liest den Beleg aus',
   'Inhalt prüfen': 'Prüft die ausgelesenen Inhalte',
+  'Zusammenführen nach Auslesen': 'Vergleicht mit der E-Rechnung derselben Mail',
   'Daten übernehmen': 'Übernimmt die Daten in den Beleg',
   Vorschau: 'Erzeugt die Vorschau',
   Korrespondent: 'Ordnet den Korrespondenten zu',

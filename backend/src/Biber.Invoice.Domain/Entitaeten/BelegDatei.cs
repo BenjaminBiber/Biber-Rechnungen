@@ -2,7 +2,7 @@ using Biber.Invoice.Domain.Enums;
 
 namespace Biber.Invoice.Domain.Entitaeten;
 
-/// <summary>Eine abgelegte Datei eines Belegs (Original, eingebettetes XML, Visualisierung, Vorschau).</summary>
+/// <summary>Eine abgelegte Datei eines Belegs (Original, eingebettetes XML, PDF-Fassung, Visualisierung, Vorschau).</summary>
 public class BelegDatei
 {
     public Guid Id { get; set; }

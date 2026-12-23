@@ -10,7 +10,7 @@ import { useRolle } from '@/components/shell/useRolle'
 import { LadeBereich, Skelett, SkelettText } from '@/components/ui/skelett'
 import { BestaetigenDialog } from '@/features/belege/detail/BestaetigenDialog'
 import { DatenFormular } from '@/features/belege/detail/DatenFormular'
-import { istZuPruefen, original } from '@/features/belege/detail/gemeinsam'
+import { ansichtsDatei, istZuPruefen } from '@/features/belege/detail/gemeinsam'
 import { MehrMenue } from '@/features/belege/detail/MehrMenue'
 import { TabLeiste } from '@/features/belege/detail/TabLeiste'
 import { quelleText } from '@/features/belege/liste/suche'
@@ -69,7 +69,7 @@ function Inhalt({
   const [gewaehlt, setModus] = useState<'ansicht' | 'details' | 'bearbeiten'>('ansicht')
   const modus = aufTab && gewaehlt === 'ansicht' ? 'details' : gewaehlt
   const [vorschau, setVorschau] = useState(false)
-  const datei = original(beleg)
+  const datei = ansichtsDatei(beleg)
   const originalUrl = datei ? belegDateiUrl(beleg.id, datei.id, true) : null
   const zuPruefen = istZuPruefen(beleg)
   const zeigeAktionen = darfBearbeiten && modus !== 'bearbeiten'

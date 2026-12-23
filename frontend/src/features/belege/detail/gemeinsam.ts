@@ -20,6 +20,11 @@ export function original(beleg: BelegDetail): BelegDatei | undefined {
   return beleg.dateien.find((d) => d.rolle === 'Original')
 }
 
+/** Was als Beleg angezeigt wird: bei einer XML-Rechnung die PDF-Fassung aus derselben Mail, sonst das Original. */
+export function ansichtsDatei(beleg: BelegDetail): BelegDatei | undefined {
+  return beleg.dateien.find((d) => d.rolle === 'PdfFassung') ?? original(beleg)
+}
+
 /** Gespeicherte Antwort von Document Intelligence (Rolle `DiAnalyse`), falls vorhanden. */
 export function diAnalyseDatei(beleg: BelegDetail): BelegDatei | undefined {
   return beleg.dateien.find((d) => d.rolle === 'DiAnalyse')

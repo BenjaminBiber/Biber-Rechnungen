@@ -193,6 +193,30 @@ describe('Viewer', () => {
     expect(within(viewer()).getByText('Das Bild konnte nicht geladen werden.')).toBeInTheDocument()
   })
 
+  it('zeigt bei zusammengeführten Belegen das PDF und auf Wunsch die Visualisierung', async () => {
+    db.belege = db.belege.map((b) =>
+      b.id === b2
+        ? {
+            ...b,
+            dateien: [
+              { ...b.dateien[0], mimeType: 'application/xml' },
+              { ...b.dateien[0], id: 'pdf-fassung', rolle: 'PdfFassung' },
+            ],
+          }
+        : b,
+    )
+    const { nutzer } = renderBelegDetail()
+    await kopfGeladen()
+    expect(seite()).toBeInTheDocument()
+    expect(within(viewer()).getByRole('link', { name: 'In neuem Tab öffnen' })).toHaveAttribute(
+      'href',
+      `/api/belege/${b2}/dateien/pdf-fassung?inline=true`,
+    )
+
+    await nutzer.click(within(viewer()).getByRole('button', { name: 'Visualisierung' }))
+    expect(within(viewer()).getByTitle('Visualisierung der E-Rechnung')).toBeInTheDocument()
+  })
+
   it('zeigt eine reine XML-E-Rechnung als Visualisierung im sandboxed iframe', async () => {
     const b1 = belegIds.b1
     db.belege = db.belege.map((b) =>

@@ -2497,7 +2497,7 @@ export interface components {
         /** @enum {string} */
         DashboardZeitraum: "Monat" | "Quartal" | "Jahr";
         /** @enum {string} */
-        DateiRolle: "Original" | "EingebettetesXml" | "Visualisierung" | "Vorschau" | "DiAnalyse";
+        DateiRolle: "Original" | "EingebettetesXml" | "Visualisierung" | "Vorschau" | "DiAnalyse" | "PdfFassung";
         DiAnalyseDto: {
             /** Format: date-time */
             analysiertAm: string;

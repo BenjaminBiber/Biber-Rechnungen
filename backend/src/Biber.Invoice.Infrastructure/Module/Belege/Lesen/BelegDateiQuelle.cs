@@ -9,7 +9,7 @@ namespace Biber.Invoice.Infrastructure.Module.Belege.Lesen;
 public sealed record AusgelieferteDatei(string Pfad, string MimeType, string Dateiname);
 
 /// <summary>
-/// Findet die Datei eines Belegs auf der Platte. Original und eingebettetes XML liegen unter <c>Pfade:Ablage</c>,
+/// Findet die Datei eines Belegs auf der Platte. Original, eingebettetes XML und PDF-Fassung liegen unter <c>Pfade:Ablage</c>,
 /// Visualisierung und Vorschau unter <c>Pfade:Daten</c>. Pfade, die die Wurzel verlassen, gelten als nicht vorhanden.
 /// </summary>
 public sealed class BelegDateiQuelle(BiberDbContext db, IConfiguration konfiguration)
@@ -39,7 +39,7 @@ public sealed class BelegDateiQuelle(BiberDbContext db, IConfiguration konfigura
 
     private AusgelieferteDatei? Aufloesen(DateiRolle rolle, string relativ, string mimeType)
     {
-        var schluessel = rolle is DateiRolle.Original or DateiRolle.EingebettetesXml ? "Pfade:Ablage" : "Pfade:Daten";
+        var schluessel = DateiRollen.Abgelegt.Contains(rolle) ? "Pfade:Ablage" : "Pfade:Daten";
         if (konfiguration[schluessel] is not { Length: > 0 } wurzelText || string.IsNullOrWhiteSpace(relativ))
         {
             return null;

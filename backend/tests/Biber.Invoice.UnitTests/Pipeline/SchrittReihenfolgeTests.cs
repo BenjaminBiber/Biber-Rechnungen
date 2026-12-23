@@ -17,7 +17,7 @@ public sealed class SchrittReihenfolgeTests
     {
         var werte = Werte();
 
-        werte.Length.ShouldBe(17);
+        werte.Length.ShouldBe(19);
         werte.Distinct().Count().ShouldBe(werte.Length);
     }
 

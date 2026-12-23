@@ -13,4 +13,7 @@ public enum SchrittAusgang
 
     /// <summary>Der Vorgang ruht (z. B. DI-Limit erreicht); zählt nicht als Versuch.</summary>
     Pausiert,
+
+    /// <summary>Der Vorgang wartet auf einen anderen und beginnt später von vorn; zählt nicht als Versuch.</summary>
+    Zurueckgestellt,
 }

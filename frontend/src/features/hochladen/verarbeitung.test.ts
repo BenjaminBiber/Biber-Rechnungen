@@ -48,8 +48,8 @@ describe('karteAusVorgang', () => {
     const k = karteAusVorgang(importVorgaenge[4])
     expect([k.ton, k.status, k.laeuft]).toEqual(['rot', 'Fehlgeschlagen', false])
     expect(k.meldung).toMatch(/^Document Intelligence nicht erreichbar · Versuch 3 von 5, nächster um \d\d:\d\d$/)
-    expect(k.schrittInfo).toBe('Schritt 6 von 17')
-    expect(k.prozent).toBe(29)
+    expect(k.schrittInfo).toBe('Schritt 7 von 19')
+    expect(k.prozent).toBe(31)
     expect(k.meta).toBe('612 KB · PDF · Eingangsordner')
   })
 
@@ -60,11 +60,16 @@ describe('karteAusVorgang', () => {
       herkunftDetail: 'M. Keller',
     })
     expect(k.meta).toBe('284 KB · PDF · hochgeladen von M. Keller')
-    expect(k.phasen[0].schritte.map((x) => x.name)).toEqual(['Hochladen', 'Dubletten-Check', 'Format'])
+    expect(k.phasen[0].schritte.map((x) => x.name)).toEqual([
+      'Hochladen',
+      'Dubletten-Check',
+      'Format',
+      'Zusammenführen',
+    ])
     expect([k.status, k.meldung, k.schrittInfo]).toEqual([
       'In Verarbeitung',
       'Wartet auf die Verarbeitung …',
-      'Schritt 2 von 18',
+      'Schritt 2 von 20',
     ])
   })
 
@@ -89,7 +94,7 @@ describe('karteAusEintrag', () => {
 
   it('beim Hochladen läuft der erste Schritt anteilig', () => {
     const k = karteAusEintrag({ ...eintrag, status: 'laedt', prozent: 90 })
-    expect([k.status, k.laeuft, k.prozent, k.schrittInfo]).toEqual(['Wird hochgeladen', true, 5, 'Schritt 1 von 18'])
+    expect([k.status, k.laeuft, k.prozent, k.schrittInfo]).toEqual(['Wird hochgeladen', true, 4, 'Schritt 1 von 20'])
     expect(k.meldung).toBe('Wird in den Staging-Bereich übertragen … 90 %')
   })
 
@@ -114,7 +119,7 @@ describe('karteAusEintrag', () => {
     expect([k.status, k.meldung, k.schrittInfo]).toEqual([
       'In Verarbeitung',
       'Erzeugt die Vorschau …',
-      'Schritt 10 von 18',
+      'Schritt 12 von 20',
     ])
   })
 

@@ -9,4 +9,7 @@ public enum DateiRolle
 
     /// <summary>Rohantwort von Document Intelligence (gzip, abgeleitet; Einsicht in die Erkennung).</summary>
     DiAnalyse,
+
+    /// <summary>PDF derselben Rechnung aus derselben Mail; das Original des Belegs ist die E-Rechnung (XML).</summary>
+    PdfFassung,
 }

@@ -1,8 +1,8 @@
 using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Pipeline;
 using Biber.Invoice.Domain.Regeln;
+using Biber.Invoice.Infrastructure.Module.Pipeline;
 using Microsoft.Extensions.Logging;
-using UglyToad.PdfPig;
 
 namespace Biber.Invoice.Infrastructure.Module.Belegpruefung;
 
@@ -29,7 +29,7 @@ public sealed class BelegpruefungSchritt(ILogger<BelegpruefungSchritt> log) : IP
             return Task.FromResult(SchrittErgebnis.Weiter);
         }
 
-        var text = kontext.Format == ErkanntesFormat.Pdf ? Textebene(kontext.DateiPfad) : null;
+        var text = kontext.Format == ErkanntesFormat.Pdf ? PdfTextebene.Lesen(kontext.DateiPfad, log, Seiten) : null;
         var einschaetzung = BelegErkenner.Einschaetzen(kontext.Dateiname, text);
         if (einschaetzung.Urteil != BelegUrteil.KeinBeleg)
         {
@@ -38,23 +38,5 @@ public sealed class BelegpruefungSchritt(ILogger<BelegpruefungSchritt> log) : IP
 
         log.LogInformation("Import {Vorgang} ({Datei}) aussortiert: {Grund}", kontext.Vorgang.Id, kontext.Dateiname, einschaetzung.Grund);
         return Task.FromResult(BelegpruefungRegeln.Aussortieren(einschaetzung.Grund));
-    }
-
-    /// <summary>Text der ersten Seiten; <c>null</c> bei Scans ohne Textebene oder unlesbarem PDF.</summary>
-    private string? Textebene(string pfad)
-    {
-        try
-        {
-            using var dokument = PdfDocument.Open(pfad);
-            var woerter = dokument.GetPages().Take(Seiten).SelectMany(seite => seite.GetWords()).Select(wort => wort.Text);
-            var text = string.Join(' ', woerter);
-            return text.Count(char.IsLetter) >= 20 ? text : null;
-        }
-        catch (Exception ex)
-        {
-            // PdfPig wirft bei beschädigten Dateien verschiedene Ausnahmetypen; dann entscheidet der Inhalt nach dem Auslesen.
-            log.LogDebug(ex, "Textebene von {Pfad} nicht lesbar", pfad);
-            return null;
-        }
     }
 }

@@ -22,7 +22,12 @@ public sealed class FormaterkennungSchritt(IFormatErkenner erkenner) : IPipeline
 
         kontext.Format = ergebnis.Format;
         kontext.ERechnungXml = ergebnis.ERechnungXml;
-        kontext.Beleg.Seitenanzahl = ergebnis.Seitenanzahl;
+
+        // „Erneut auslesen“ liest die XML; die Seitenzahl kommt bei zusammengeführten Belegen aus der PDF-Fassung.
+        if (!kontext.Beleg.Dateien.Any(d => d.Rolle == DateiRolle.PdfFassung))
+        {
+            kontext.Beleg.Seitenanzahl = ergebnis.Seitenanzahl;
+        }
 
         if (ergebnis.Format == ErkanntesFormat.Unbekannt)
         {

@@ -28,7 +28,7 @@ public sealed class HashDubletteSchritt(BiberDbContext db, IStagingSpeicher stag
         var belegId = kontext.Beleg.Id;
         var treffer = await db.Belege
             .Where(b => b.Id != belegId
-                && db.BelegDateien.Any(d => d.BelegId == b.Id && d.Rolle == DateiRolle.Original && d.Sha256 == sha256))
+                && db.BelegDateien.Any(d => d.BelegId == b.Id && (d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.PdfFassung) && d.Sha256 == sha256))
             .OrderBy(b => b.ErstelltAm)
             .ThenBy(b => b.Id)
             .FirstOrDefaultAsync(ct);

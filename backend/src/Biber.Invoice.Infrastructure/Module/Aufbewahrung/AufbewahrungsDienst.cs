@@ -74,7 +74,7 @@ public sealed class AufbewahrungsDienst(
         foreach (var beleg in belege)
         {
             var dateien = beleg.Dateien.OrderBy(d => d.Rolle).ThenBy(d => d.Pfad, StringComparer.Ordinal).ToList();
-            var ablage = dateien.Where(d => d.Rolle is DateiRolle.Original or DateiRolle.EingebettetesXml)
+            var ablage = dateien.Where(d => DateiRollen.Abgelegt.Contains(d.Rolle))
                 .Select(d => d.Pfad).ToList();
             pfade.AddRange(ablage);
             abgeleitet.AddRange(dateien.Where(d => d.Rolle is DateiRolle.Vorschau or DateiRolle.Visualisierung or DateiRolle.DiAnalyse)

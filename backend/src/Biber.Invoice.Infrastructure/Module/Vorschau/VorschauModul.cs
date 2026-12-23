@@ -12,6 +12,7 @@ public sealed class VorschauModul : IDienstModul
     {
         dienste.AddSingleton<IPdfRenderer, PdfRenderer>();
         dienste.AddScoped<IVorschauDienst, VorschauDienst>();
+        dienste.AddScoped<VorschauErzeuger>();
         dienste.AddScoped<IPipelineSchritt, VorschauSchritt>();
     }
 }

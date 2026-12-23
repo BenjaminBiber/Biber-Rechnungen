@@ -10,6 +10,7 @@ const rollenNamen: Record<DateiRolle, string> = {
   Visualisierung: 'Visualisierung',
   Vorschau: 'Vorschau',
   DiAnalyse: 'DI-Analyse',
+  PdfFassung: 'PDF-Fassung',
 }
 
 function icon(datei: BelegDatei): string {
@@ -21,9 +22,12 @@ function icon(datei: BelegDatei): string {
   return 'description'
 }
 
-/** Status-Chip: nur das Original trägt eine Prüfsumme, alles andere ist abgeleitet. */
+/** In der Ablage aufbewahrt und regelmäßig gegen die Prüfsumme geprüft. */
+const wirdGeprueft = (datei: BelegDatei) => datei.rolle === 'Original' || datei.rolle === 'PdfFassung'
+
+/** Status-Chip: Original und PDF-Fassung tragen eine Prüfsumme, alles andere ist abgeleitet. */
 export function dateiStatus(datei: BelegDatei): { text: string; ton: ChipTon } {
-  if (datei.rolle !== 'Original') return { text: 'abgeleitet', ton: 'grau' }
+  if (!wirdGeprueft(datei)) return { text: 'abgeleitet', ton: 'grau' }
   if (datei.pruefsummeOk === true) return { text: 'Prüfsumme ok', ton: 'gruen' }
   if (datei.pruefsummeOk === false) return { text: 'Abweichung', ton: 'rot' }
   return { text: 'noch nicht geprüft', ton: 'grau' }
@@ -89,7 +93,7 @@ export function DateienTab({ beleg }: { beleg: BelegDetail }) {
                 abgelegt {formatDatumZeit(datei.abgelegtAm).replace(',', '')} ·{' '}
                 {datei.letztePruefungAm
                   ? `geprüft ${formatDatumZeit(datei.letztePruefungAm).replace(',', '')}`
-                  : datei.rolle === 'Original'
+                  : wirdGeprueft(datei)
                     ? 'noch nicht geprüft'
                     : 'kein Original'}
               </span>

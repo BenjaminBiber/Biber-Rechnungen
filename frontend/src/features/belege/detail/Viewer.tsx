@@ -10,7 +10,7 @@ import { Seitenwahl, ZoomUndDrehen } from './BlattSteuerung'
 import { AnalyseFehlt } from './diAnalyse/AnalyseFehlt'
 import { DiAnalyseDialog } from './diAnalyse/DiAnalyseDialog'
 import { ERechnungBaum } from './erechnung/ERechnungBaum'
-import { diAnalyseDatei, istPdf, istXml, original, xmlDatei } from './gemeinsam'
+import { ansichtsDatei, diAnalyseDatei, istPdf, istXml, original, xmlDatei } from './gemeinsam'
 import { PdfSeite } from './PdfSeite'
 
 const quellen: Record<ExtraktionsQuelle, string> = {
@@ -139,11 +139,13 @@ export function Viewer({
   offen: boolean
   onSchliessen: () => void
 }) {
-  const datei = original(beleg)
-  const nurXml = istXml(datei)
+  const [modus, setModus] = useState<'original' | 'visualisierung' | 'felder'>('original')
+  const datei = ansichtsDatei(beleg)
+  // XML-Rechnung mit PDF aus derselben Mail: das PDF zeigen, die Visualisierung der XML bleibt wählbar.
+  const beides = datei?.rolle === 'PdfFassung'
+  const nurXml = istXml(datei) || modus === 'visualisierung'
   const pdf = istPdf(datei)
   const bild = !!datei?.mimeType.startsWith('image/')
-  const [modus, setModus] = useState<'original' | 'felder'>('original')
   const [seite, setSeite] = useState(1)
   const [seiten, setSeiten] = useState(Math.max(1, beleg.seitenanzahl))
   const [zoom, setZoom] = useState(100)
@@ -201,8 +203,17 @@ export function Viewer({
         <div className="flex flex-wrap items-center gap-2">
           <div className="segment" role="group" aria-label="Ansicht">
             <button type="button" aria-pressed={modus === 'original'} onClick={() => setModus('original')}>
-              {nurXml ? 'Visualisierung' : 'Original (PDF)'}
+              {istXml(datei) ? 'Visualisierung' : beides ? 'PDF' : 'Original (PDF)'}
             </button>
+            {beides && (
+              <button
+                type="button"
+                aria-pressed={modus === 'visualisierung'}
+                onClick={() => setModus('visualisierung')}
+              >
+                Visualisierung
+              </button>
+            )}
             <button type="button" aria-pressed={modus === 'felder'} onClick={() => setModus('felder')}>
               Erkannte Felder
             </button>

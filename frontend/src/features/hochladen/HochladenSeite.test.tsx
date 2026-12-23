@@ -136,15 +136,15 @@ describe('Aktuelle Verarbeitung', () => {
     expect(laedt.getByText('Wird in den Staging-Bereich übertragen … 64 %')).toBeInTheDocument()
     expect(laedt.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
 
-    // XRechnung beim Korrespondenten: Hochladen + 9 Schritte erledigt, Schritt 11 von 18 läuft.
+    // XRechnung beim Korrespondenten: Hochladen + 11 Schritte erledigt, Schritt 13 von 20 läuft.
     const xml = await karte('xrechnung_2026_1194.xml')
     expect(xml.getByText('In Verarbeitung')).toBeInTheDocument()
     expect(xml.getByText('Ordnet den Korrespondenten zu …')).toBeInTheDocument()
     expect(xml.getByText('371 KB · XML · per E-Mail')).toBeInTheDocument()
-    expect(xml.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '55')
+    expect(xml.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
     const phasen = xml.getByRole('progressbar').querySelectorAll<HTMLElement>('[data-phase]')
     expect([...phasen].map((p) => p.dataset.phase)).toEqual(['Eingang', 'Auslesen', 'Daten', 'Zuordnen', 'Ablage'])
-    const umschalten = xml.getByRole('button', { name: 'Schritt 11 von 18' })
+    const umschalten = xml.getByRole('button', { name: 'Schritt 13 von 20' })
     expect(umschalten).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(umschalten)
     expect(umschalten).toHaveAttribute('aria-expanded', 'true')
@@ -182,7 +182,7 @@ describe('Aktuelle Verarbeitung', () => {
     expect(
       scan.getByText(/^Document Intelligence nicht erreichbar · Versuch 3 von 5, nächster um \d\d:\d\d$/),
     ).toBeInTheDocument()
-    expect(scan.getByRole('button', { name: 'Schritt 6 von 17' })).toBeInTheDocument()
+    expect(scan.getByRole('button', { name: 'Schritt 7 von 19' })).toBeInTheDocument()
     await userEvent.click(scan.getByRole('button', { name: 'Scan_20261122_1629.pdf ausblenden' }))
     expect(screen.queryByRole('article', { name: 'Scan_20261122_1629.pdf' })).not.toBeInTheDocument()
 

@@ -88,7 +88,7 @@ public sealed class AblageSchreiber(BiberDbContext db, IConfiguration konfigurat
                 : $"{IAblageSchreiber.GeloeschtOrdner}/{datei.Pfad}"), ct);
 
     /// <summary>
-    /// Benennt Original und eingebettetes XML in den Pfad um, den <paramref name="ziel"/> liefert (<c>null</c> = bleibt),
+    /// Benennt Original, eingebettetes XML und PDF-Fassung in den Pfad um, den <paramref name="ziel"/> liefert (<c>null</c> = bleibt),
     /// hängt bei belegtem Ziel <c>_2</c>, <c>_3</c> … an und nimmt bei einem Fehler alles Verschobene zurück.
     /// </summary>
     private async Task<IReadOnlyList<AblageVerschiebung>> UmziehenAsync(
@@ -96,7 +96,7 @@ public sealed class AblageSchreiber(BiberDbContext db, IConfiguration konfigurat
     {
         var wurzel = Wurzel();
         var dateien = await db.BelegDateien
-            .Where(d => d.BelegId == beleg.Id && (d.Rolle == DateiRolle.Original || d.Rolle == DateiRolle.EingebettetesXml))
+            .Where(d => d.BelegId == beleg.Id && DateiRollen.Abgelegt.Contains(d.Rolle))
             .OrderBy(d => d.Rolle)
             .ToListAsync(ct);
         var verschoben = new List<AblageVerschiebung>();
