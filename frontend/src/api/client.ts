@@ -32,6 +32,12 @@ export function istApiFehler(wert: unknown): wert is ApiFehler {
   return wert instanceof ApiFehler
 }
 
+/** Begründung einer 409-Antwort (`detail`), z. B. „Der Beleg wird gerade verarbeitet.“; sonst `undefined`. */
+export function konfliktText(wert: unknown): string | undefined {
+  if (!istApiFehler(wert) || wert.status !== 409) return undefined
+  return typeof wert.problem.detail === 'string' && wert.problem.detail ? wert.problem.detail : undefined
+}
+
 type ProblemDetails = { title?: string | null; detail?: string | null; errors?: Record<string, string[]> | null }
 
 /** Baut aus Status und Antwortkörper (ProblemDetails oder Text) einen `ApiFehler`. */

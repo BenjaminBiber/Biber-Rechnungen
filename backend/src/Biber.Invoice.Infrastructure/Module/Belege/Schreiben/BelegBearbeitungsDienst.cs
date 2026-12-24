@@ -433,7 +433,7 @@ public sealed class BelegBearbeitungsDienst(
 
         // Manuell gesetzte Kategorie und Korrespondent schützen die Pipeline-Schritte selbst (KategorieManuell, Erkennung Manuell).
         await starter.ErneutVerarbeitenAsync(id, ct);
-        log.LogInformation("Beleg {Beleg} erneut ausgelesen", id);
+        log.LogInformation("Erneutes Auslesen von Beleg {Beleg} ausgeführt", id);
         return true;
     }
 

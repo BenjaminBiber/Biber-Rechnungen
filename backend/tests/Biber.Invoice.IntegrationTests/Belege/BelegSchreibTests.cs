@@ -552,6 +552,21 @@ public sealed class BelegSchreibTests(ApiFabrik fabrik) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Erneut_auslesen_ohne_Datei_ergibt_409_mit_Begruendung()
+    {
+        var original = await BelegAsync();
+        var dublette = await BelegAsync(b => b.DuplikatVonId = original.Id);
+
+        var ohneDatei = await Client().PostAsync(Route(ApiRouten.Belege.ErneutAuslesen, original.Id), null);
+        var alsDublette = await Client().PostAsync(Route(ApiRouten.Belege.ErneutAuslesen, dublette.Id), null);
+
+        ohneDatei.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ohneDatei.Content.ReadAsStringAsync()).ShouldContain("noch einmal hochladen");
+        alsDublette.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await alsDublette.Content.ReadAsStringAsync()).ShouldContain("Dublette ohne eigene Datei");
+    }
+
+    [Fact]
     public async Task Beleg_in_Verarbeitung_ist_nicht_aenderbar()
     {
         var beleg = await BelegAsync(b => b.Status = BelegStatus.InVerarbeitung);

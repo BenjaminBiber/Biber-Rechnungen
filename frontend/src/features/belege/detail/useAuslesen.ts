@@ -1,4 +1,5 @@
 import { useErneutAuslesen } from '@/api/belege'
+import { konfliktText } from '@/api/client'
 import { useToast } from '@/components/toast'
 import { aenderungenSpeichern } from './offeneAenderungen'
 
@@ -18,8 +19,8 @@ export function useAuslesen(belegId: string) {
     try {
       await erneutAuslesen.mutateAsync(belegId)
       toast.info('Beleg wird erneut ausgelesen')
-    } catch {
-      toast.fehler('Erneut auslesen fehlgeschlagen')
+    } catch (f) {
+      toast.fehler(konfliktText(f) ?? 'Erneut auslesen fehlgeschlagen')
     }
   }
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { alleEntfernen } from '@/components/toast/toast-store'
 import { db } from '@/mocks/db'
@@ -196,6 +196,20 @@ describe('Zeilenmenü', { timeout: 20_000 }, () => {
     await nutzer.click(within(zeile).getByRole('button', { name: /^Aktionen für/ }))
     await nutzer.click(await screen.findByRole('menuitem', { name: /Erneut auslesen/ }))
     expect(await screen.findByText('Beleg wird erneut ausgelesen')).toBeInTheDocument()
+  })
+
+  it('„Erneut auslesen“ nennt bei 409 den Grund', async () => {
+    const detail = 'Zu diesem Beleg ist keine Datei mehr vorhanden. Bitte die Datei noch einmal hochladen.'
+    server.use(
+      http.post('*/api/belege/:id/erneut-auslesen', () =>
+        HttpResponse.json({ title: 'Konflikt', status: 409, detail }, { status: 409 }),
+      ),
+    )
+    const { nutzer } = renderBelege()
+    const { zeile } = await ersteZeile()
+    await nutzer.click(within(zeile).getByRole('button', { name: /^Aktionen für/ }))
+    await nutzer.click(await screen.findByRole('menuitem', { name: /Erneut auslesen/ }))
+    expect(await screen.findByText(detail)).toBeInTheDocument()
   })
 
   it('Tastatur: Pfeile, Enter und Esc', async () => {

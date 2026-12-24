@@ -6,6 +6,7 @@ using Biber.Invoice.Domain.Enums;
 using Biber.Invoice.Domain.Pipeline;
 using Biber.Invoice.Infrastructure.Module.Ablage;
 using Biber.Invoice.Infrastructure.Module.AutoMatching;
+using Biber.Invoice.Infrastructure.Module.Belege.Schreiben;
 using Biber.Invoice.Infrastructure.Module.Formaterkennung;
 using Biber.Invoice.Infrastructure.Module.HashDublette;
 using Biber.Invoice.Infrastructure.Module.KorrespondentZuordnung;
@@ -364,6 +365,77 @@ public sealed class PipelineTests(ApiFabrik fabrik)
         var beleg = await BelegAsync(f, vorgang.BelegId!.Value);
         beleg.Positionen.Count.ShouldBe(2);
         beleg.Status.ShouldBe(BelegStatus.Fertig);
+    }
+
+    [Fact]
+    public async Task ErneutVerarbeiten_startet_einen_vor_der_Ablage_gescheiterten_Import_mit_demselben_Beleg_neu()
+    {
+        var protokoll = new ConcurrentQueue<string>();
+        var kontexte = new ConcurrentQueue<VerarbeitungsKontext>();
+        var erreichbar = false;
+        var f = MitSchaltbaremAuslesen(protokoll, kontexte, () => erreichbar);
+        var gescheitert = await GescheiterterImportAsync(f);
+        protokoll.Clear();
+        erreichbar = true;
+
+        await ErneutVerarbeitenAsync(f, gescheitert.BelegId!.Value);
+
+        protokoll.ShouldBe(["Dubletten-Check", "Document Intelligence"]); // ganzer Import, nicht erst ab Formaterkennung
+        var kontext = kontexte.Last();
+        kontext.IstWiederholung.ShouldBeFalse(); // sonst entfiele die Ablage
+        kontext.DateiPfad.ShouldBe(gescheitert.StagingPfad);
+        kontext.Vorgang.AlsBelegBestaetigt.ShouldBeTrue();
+        var vorgang = await f.VorgangAsync(gescheitert.Id);
+        vorgang.Status.ShouldBe(ImportStatus.Fertig);
+        vorgang.BelegId.ShouldBe(gescheitert.BelegId);
+        vorgang.Fehler.ShouldBeNull();
+        vorgang.Versuche.ShouldBe(0);
+        (await BelegAsync(f, gescheitert.BelegId.Value)).Status.ShouldBe(BelegStatus.Fertig);
+    }
+
+    [Fact]
+    public async Task ErneutVerarbeiten_ohne_Original_und_ohne_Staging_Datei_meldet_einen_Konflikt()
+    {
+        var f = MitSchaltbaremAuslesen(new(), new(), () => false);
+        var gescheitert = await GescheiterterImportAsync(f);
+        File.Delete(gescheitert.StagingPfad!);
+
+        var fehler = await Should.ThrowAsync<BelegKonfliktAusnahme>(() => ErneutVerarbeitenAsync(f, gescheitert.BelegId!.Value));
+
+        fehler.Message.ShouldBe(VerarbeitungsStarter.KeineDatei);
+        (await f.VorgangAsync(gescheitert.Id)).Status.ShouldBe(ImportStatus.Fehler);
+        (await BelegAsync(f, gescheitert.BelegId!.Value)).Status.ShouldBe(BelegStatus.Fehler);
+    }
+
+    private ApiFabrik MitSchaltbaremAuslesen(
+        ConcurrentQueue<string> protokoll, ConcurrentQueue<VerarbeitungsKontext> kontexte, Func<bool> erreichbar) =>
+        NurOrchestrator().MitDiensten(d =>
+        {
+            d.AddSingleton<IPipelineSchritt>(new TestSchritt(SchrittReihenfolge.HashDublette, "Dubletten-Check", protokoll));
+            d.AddSingleton<IPipelineSchritt>(new TestSchritt(SchrittReihenfolge.DocumentIntelligence, "Document Intelligence", protokoll, k =>
+            {
+                kontexte.Enqueue(k);
+                return erreichbar() ? SchrittErgebnis.Weiter : SchrittErgebnis.SpaeterErneut("Document Intelligence nicht erreichbar");
+            }));
+        });
+
+    private static async Task<ImportVorgang> GescheiterterImportAsync(ApiFabrik f)
+    {
+        var vorgang = await f.ImportiereAsync("rechnung.pdf", Pdf);
+        for (var versuch = 1; versuch < VerarbeitungsJob.MaxVersuche; versuch++)
+        {
+            await f.Planer().AusfuehrenAsync(vorgang.Id);
+        }
+
+        vorgang = await f.VorgangAsync(vorgang.Id);
+        vorgang.Status.ShouldBe(ImportStatus.Fehler);
+        return vorgang;
+    }
+
+    private static async Task ErneutVerarbeitenAsync(ApiFabrik f, Guid belegId)
+    {
+        using var scope = f.ErzeugeScope();
+        await scope.ServiceProvider.GetRequiredService<IVerarbeitungsStarter>().ErneutVerarbeitenAsync(belegId, CancellationToken.None);
     }
 
     [Fact]

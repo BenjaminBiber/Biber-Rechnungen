@@ -175,6 +175,18 @@ public sealed class VerarbeitungsJob(
         ErstelltAm = jetzt,
     };
 
+    /// <summary>Setzt einen beendeten Import-Vorgang auf „Angenommen“ mit frischen Versuchen zurück (noch nicht gespeichert).</summary>
+    internal static void FuerNeustartZuruecksetzen(ImportVorgang vorgang)
+    {
+        vorgang.Status = ImportStatus.Angenommen;
+        vorgang.Ergebnis = null;
+        vorgang.Fehler = null;
+        vorgang.Versuche = 0;
+        vorgang.NaechsterVersuchAm = null;
+        vorgang.BeendetAm = null;
+        vorgang.Schritte = [];
+    }
+
     private async Task<Beleg> BelegLadenOderAnlegenAsync(ImportVorgang vorgang, CancellationToken ct)
     {
         if (vorgang.BelegId is { } belegId)

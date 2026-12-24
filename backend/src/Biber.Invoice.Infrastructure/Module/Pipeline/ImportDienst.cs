@@ -152,12 +152,7 @@ public sealed class ImportDienst(
 
         vorgang.AlsBelegBestaetigt = true;
         vorgang.BenutzerId ??= benutzerId;
-        vorgang.Status = ImportStatus.Angenommen;
-        vorgang.Ergebnis = null;
-        vorgang.Fehler = null;
-        vorgang.Versuche = 0;
-        vorgang.BeendetAm = null;
-        vorgang.Schritte = [];
+        VerarbeitungsJob.FuerNeustartZuruecksetzen(vorgang);
         await db.SaveChangesAsync(ct);
         log.LogInformation("Aussortierter Import {Vorgang} wird doch als Beleg übernommen", vorgang.Id);
         planer.Einplanen(vorgang.Id);

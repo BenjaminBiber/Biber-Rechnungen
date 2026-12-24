@@ -9,6 +9,7 @@ import {
   useTagEntfernen,
   useTagHinzufuegen,
 } from '@/api/belege'
+import { konfliktText } from '@/api/client'
 import { useTags } from '@/api/tags'
 import type { BelegDetail, BelegListeneintrag } from '@/api/typen'
 import { KategorieAuswahl } from '@/components/auswahl/KategorieAuswahl'
@@ -114,7 +115,9 @@ export function Zeilenmenue({ beleg }: { beleg: BelegListeneintrag }) {
    * Neuladen aus der Ansicht, ist dieses Menü schon ausgehängt, und TanStack Query ruft deren Callbacks nicht mehr auf.
    */
   function melden(aktion: Promise<unknown>, erfolg: (() => void) | null, erneut: () => void) {
-    void aktion.then(erfolg ?? (() => {}), () => toast.fehler('Die Aktion ist fehlgeschlagen.', { erneut }))
+    void aktion.then(erfolg ?? (() => {}), (f) =>
+      toast.fehler(konfliktText(f) ?? 'Die Aktion ist fehlgeschlagen.', { erneut }),
+    )
   }
 
   function tagsAendern(neu: string[]) {
